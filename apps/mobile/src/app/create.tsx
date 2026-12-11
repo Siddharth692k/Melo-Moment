@@ -4,12 +4,21 @@ import { buildNewMemory, saveMemory } from '@/lib/library';
 import { refreshLibrary } from '@/lib/library-store';
 import { isUnlocked, listVault, lockForCollection, saveIntoLock } from '@/lib/vault';
 
-/** New memory. Opened from a collection, it starts in that collection. */
+/**
+ * New memory. Opened from a collection, it starts in that collection; opened with a
+ * photo from another app ("Open with Melo Moment"), that photo is already chosen.
+ */
 export default function Create() {
-  const params = useLocalSearchParams<{ folder?: string }>();
+  const params = useLocalSearchParams<{ folder?: string; photo?: string }>();
   return (
     <MemoryEditor
-      initial={{ photo: null, song: null, voice: null, caption: '', folder: params.folder ?? '' }}
+      initial={{
+        photo: params.photo ? { uri: params.photo, width: 0, height: 0, name: 'Opened photo' } : null,
+        song: null,
+        voice: null,
+        caption: '',
+        folder: params.folder ?? '',
+      }}
       onSave={async ({ photoChanged: _p, ...input }) => {
         const lock = input.folder ? lockForCollection(listVault(), input.folder) : undefined;
         if (lock) {

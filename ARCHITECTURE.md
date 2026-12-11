@@ -441,7 +441,7 @@ The brand (logo, colours, type, icons, splash) is described in `packages/design/
 8. **Share / Save to Drive**: system share sheet for a memory (the file is sent byte for byte, audio included) ✅ (built, installed; not yet tried on the phone)
 9. Locking: pattern / PIN / password, vault, recovery code ✅ (built; phone test pending). Biometrics and backup export ⬜
 10. **Google Drive backup** (opt-in, §14)
-11. File associations (Android, iOS, Windows)
+11. File associations: Android ✅ ("Open with Melo Moment" for JPEGs: plays Melo photos, Save to my library; plain photos start a new memory). iOS and Windows ⬜
 12. `apps/desktop`: the same features in Tauri
 13. MP4 export (native module on mobile, FFmpeg on Windows)
 

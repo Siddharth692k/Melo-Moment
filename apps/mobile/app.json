@@ -29,7 +29,20 @@
         "monochromeImage": "./assets/brand/android-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "versionCode": 1
+      "versionCode": 1,
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "category": [
+            "DEFAULT"
+          ],
+          "data": [
+            {
+              "mimeType": "image/jpeg"
+            }
+          ]
+        }
+      ]
     },
     "web": {
       "output": "single",

@@ -17,6 +17,8 @@ export interface LibraryState {
   unlocked: Memory[];
   /** Ids of locks unlocked in this session. */
   openLocks: string[];
+  /** Memories opened from other apps and not (yet) in the library. Kept until the app restarts. */
+  opened: Memory[];
 }
 
 let state: LibraryState | null = null;
@@ -66,10 +68,18 @@ export function refreshLibrary(): Promise<void> {
           .map((l) => ({ folder: l.target.id, lockId: l.lockId, count: l.items.length }));
         const collections = IS_SUPPORTED ? await buildCollections(memories, lockedCollections) : [];
         const openLocks = locks.filter((l) => isUnlocked(l.lockId)).map((l) => l.lockId);
-        state = { memories, collections, favorites: IS_SUPPORTED ? loadFavorites() : [], locks, unlocked, openLocks };
+        state = {
+          memories,
+          collections,
+          favorites: IS_SUPPORTED ? loadFavorites() : [],
+          locks,
+          unlocked,
+          openLocks,
+          opened: state?.opened ?? [],
+        };
       } catch (e) {
         console.warn('Could not read the library:', e);
-        state = state ?? { memories: [], collections: [], favorites: [], locks: [], unlocked: [], openLocks: [] };
+        state = state ?? { memories: [], collections: [], favorites: [], locks: [], unlocked: [], openLocks: [], opened: [] };
       }
       emit();
     } while (again);
@@ -111,12 +121,25 @@ export function favoriteMemories(s: LibraryState): Memory[] {
 }
 
 export function findMemory(id: string): Memory | undefined {
-  return state?.memories.find((m) => m.id === id) ?? state?.unlocked.find((m) => m.id === id);
+  return memoryIn(state, id);
 }
 
-/** A memory by id, whether it's in the library or an unlocked locked memory. */
+/** A memory by id: in the library, unlocked from the vault, or opened from another app. */
 export function memoryIn(s: LibraryState | null, id: string): Memory | undefined {
-  return s?.memories.find((m) => m.id === id) ?? s?.unlocked.find((m) => m.id === id);
+  return s?.memories.find((m) => m.id === id) ?? s?.unlocked.find((m) => m.id === id) ?? s?.opened.find((m) => m.id === id);
+}
+
+/** Keeps a memory opened from another app available to the player (until the app restarts). */
+export function addOpened(m: Memory): void {
+  if (!state) return;
+  state = { ...state, opened: [...state.opened.filter((o) => o.id !== m.id), { ...m, opened: true }] };
+  emit();
+}
+
+export function forgetOpened(id: string): void {
+  if (!state) return;
+  state = { ...state, opened: state.opened.filter((o) => o.id !== id) };
+  emit();
 }
 
 /** Locks everything (app left the foreground) and refreshes so locked memories disappear. */

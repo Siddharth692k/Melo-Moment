@@ -40,6 +40,8 @@ export interface Memory extends MemorySummary {
   manifest: Manifest;
   /** Byte position where the Melo trailer starts (track offsets are relative to it). */
   trailerStart: number;
+  /** Opened from another app (Drive, Files…) and not in the library; its file is a copy in the cache. */
+  opened?: boolean;
   /** Set for an unlocked memory from the vault (its file is a decrypted copy in the private cache). */
   lock?: { lockId: string; item: import('./vault').LockedItem };
 }
@@ -227,6 +229,12 @@ export async function updateMemory(memory: Memory, input: EditMemoryInput): Prom
   const saved = await readMemory(file);
   if (!saved) throw new Error('The changes were saved but could not be read back.');
   return saved;
+}
+
+/** Copies a memory opened from another app into the library (Unsorted). */
+export async function saveOpenedMemory(m: Memory): Promise<void> {
+  const bytes = await new File(m.uri).bytes();
+  await backend.create('', meloFileName(new Date(m.createdAt)), bytes);
 }
 
 // ---- Organising ------------------------------------------------------------

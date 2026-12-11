@@ -72,6 +72,7 @@ function App() {
           <Stack.Screen name="collection/[folder]" />
           <Stack.Screen name="favorites" />
           <Stack.Screen name="settings" />
+          <Stack.Screen name="open" options={{ animation: 'fade' }} />
         </Stack>
         <DialogHost />
         {!splashDone && <AnimatedSplash scheme={scheme} onDone={() => setSplashDone(true)} />}

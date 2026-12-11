@@ -14,15 +14,16 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { showDialog } from '@/components/Dialog';
 import { CollectionPicker } from '@/components/CollectionPicker';
+import { Caption } from '@/components/Caption';
 import { Icon } from '@/components/Icon';
 import { LockSetupSheet } from '@/components/LockSheets';
 import { Slider } from '@/components/Slider';
 import { SunMark } from '@/components/SunMark';
 import { ZoomableImage } from '@/components/ZoomableImage';
-import { IconButton, Text } from '@/components/ui';
+import { IconButton, PrimaryButton, Text } from '@/components/ui';
 import { formatDuration, formatMemoryDate } from '@/lib/format';
-import { deleteMemory, extractTrack, moveMemory } from '@/lib/library';
-import { findMemory, memoryIn, refreshLibrary, toggleFavorite, useLibrary } from '@/lib/library-store';
+import { deleteMemory, extractTrack, moveMemory, saveOpenedMemory } from '@/lib/library';
+import { findMemory, forgetOpened, memoryIn, refreshLibrary, toggleFavorite, useLibrary } from '@/lib/library-store';
 import { deleteLockedItem, isUnlocked, lockForCollection, lockMemory, removeLock } from '@/lib/vault';
 import { useMixPlayer, type MixTrack } from '@/lib/mix-player';
 import { loadSettings, saveSettings } from '@/lib/settings';
@@ -43,6 +44,7 @@ export default function Player() {
   const [audioError, setAudioError] = useState(false);
   const [moving, setMoving] = useState(false);
   const [locking, setLocking] = useState(false);
+  const [saving, setSaving] = useState(false);
   // Tap the photo to hide the controls for a full-screen view.
   const [chrome, setChrome] = useState(true);
   const memoryId = memory?.id;
@@ -131,6 +133,19 @@ export default function Player() {
   const trackLabel = music ? `${music.title ?? 'Song'}${hasVoice ? ' + voice note' : ''}` : 'Voice note';
 
   const locked = memory.lock;
+
+  async function saveOpened() {
+    setSaving(true);
+    try {
+      await saveOpenedMemory(memory!);
+      await refreshLibrary();
+      forgetOpened(memory!.id);
+    } catch (e) {
+      showDialog('Couldn’t save the memory', e instanceof Error ? e.message : String(e));
+    } finally {
+      setSaving(false);
+    }
+  }
   // A lock on just this memory can be removed here; a collection's lock is removed from the collection.
   const ownLock = locked && library?.locks.find((l) => l.lockId === locked.lockId)?.target.type === 'memory';
 
@@ -152,12 +167,17 @@ export default function Player() {
   }
 
   function share() {
-    const go = () => shareMemory(memory!).catch((e) => showDialog('Couldn’t share', e instanceof Error ? e.message : String(e)));
+    const go = () =>
+      shareMemory(memory!).catch((e) => showDialog('Couldn’t share', e instanceof Error ? e.message : String(e)));
     if (locked) {
-      showDialog('Share a locked memory?', 'The copy you share isn’t locked: anyone who gets it can see the photo and hear its sound.', [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Share', onPress: go },
-      ]);
+      showDialog(
+        'Share a locked memory?',
+        'The copy you share isn’t locked: anyone who gets it can see the photo and hear its sound.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Share', onPress: go },
+        ],
+      );
     } else if (!loadSettings().shareTipSeen) {
       showDialog(
         'Keep the song when sharing',
@@ -227,36 +247,57 @@ export default function Player() {
       {chrome && (
         <View style={[styles.topBar, { paddingTop: insets.top + space.sm }]}>
           <IconButton icon="back" label="Back" onPress={() => router.back()} color="#fff" background="#0006" />
-          <View style={{ flexDirection: 'row', gap: space.sm }}>
-            <IconButton
-              icon={favorite ? 'heartFilled' : 'heart'}
-              label={favorite ? 'Remove from favourites' : 'Add to favourites'}
-              onPress={() => toggleFavorite(memory.id)}
-              color={favorite ? c.primary : '#fff'}
-              background="#0006"
-            />
-            {locked ? (
-              ownLock && (
-                <IconButton icon="unlock" label="Remove lock" onPress={confirmRemoveLock} color="#fff" background="#0006" />
-              )
-            ) : (
-              <>
-                <IconButton
-                  icon="edit"
-                  label="Edit memory"
-                  onPress={() => {
-                    mix.player?.pause();
-                    router.push({ pathname: '/edit/[id]', params: { id: memory.id } });
-                  }}
-                  color="#fff"
-                  background="#0006"
-                />
-                <IconButton icon="folder" label="Move to a collection" onPress={() => setMoving(true)} color="#fff" background="#0006" />
-                <IconButton icon="lock" label="Lock this memory" onPress={() => setLocking(true)} color="#fff" background="#0006" />
-              </>
-            )}
-            <IconButton icon="trash" label="Delete memory" onPress={confirmDelete} color="#fff" background="#0006" />
-          </View>
+          {/* Opened from another app: only Back until it's saved to the library. */}
+          {!memory.opened && (
+            <View style={{ flexDirection: 'row', gap: space.sm }}>
+              <IconButton
+                icon={favorite ? 'heartFilled' : 'heart'}
+                label={favorite ? 'Remove from favourites' : 'Add to favourites'}
+                onPress={() => toggleFavorite(memory.id)}
+                color={favorite ? c.primary : '#fff'}
+                background="#0006"
+              />
+              {locked ? (
+                ownLock && (
+                  <IconButton
+                    icon="unlock"
+                    label="Remove lock"
+                    onPress={confirmRemoveLock}
+                    color="#fff"
+                    background="#0006"
+                  />
+                )
+              ) : (
+                <>
+                  <IconButton
+                    icon="edit"
+                    label="Edit memory"
+                    onPress={() => {
+                      mix.player?.pause();
+                      router.push({ pathname: '/edit/[id]', params: { id: memory.id } });
+                    }}
+                    color="#fff"
+                    background="#0006"
+                  />
+                  <IconButton
+                    icon="folder"
+                    label="Move to a collection"
+                    onPress={() => setMoving(true)}
+                    color="#fff"
+                    background="#0006"
+                  />
+                  <IconButton
+                    icon="lock"
+                    label="Lock this memory"
+                    onPress={() => setLocking(true)}
+                    color="#fff"
+                    background="#0006"
+                  />
+                </>
+              )}
+              <IconButton icon="trash" label="Delete memory" onPress={confirmDelete} color="#fff" background="#0006" />
+            </View>
+          )}
         </View>
       )}
 
@@ -271,14 +312,16 @@ export default function Player() {
           ]}
         >
           {memory.caption ? (
-            <Text variant="title" color={c.text}>
-              {memory.caption}
-            </Text>
+            <Caption key={memory.id} text={memory.caption} color={c.text} linkColor={c.primary} />
           ) : null}
           <Text variant="caption" color={c.textMuted}>
             {formatMemoryDate(memory)}
             {memory.folder ? ` · ${memory.folder}` : ''}
+            {memory.opened ? ' · opened from another app' : ''}
           </Text>
+          {memory.opened && (
+            <PrimaryButton label="Save to my library" icon="check" onPress={saveOpened} busy={saving} />
+          )}
 
           <View style={styles.row}>
             <Pressable
@@ -303,7 +346,13 @@ export default function Player() {
                 </Text>
                 <IconButton icon="share" label="Share or save to Drive" size={40} color={c.text} onPress={share} />
                 {/* Hides the controls; tap the photo to bring them back. */}
-                <IconButton icon="expand" label="Full screen" size={40} color={c.text} onPress={() => setChrome(false)} />
+                <IconButton
+                  icon="expand"
+                  label="Full screen"
+                  size={40}
+                  color={c.text}
+                  onPress={() => setChrome(false)}
+                />
               </View>
               <Slider
                 min={0}
