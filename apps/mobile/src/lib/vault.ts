@@ -1,0 +1,311 @@
+// Locked memories (ARCHITECTURE.md §6). Locking moves a memory out of the public library
+// into the encrypted vault in the private app area, so the gallery and file managers can't
+// see it any more. A lock covers one memory or a whole collection.
+//
+//   <private>/vault/<lockId>/lock.json         lock type, salts, protected lock key
+//   <private>/vault/<lockId>/<memoryId>.mvlt   encrypted Melo photo (header: folder, file name)
+//   <private>/vault/<lockId>/attempts.json     wrong-attempt count, for wait times
+//
+// Unlocked lock keys live only in memory and are dropped when the app goes to the
+// background. An open locked memory is decrypted into the private cache (other apps can't
+// read it) and deleted when it locks again.
+
+import {
+  bytesEqual,
+  createLock,
+  decryptItem,
+  encryptItem,
+  normalizeRecoveryCode,
+  normalizeSecret,
+  parseLockFile,
+  readItemHeader,
+  readU32LE,
+  unlock as unlockLockFile,
+  unlockWaitMs,
+  unlockWithRecoveryCode,
+  WrongSecretError,
+  type LockFile,
+  type LockKind,
+} from '@melo/core';
+import * as Crypto from 'expo-crypto';
+import { Directory, File, Paths } from 'expo-file-system';
+import { backend, type StoredFile } from './backend';
+import { phoneCrypto } from './crypto-adapter';
+import { readMemory, storeFor, type Memory } from './library';
+import { privateDir } from './storage-paths';
+
+export type LockTarget = LockFile['target'];
+export type SecretInput = string | number[];
+
+export interface LockedItem {
+  lockId: string;
+  memoryId: string;
+  /** Collection it came from ("" = Unsorted); where it goes back to when the lock is removed. */
+  folder: string;
+  fileName: string;
+  /** file:// of the .mvlt */
+  uri: string;
+}
+
+export interface LockSummary {
+  lockId: string;
+  kind: LockKind;
+  target: LockTarget;
+  items: LockedItem[];
+}
+
+// ---- Files -----------------------------------------------------------------
+
+function vaultDir(): Directory {
+  const d = new Directory(privateDir(), 'vault');
+  if (!d.exists) d.create({ intermediates: true, idempotent: true });
+  return d;
+}
+const lockDir = (lockId: string) => new Directory(vaultDir(), lockId);
+const lockFile = (lockId: string) => new File(lockDir(lockId), 'lock.json');
+const attemptsFile = (lockId: string) => new File(lockDir(lockId), 'attempts.json');
+const itemFile = (lockId: string, memoryId: string) => new File(lockDir(lockId), `${memoryId}.mvlt`);
+
+function unlockedDir(): Directory {
+  const d = new Directory(Paths.cache, 'unlocked');
+  if (!d.exists) d.create({ intermediates: true, idempotent: true });
+  return d;
+}
+
+function writeJson(f: File, value: unknown) {
+  if (!f.exists) f.create();
+  f.writeSync(JSON.stringify(value, null, 2));
+}
+
+/** Reads only the header of a .mvlt (memory id, folder, file name), not the encrypted data. */
+function readHeader(f: File) {
+  const h = f.open();
+  try {
+    const fixed = h.readBytesSync(16);
+    const len = readU32LE(fixed, 12);
+    h.offset = 0;
+    return readItemHeader(h.readBytesSync(16 + len)).header;
+  } finally {
+    h.close();
+  }
+}
+
+/** Every lock and the memories in it (no decryption). */
+export function listVault(): LockSummary[] {
+  const out: LockSummary[] = [];
+  for (const entry of vaultDir().list()) {
+    if (!(entry instanceof Directory)) continue;
+    const lf = new File(entry, 'lock.json');
+    if (!lf.exists) continue;
+    try {
+      const lock = parseLockFile(JSON.parse(lf.textSync()));
+      const items: LockedItem[] = [];
+      for (const f of entry.list()) {
+        if (!(f instanceof File) || !f.name.endsWith('.mvlt')) continue;
+        const header = readHeader(f) as ReturnType<typeof readHeader> & { folder?: string; fileName?: string };
+        items.push({
+          lockId: lock.lockId,
+          memoryId: header.memoryId,
+          folder: header.folder ?? '',
+          fileName: header.fileName ?? `MeloMoment_${header.memoryId}.jpg`,
+          uri: f.uri,
+        });
+      }
+      out.push({ lockId: lock.lockId, kind: lock.kind, target: lock.target, items });
+    } catch (e) {
+      console.warn(`Skipping damaged lock ${entry.name}`, e);
+    }
+  }
+  return out;
+}
+
+export function lockForCollection(locks: LockSummary[], folder: string): LockSummary | undefined {
+  return locks.find((l) => l.target.type === 'collection' && l.target.id === folder);
+}
+
+// ---- Session (unlocked keys, in memory only) ----------------------------------
+
+const keys = new Map<string, Uint8Array>();
+
+export const isUnlocked = (lockId: string) => keys.has(lockId);
+
+/** Forget every unlocked key and delete decrypted copies. Called when the app leaves the foreground. */
+export function lockEverything(): void {
+  keys.clear();
+  const d = new Directory(Paths.cache, 'unlocked');
+  if (d.exists) d.delete();
+}
+
+function keyFor(lockId: string): Uint8Array {
+  const k = keys.get(lockId);
+  if (!k) throw new Error('Unlock it first.');
+  return k;
+}
+
+// ---- Creating a lock ---------------------------------------------------------
+
+/**
+ * Creates a lock and keeps it unlocked for this session. Returns the recovery code,
+ * which must be shown to the user once and is never stored.
+ */
+export async function createLockFor(target: LockTarget, kind: LockKind, input: SecretInput): Promise<{ lockId: string; recoveryCode: string }> {
+  const secret = normalizeSecret(kind, input as never);
+  const lockId = Crypto.randomUUID();
+  const { lock, lockKey, recoveryCode } = await createLock(phoneCrypto, { lockId, kind, secret, target });
+  writeJson(lockFile(lockId), lock);
+  keys.set(lockId, lockKey);
+  return { lockId, recoveryCode };
+}
+
+/** Encrypts bytes into the vault and checks the result decrypts to the same bytes. */
+async function writeItem(lockId: string, meta: { memoryId: string; folder: string; fileName: string }, bytes: Uint8Array) {
+  const key = keyFor(lockId);
+  const enc = await encryptItem(phoneCrypto, key, { lockId, kind: 'memory', ...meta }, bytes);
+  const f = itemFile(lockId, meta.memoryId);
+  if (f.exists) f.delete();
+  f.create();
+  f.writeSync(enc);
+  const check = await decryptItem(phoneCrypto, key, new File(f.uri).bytesSync());
+  if (!bytesEqual(check.plaintext, bytes)) throw new Error('The locked copy could not be verified.');
+}
+
+/**
+ * Moves a memory from the public library into the vault, filed under `folder` (its own
+ * collection unless moving into a locked one). The public file is removed only after a
+ * verified locked copy exists.
+ */
+export async function lockMemory(memory: Memory, lockId: string, folder = memory.folder): Promise<void> {
+  const store = storeFor(memory.file);
+  const size = await store.size(memory.file);
+  const bytes = await store.readRange(memory.file, 0, size);
+  await writeItem(lockId, { memoryId: memory.id, folder, fileName: memory.file.name }, bytes);
+  await store.remove(memory.file);
+}
+
+/** Saves a brand-new memory straight into a lock (it never touches the public folder). */
+export async function saveIntoLock(lockId: string, memory: { id: string; folder: string; fileName: string }, bytes: Uint8Array) {
+  await writeItem(lockId, { memoryId: memory.id, folder: memory.folder, fileName: memory.fileName }, bytes);
+}
+
+// ---- Unlocking -------------------------------------------------------------------
+
+interface Attempts {
+  failed: number;
+  lastAt: number;
+}
+
+function readAttempts(lockId: string): Attempts {
+  try {
+    const f = attemptsFile(lockId);
+    if (f.exists) return JSON.parse(f.textSync()) as Attempts;
+  } catch {
+    /* treat as none */
+  }
+  return { failed: 0, lastAt: 0 };
+}
+
+/** Milliseconds to wait before the next try (5 free tries, then 30 s doubling, up to 1 h). */
+export function waitRemainingMs(lockId: string): number {
+  const a = readAttempts(lockId);
+  return Math.max(0, a.lastAt + unlockWaitMs(a.failed) - Date.now());
+}
+
+export type UnlockResult = { ok: true } | { ok: false; reason: 'wrong' | 'rules'; message: string; waitMs: number };
+
+function failed(lockId: string, message: string, reason: 'wrong' | 'rules'): UnlockResult {
+  const a = readAttempts(lockId);
+  const next = { failed: a.failed + 1, lastAt: Date.now() };
+  writeJson(attemptsFile(lockId), next);
+  return { ok: false, reason, message, waitMs: unlockWaitMs(next.failed) };
+}
+
+async function finishUnlock(lockId: string, attempt: () => Promise<Uint8Array>): Promise<UnlockResult> {
+  const wait = waitRemainingMs(lockId);
+  if (wait > 0) return { ok: false, reason: 'wrong', message: 'Too many tries. Wait a moment.', waitMs: wait };
+  try {
+    keys.set(lockId, await attempt());
+    writeJson(attemptsFile(lockId), { failed: 0, lastAt: 0 });
+    return { ok: true };
+  } catch (e) {
+    if (e instanceof WrongSecretError) return failed(lockId, e.message, 'wrong');
+    throw e;
+  }
+}
+
+function readLock(lockId: string): LockFile {
+  return parseLockFile(JSON.parse(lockFile(lockId).textSync()));
+}
+
+export async function unlockWith(lockId: string, input: SecretInput): Promise<UnlockResult> {
+  const lock = readLock(lockId);
+  let secret: string;
+  try {
+    secret = normalizeSecret(lock.kind, input as never);
+  } catch (e) {
+    // A pattern too short etc. can't be right; count it like a wrong one.
+    return failed(lockId, e instanceof Error ? e.message : String(e), 'rules');
+  }
+  return finishUnlock(lockId, () => unlockLockFile(phoneCrypto, lock, secret));
+}
+
+export async function unlockWithCode(lockId: string, code: string): Promise<UnlockResult> {
+  const lock = readLock(lockId);
+  try {
+    normalizeRecoveryCode(code);
+  } catch (e) {
+    return { ok: false, reason: 'rules', message: e instanceof Error ? e.message : String(e), waitMs: 0 };
+  }
+  return finishUnlock(lockId, () => unlockWithRecoveryCode(phoneCrypto, lock, code));
+}
+
+// ---- Using unlocked memories ---------------------------------------------------
+
+/** Decrypts an item into the private cache (once per session) and reads it as a memory. */
+export async function openItem(item: LockedItem): Promise<Memory | null> {
+  const out = new File(unlockedDir(), `${item.memoryId}.jpg`);
+  if (!out.exists) {
+    const { plaintext } = await decryptItem(phoneCrypto, keyFor(item.lockId), new File(item.uri).bytesSync());
+    out.create();
+    out.writeSync(plaintext);
+  }
+  const file: StoredFile = { uri: out.uri, name: item.fileName, folder: item.folder };
+  const m = await readMemory(file);
+  return m ? { ...m, locked: true, lock: { lockId: item.lockId, item } } : null;
+}
+
+export function deleteLockedItem(item: LockedItem): void {
+  const f = new File(item.uri);
+  if (f.exists) f.delete();
+  const tmp = new File(unlockedDir(), `${item.memoryId}.jpg`);
+  if (tmp.exists) tmp.delete();
+}
+
+/**
+ * Removes a lock: every memory goes back to its collection in the public library
+ * (verified before its locked copy is deleted), then the lock itself is deleted.
+ */
+export async function removeLock(lockId: string): Promise<void> {
+  const key = keyFor(lockId);
+  const summary = listVault().find((l) => l.lockId === lockId);
+  for (const item of summary?.items ?? []) {
+    const { plaintext } = await decryptItem(phoneCrypto, key, new File(item.uri).bytesSync());
+    const stored = await backend.create(item.folder, item.fileName, plaintext);
+    if ((await storeFor(stored).size(stored)) !== plaintext.length) throw new Error(`Couldn’t restore ${item.fileName}.`);
+    deleteLockedItem(item);
+  }
+  const d = lockDir(lockId);
+  if (d.exists) d.delete();
+  keys.delete(lockId);
+}
+
+/** Deletes a lock that was created but never used (set-up cancelled at the recovery code). */
+export function discardLock(lockId: string): void {
+  const d = lockDir(lockId);
+  if (d.exists && d.list().every((e) => e instanceof File && !e.name.endsWith('.mvlt'))) d.delete();
+  keys.delete(lockId);
+}
+
+/** The kind of a lock (pattern, PIN or password), for the unlock screen. */
+export function lockKindOf(lockId: string): LockKind {
+  return readLock(lockId).kind;
+}

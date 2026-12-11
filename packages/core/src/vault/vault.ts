@@ -310,7 +310,8 @@ export type VaultHeader = z.infer<typeof vaultHeaderSchema>;
 export async function encryptItem(
   crypto: CryptoAdapter,
   lockKey: Uint8Array,
-  item: { lockId: string; memoryId: string; kind: VaultHeader['kind'] },
+  /** folder and fileName let "remove lock" put the memory back where it was. */
+  item: { lockId: string; memoryId: string; kind: VaultHeader['kind']; folder?: string; fileName?: string },
   plaintext: Uint8Array,
 ): Promise<Uint8Array> {
   const fileKey = crypto.randomBytes(KEY_LENGTH);

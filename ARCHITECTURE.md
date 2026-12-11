@@ -298,7 +298,28 @@ There is no server, so **nobody can reset a forgotten lock**, not even us. To pr
 - The vault lives in the private app area, so **uninstalling the app deletes locked memories**. The app warns about this and offers **"Export locked backup"**: a `.melovault` file protected by the password or recovery code, which can be restored on any device.
 - The vault is excluded from automatic OS backups (the hardware key wouldn't move to a new phone anyway). The `.melovault` export is the way to move it.
 
-### 6.6 On this day and locked memories
+### 6.6 What the phone app does today (v0.3)
+- **Built:**
+  - Lock a single memory (player › 🔒) or a whole collection (collection › 🔒) with a pattern, PIN or password.
+  - The recovery code is shown once, and you confirm you've saved it.
+  - Unlock with the secret or the recovery code, with wait times after 5 wrong tries.
+  - Remove a lock: memories go back to their collection, each checked before its locked copy is deleted.
+  - New memories saved into, or moved into, an unlocked locked collection go straight to the vault.
+  - Everything locks again when the app goes to the background.
+- **Crypto on the phone** (`apps/mobile/src/lib/crypto-adapter.ts`):
+  - AES-256-GCM from `expo-crypto` (native).
+  - PBKDF2-SHA256 from `@noble/hashes` at 120,000 rounds (stored per lock, so it can be raised later).
+  - A random device key in `expo-secure-store` (Android Keystore / iOS Keychain, "this device only").
+- **Playing an unlocked memory:** it's decrypted into the app's private cache (other apps can't read it) and deleted when the app locks again. This is so the image and audio players can open it as a file.
+- **Not yet:**
+  - fingerprint / face unlock
+  - app lock
+  - changing the PIN, pattern or password
+  - `.melovault` backup export
+  - editing or moving a memory while it's locked (remove the lock first)
+  - renaming a locked collection
+
+### 6.7 On this day and locked memories
 Reminders never show a locked memory's photo or caption. They say "You have a locked memory from this day" and ask for unlock in the app.
 
 ---

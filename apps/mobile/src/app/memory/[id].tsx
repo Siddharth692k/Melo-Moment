@@ -15,13 +15,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { showDialog } from '@/components/Dialog';
 import { CollectionPicker } from '@/components/CollectionPicker';
 import { Icon } from '@/components/Icon';
+import { LockSetupSheet } from '@/components/LockSheets';
 import { Slider } from '@/components/Slider';
 import { SunMark } from '@/components/SunMark';
 import { ZoomableImage } from '@/components/ZoomableImage';
 import { IconButton, Text } from '@/components/ui';
 import { formatDuration, formatMemoryDate } from '@/lib/format';
 import { deleteMemory, extractTrack, moveMemory } from '@/lib/library';
-import { findMemory, refreshLibrary, toggleFavorite, useLibrary } from '@/lib/library-store';
+import { findMemory, memoryIn, refreshLibrary, toggleFavorite, useLibrary } from '@/lib/library-store';
+import { deleteLockedItem, isUnlocked, lockForCollection, lockMemory, removeLock } from '@/lib/vault';
 import { useMixPlayer, type MixTrack } from '@/lib/mix-player';
 import { playerColors as c } from '@/theme/theme';
 
@@ -29,7 +31,7 @@ export default function Player() {
   const { id } = useLocalSearchParams<{ id: string }>();
   // Read from the subscribed list (not a module lookup) so the React Compiler sees it change.
   const library = useLibrary();
-  const memory = library?.memories.find((m) => m.id === id);
+  const memory = memoryIn(library, id);
   const favorite = library?.favorites.includes(id) ?? false;
   const insets = useSafeAreaInsets();
   const [sources, setSources] = useState<{
@@ -38,6 +40,7 @@ export default function Player() {
   } | null>(null);
   const [audioError, setAudioError] = useState(false);
   const [moving, setMoving] = useState(false);
+  const [locking, setLocking] = useState(false);
   // Tap the photo to hide the controls for a full-screen view.
   const [chrome, setChrome] = useState(true);
   const memoryId = memory?.id;
@@ -125,6 +128,43 @@ export default function Player() {
   const hasVoice = memory.manifest.tracks.some((t) => t.role === 'voice');
   const trackLabel = music ? `${music.title ?? 'Song'}${hasVoice ? ' + voice note' : ''}` : 'Voice note';
 
+  const locked = memory.lock;
+  // A lock on just this memory can be removed here; a collection's lock is removed from the collection.
+  const ownLock = locked && library?.locks.find((l) => l.lockId === locked.lockId)?.target.type === 'memory';
+
+  function confirmRemoveLock() {
+    showDialog('Remove the lock?', 'This memory goes back to your gallery and file manager, unencrypted.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Remove lock',
+        onPress: async () => {
+          try {
+            await removeLock(locked!.lockId);
+            await refreshLibrary();
+          } catch (e) {
+            showDialog('Couldn’t remove the lock', e instanceof Error ? e.message : String(e));
+          }
+        },
+      },
+    ]);
+  }
+
+  async function moveTo(folder: string) {
+    setMoving(false);
+    try {
+      const target = lockForCollection(library?.locks ?? [], folder);
+      if (target) {
+        if (!isUnlocked(target.lockId)) throw new Error(`Unlock “${folder}” first, then move the memory into it.`);
+        await lockMemory(memory!, target.lockId, folder);
+      } else {
+        await moveMemory(memory!, folder);
+      }
+      await refreshLibrary();
+    } catch (e) {
+      showDialog('Couldn’t move the memory', e instanceof Error ? e.message : String(e));
+    }
+  }
+
   function confirmDelete() {
     showDialog('Delete this memory?', 'The photo and its song are removed from Melo Moment. This cannot be undone.', [
       { text: 'Cancel', style: 'cancel' },
@@ -134,7 +174,8 @@ export default function Player() {
         onPress: async () => {
           mix.player?.pause();
           try {
-            await deleteMemory(memory!);
+            if (locked) deleteLockedItem(locked.item);
+            else await deleteMemory(memory!);
             await refreshLibrary();
             router.back();
           } catch (e) {
@@ -165,23 +206,26 @@ export default function Player() {
               color={favorite ? c.primary : '#fff'}
               background="#0006"
             />
-            <IconButton
-              icon="edit"
-              label="Edit memory"
-              onPress={() => {
-                mix.player?.pause();
-                router.push({ pathname: '/edit/[id]', params: { id: memory.id } });
-              }}
-              color="#fff"
-              background="#0006"
-            />
-            <IconButton
-              icon="folder"
-              label="Move to a collection"
-              onPress={() => setMoving(true)}
-              color="#fff"
-              background="#0006"
-            />
+            {locked ? (
+              ownLock && (
+                <IconButton icon="unlock" label="Remove lock" onPress={confirmRemoveLock} color="#fff" background="#0006" />
+              )
+            ) : (
+              <>
+                <IconButton
+                  icon="edit"
+                  label="Edit memory"
+                  onPress={() => {
+                    mix.player?.pause();
+                    router.push({ pathname: '/edit/[id]', params: { id: memory.id } });
+                  }}
+                  color="#fff"
+                  background="#0006"
+                />
+                <IconButton icon="folder" label="Move to a collection" onPress={() => setMoving(true)} color="#fff" background="#0006" />
+                <IconButton icon="lock" label="Lock this memory" onPress={() => setLocking(true)} color="#fff" background="#0006" />
+              </>
+            )}
             <IconButton icon="trash" label="Delete memory" onPress={confirmDelete} color="#fff" background="#0006" />
           </View>
         </View>
@@ -257,14 +301,17 @@ export default function Player() {
         title="Move to"
         selected={memory.folder}
         onClose={() => setMoving(false)}
-        onPick={async (folder) => {
-          setMoving(false);
-          try {
-            await moveMemory(memory, folder);
-            await refreshLibrary();
-          } catch (e) {
-            showDialog('Couldn’t move the memory', e instanceof Error ? e.message : String(e));
-          }
+        onPick={moveTo}
+      />
+      <LockSetupSheet
+        visible={locking}
+        target={{ type: 'memory', id: memory.id }}
+        title="Lock this memory"
+        onClose={() => setLocking(false)}
+        onLocked={async (lockId) => {
+          mix.player?.pause();
+          await lockMemory(memory, lockId);
+          await refreshLibrary();
         }}
       />
     </View>

@@ -10,7 +10,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AnimatedSplash } from '@/components/AnimatedSplash';
 import { DialogHost } from '@/components/Dialog';
-import { refreshLibrary } from '@/lib/library-store';
+import { refreshLibrary, relockAll } from '@/lib/library-store';
 import { AppThemeProvider, useTheme } from '@/theme/theme';
 
 SplashScreen.preventAutoHideAsync();
@@ -28,6 +28,8 @@ export default function RootLayout() {
     // Pick up changes made in a file manager while the app was in the background.
     const sub = AppState.addEventListener('change', (s) => {
       if (s === 'active') refreshLibrary();
+      // Leaving the app locks every locked memory again (ARCHITECTURE.md §6.3).
+      else if (s === 'background') relockAll();
     });
     // Memories should play even when the phone is on silent.
     setAudioModeAsync({ playsInSilentMode: true }).catch(() => {});

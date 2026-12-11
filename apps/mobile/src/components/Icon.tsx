@@ -18,7 +18,9 @@ export type IconName =
   | 'chevron'
   | 'mic'
   | 'heart'
-  | 'heartFilled';
+  | 'heartFilled'
+  | 'lock'
+  | 'unlock';
 
 interface Props {
   name: IconName;
@@ -76,6 +78,13 @@ export function Icon({ name, size = 24, color }: Props) {
           {...stroke}
           fill={name === 'heartFilled' ? color : 'none'}
         />
+      )}
+      {(name === 'lock' || name === 'unlock') && (
+        <>
+          <Rect x={5} y={10.5} width={14} height={10} rx={2.5} {...stroke} />
+          <Path d={name === 'lock' ? 'M8 10.5V7.5a4 4 0 0 1 8 0v3' : 'M8 10.5V7.5a4 4 0 0 1 7.6-1.7'} {...stroke} />
+          <Path d="M12 14.5v2" {...stroke} />
+        </>
       )}
       {name === 'chevron' && <Path d="M9.5 6l6 6-6 6" {...stroke} />}
       {name === 'trash' && <Path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12M10.5 11v5M13.5 11v5" {...stroke} />}

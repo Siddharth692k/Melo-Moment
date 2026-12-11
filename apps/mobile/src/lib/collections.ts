@@ -15,6 +15,8 @@ export interface Collection {
   count: number;
   /** Photo shown on the collection's card. */
   cover: Memory | null;
+  /** Set when the whole collection is locked. */
+  lockId?: string;
 }
 
 interface SavedCollection {
@@ -50,16 +52,28 @@ function save(data: CollectionsFile): void {
   f.writeSync(JSON.stringify(data, null, 2));
 }
 
-/** Every collection: folders found on disk plus empty ones the user created. Sorted by name. */
-export async function buildCollections(memories: Memory[]): Promise<Collection[]> {
+/**
+ * Every collection: folders found on disk, empty ones the user created, and locked ones
+ * (whose memories are in the vault). Sorted by name.
+ */
+export async function buildCollections(
+  memories: Memory[],
+  lockedCollections: { folder: string; lockId: string; count: number }[] = [],
+): Promise<Collection[]> {
   const saved = load().collections;
   const folders = new Set<string>([...(await backend.folders()), ...Object.keys(saved)]);
   for (const m of memories) if (m.folder) folders.add(m.folder);
+  for (const l of lockedCollections) folders.add(l.folder);
 
   return [...folders]
     .map((folder) => {
       const inside = memories.filter((m) => m.folder === folder);
       const coverId = saved[folder]?.coverId;
+      const locked = lockedCollections.find((l) => l.folder === folder);
+      if (locked) {
+        // Never show a locked collection's photos on its card.
+        return { folder, name: folder, count: locked.count, cover: null, lockId: locked.lockId };
+      }
       return {
         folder,
         name: folder,
@@ -104,6 +118,15 @@ export async function deleteCollection(folder: string, memories: Memory[], mode:
   const data = load();
   delete data.collections[folder];
   save(data);
+}
+
+/** Makes sure a collection is remembered even when its folder is empty (e.g. after locking it). */
+export function rememberCollection(folder: string): void {
+  const data = load();
+  if (!data.collections[folder]) {
+    data.collections[folder] = { createdAt: new Date().toISOString() };
+    save(data);
+  }
 }
 
 export function setCollectionCover(folder: string, memoryId: string): void {

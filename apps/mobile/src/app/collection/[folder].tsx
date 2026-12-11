@@ -7,11 +7,14 @@ import { showDialog } from '@/components/Dialog';
 import { CollectionPicker } from '@/components/CollectionPicker';
 import { Icon } from '@/components/Icon';
 import { MemoryTile, memoryTitle } from '@/components/MemoryTile';
+import { LockSetupSheet, UnlockSheet } from '@/components/LockSheets';
 import { NameDialog } from '@/components/NameDialog';
 import { IconButton, PrimaryButton, Text } from '@/components/ui';
-import { deleteCollection, renameCollection, setCollectionCover } from '@/lib/collections';
+import { deleteCollection, rememberCollection, renameCollection, setCollectionCover } from '@/lib/collections';
+import { backend } from '@/lib/backend';
 import { moveMemory, type Memory } from '@/lib/library';
 import { refreshLibrary, useLibrary } from '@/lib/library-store';
+import { lockMemory, removeLock } from '@/lib/vault';
 import { useTheme } from '@/theme/theme';
 
 const GAP = space.md;
@@ -29,7 +32,38 @@ export default function CollectionScreen() {
   const [moving, setMoving] = useState<Memory | null>(null);
 
   const collection = library?.collections.find((c) => c.folder === folder);
-  const memories = library?.memories.filter((m) => m.folder === folder) ?? [];
+  const lockId = collection?.lockId;
+  const isOpen = !!lockId && (library?.openLocks.includes(lockId) ?? false);
+  // A locked collection shows its (decrypted) memories only while unlocked.
+  const memories = lockId
+    ? (library?.unlocked.filter((m) => m.lock?.lockId === lockId) ?? [])
+    : (library?.memories.filter((m) => m.folder === folder) ?? []);
+  const [locking, setLocking] = useState(false);
+  const [unlocking, setUnlocking] = useState(false);
+
+  async function lockCollection(newLockId: string) {
+    rememberCollection(folder);
+    for (const m of memories) await lockMemory(m, newLockId);
+    await backend.removeFolder(folder);
+    await refreshLibrary();
+  }
+
+  function confirmRemoveLock() {
+    showDialog(`Remove the lock on “${folder}”?`, 'Its memories go back to your gallery and file manager, unencrypted.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Remove lock',
+        onPress: async () => {
+          try {
+            await removeLock(lockId!);
+            await refreshLibrary();
+          } catch (e) {
+            showDialog('Couldn’t remove the lock', e instanceof Error ? e.message : String(e));
+          }
+        },
+      },
+    ]);
+  }
   const allFolders = library?.collections.map((c) => c.folder) ?? [];
 
   async function rename(name: string) {
@@ -73,6 +107,7 @@ export default function CollectionScreen() {
   }
 
   function options(m: Memory) {
+    if (m.lock) return; // cover and move aren't available inside a locked collection
     showDialog(memoryTitle(m), undefined, [
       {
         text: 'Use as cover',
@@ -117,11 +152,33 @@ export default function CollectionScreen() {
         <Text variant="title" numberOfLines={1} style={{ flex: 1 }}>
           {collection?.name ?? folder}
         </Text>
-        <IconButton icon="edit" label="Rename collection" onPress={() => setRenaming(true)} />
-        <IconButton icon="trash" label="Delete collection" onPress={confirmDelete} />
+        {lockId ? (
+          isOpen && <IconButton icon="unlock" label="Remove lock" onPress={confirmRemoveLock} />
+        ) : (
+          <>
+            <IconButton icon="lock" label="Lock collection" onPress={() => setLocking(true)} />
+            <IconButton icon="edit" label="Rename collection" onPress={() => setRenaming(true)} />
+            <IconButton icon="trash" label="Delete collection" onPress={confirmDelete} />
+          </>
+        )}
       </View>
 
-      {memories.length === 0 ? (
+      {lockId && !isOpen ? (
+        <View style={[styles.fill, styles.center, { padding: space.xxl, gap: space.md }]}>
+          <Icon name="lock" size={56} color={colors.accentText} />
+          <Text variant="title" style={{ textAlign: 'center' }}>
+            This collection is locked
+          </Text>
+          <Text muted style={{ textAlign: 'center' }}>
+            {collection?.count ?? 0} {collection?.count === 1 ? 'memory' : 'memories'}, hidden from your gallery and encrypted on this phone.
+          </Text>
+          <View style={{ alignSelf: 'stretch', marginTop: space.md }}>
+            <PrimaryButton label="Unlock" icon="unlock" onPress={() => setUnlocking(true)} />
+          </View>
+        </View>
+      ) : null}
+
+      {lockId && !isOpen ? null : memories.length === 0 ? (
         <View style={[styles.fill, styles.center, { padding: space.xxl, gap: space.md }]}>
           <Icon name="folder" size={56} color={colors.textMuted} />
           <Text variant="title" style={{ textAlign: 'center' }}>
@@ -153,7 +210,7 @@ export default function CollectionScreen() {
         />
       )}
 
-      {memories.length > 0 && (
+      {memories.length > 0 && (!lockId || isOpen) && (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Add a memory to ${folder}`}
@@ -166,6 +223,23 @@ export default function CollectionScreen() {
         </Pressable>
       )}
 
+      <LockSetupSheet
+        visible={locking}
+        target={{ type: 'collection', id: folder }}
+        title={`Lock “${folder}”`}
+        onClose={() => setLocking(false)}
+        onLocked={lockCollection}
+      />
+      <UnlockSheet
+        visible={unlocking}
+        lockId={lockId ?? null}
+        title={`Unlock “${folder}”`}
+        onClose={() => setUnlocking(false)}
+        onUnlocked={async () => {
+          setUnlocking(false);
+          await refreshLibrary();
+        }}
+      />
       <NameDialog
         visible={renaming}
         title="Rename collection"

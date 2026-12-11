@@ -7,6 +7,7 @@ import { FlatList, Pressable, ScrollView, StyleSheet, View, useWindowDimensions 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '@/components/Icon';
 import { MemoryTile } from '@/components/MemoryTile';
+import { UnlockSheet } from '@/components/LockSheets';
 import { NameDialog } from '@/components/NameDialog';
 import { SunMark } from '@/components/SunMark';
 import { IconButton, PrimaryButton, Text } from '@/components/ui';
@@ -21,6 +22,17 @@ const SIDE = space.lg;
 export default function Home() {
   const library = useLibrary();
   const memories = library?.memories ?? null;
+  // Grid: library memories, unlocked locked ones, and a locked tile for each still-locked memory lock.
+  const cells: Cell[] = library
+    ? [
+        ...library.memories.map((m) => ({ key: m.id, memory: m })),
+        ...library.unlocked.map((m) => ({ key: `u-${m.id}`, memory: m })),
+        ...library.locks
+          .filter((l) => l.target.type === 'memory' && !library.unlocked.some((m) => m.lock?.lockId === l.lockId))
+          .map((l) => ({ key: `l-${l.lockId}`, lockId: l.lockId, memoryId: l.target.id })),
+      ]
+    : [];
+  const [unlocking, setUnlocking] = useState<{ lockId: string; memoryId: string } | null>(null);
   const collections = library?.collections ?? [];
   const favorites = library ? favoriteMemories(library) : [];
   const favIds = new Set(library?.favorites ?? []);
@@ -49,7 +61,7 @@ export default function Home() {
     </View>
   );
 
-  if (memories && memories.length === 0 && collections.length === 0) {
+  if (memories && cells.length === 0 && collections.length === 0) {
     return (
       <View style={[styles.fill, { backgroundColor: colors.background }]}>
         {header}
@@ -77,10 +89,10 @@ export default function Home() {
   return (
     <View style={[styles.fill, { backgroundColor: colors.background }]}>
       <FlatList
-        data={memories ?? []}
+        data={cells}
         key={columns}
         numColumns={columns}
-        keyExtractor={(m) => m.id}
+        keyExtractor={(c) => c.key}
         columnWrapperStyle={{ gap: GAP, paddingHorizontal: SIDE }}
         contentContainerStyle={{ gap: space.xl, paddingBottom: insets.bottom + 120 }}
         ListHeaderComponent={
@@ -98,7 +110,13 @@ export default function Home() {
             No memories yet. Tap + to add one.
           </Text>
         }
-        renderItem={({ item }) => <MemoryTile memory={item} size={tile} favorite={favIds.has(item.id)} />}
+        renderItem={({ item }) =>
+          item.memory ? (
+            <MemoryTile memory={item.memory} size={tile} favorite={favIds.has(item.memory.id)} />
+          ) : (
+            <LockedTile size={tile} onPress={() => setUnlocking({ lockId: item.lockId!, memoryId: item.memoryId! })} />
+          )
+        }
       />
       <Pressable
         accessibilityRole="button"
@@ -110,6 +128,18 @@ export default function Home() {
           <Icon name="plus" size={30} color={colors.onPrimary} />
         </View>
       </Pressable>
+      <UnlockSheet
+        visible={unlocking !== null}
+        lockId={unlocking?.lockId ?? null}
+        title="Locked memory"
+        onClose={() => setUnlocking(null)}
+        onUnlocked={async () => {
+          const target = unlocking;
+          setUnlocking(null);
+          await refreshLibrary();
+          if (target) router.push({ pathname: '/memory/[id]', params: { id: target.memoryId } });
+        }}
+      />
       <NameDialog
         visible={naming}
         title="New collection"
@@ -123,6 +153,45 @@ export default function Home() {
 }
 
 const CARD = 140;
+
+interface Cell {
+  key: string;
+  memory?: Memory;
+  lockId?: string;
+  memoryId?: string;
+}
+
+/** A still-locked memory: no photo, no caption, no date, just the lock. */
+function LockedTile({ size, onPress }: { size: number; onPress(): void }) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Locked memory. Unlock to open"
+      onPress={onPress}
+      style={({ pressed }) => [{ width: size, gap: space.xs, opacity: pressed ? 0.8 : 1 }]}
+    >
+      <View
+        style={{
+          width: size,
+          height: size,
+          borderRadius: radius.photo,
+          backgroundColor: colors.surface,
+          borderWidth: StyleSheet.hairlineWidth,
+          borderColor: colors.border,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <Icon name="lock" size={36} color={colors.accentText} />
+      </View>
+      <Text variant="label">Locked memory</Text>
+      <Text variant="caption" muted>
+        Tap to unlock
+      </Text>
+    </Pressable>
+  );
+}
 
 function Collections({ collections, favorites, onNew }: { collections: Collection[]; favorites: Memory[]; onNew(): void }) {
   const { colors } = useTheme();
@@ -161,7 +230,11 @@ function Collections({ collections, favorites, onNew }: { collections: Collectio
             onPress={() => router.push({ pathname: '/collection/[folder]', params: { folder: c.folder } })}
             style={({ pressed }) => [{ width: CARD, gap: space.xs, opacity: pressed ? 0.8 : 1 }]}
           >
-            {c.cover ? (
+            {c.lockId ? (
+              <View style={[styles.cover, styles.coverEmpty, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                <Icon name="lock" size={32} color={colors.accentText} />
+              </View>
+            ) : c.cover ? (
               <Image source={{ uri: c.cover.uri }} style={[styles.cover, { backgroundColor: colors.border }]} contentFit="cover" />
             ) : (
               <View style={[styles.cover, styles.coverEmpty, { backgroundColor: colors.surface, borderColor: colors.border }]}>

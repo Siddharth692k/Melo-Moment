@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { buildCollections, type Collection } from './collections';
 import { loadFavorites, saveFavorites } from './favorites';
 import { IS_SUPPORTED, listMemories, migrateToPublicLibrary, type Memory } from './library';
+import { isUnlocked, listVault, lockEverything, openItem, type LockSummary } from './vault';
 
 // A tiny shared store so every screen sees the same library and updates together.
 
@@ -10,6 +11,12 @@ export interface LibraryState {
   collections: Collection[];
   /** Ids of favourite memories. */
   favorites: string[];
+  /** Every lock and its (still encrypted) memories. */
+  locks: LockSummary[];
+  /** Memories from locks unlocked in this session (decrypted copies). */
+  unlocked: Memory[];
+  /** Ids of locks unlocked in this session. */
+  openLocks: string[];
 }
 
 let state: LibraryState | null = null;
@@ -42,11 +49,27 @@ export function refreshLibrary(): Promise<void> {
           if (n) console.log(`Moved ${n} memories to Pictures/Melo Moment`);
         }
         const memories = await listMemories();
-        const collections = IS_SUPPORTED ? await buildCollections(memories) : [];
-        state = { memories, collections, favorites: IS_SUPPORTED ? loadFavorites() : [] };
+        const locks = IS_SUPPORTED ? listVault() : [];
+        const unlocked: Memory[] = [];
+        for (const lock of locks) {
+          if (!isUnlocked(lock.lockId)) continue;
+          for (const item of lock.items) {
+            const m = await openItem(item).catch((e) => {
+              console.warn('Could not open a locked memory', e);
+              return null;
+            });
+            if (m) unlocked.push(m);
+          }
+        }
+        const lockedCollections = locks
+          .filter((l) => l.target.type === 'collection')
+          .map((l) => ({ folder: l.target.id, lockId: l.lockId, count: l.items.length }));
+        const collections = IS_SUPPORTED ? await buildCollections(memories, lockedCollections) : [];
+        const openLocks = locks.filter((l) => isUnlocked(l.lockId)).map((l) => l.lockId);
+        state = { memories, collections, favorites: IS_SUPPORTED ? loadFavorites() : [], locks, unlocked, openLocks };
       } catch (e) {
         console.warn('Could not read the library:', e);
-        state = state ?? { memories: [], collections: [], favorites: [] };
+        state = state ?? { memories: [], collections: [], favorites: [], locks: [], unlocked: [], openLocks: [] };
       }
       emit();
     } while (again);
@@ -88,5 +111,16 @@ export function favoriteMemories(s: LibraryState): Memory[] {
 }
 
 export function findMemory(id: string): Memory | undefined {
-  return state?.memories.find((m) => m.id === id);
+  return state?.memories.find((m) => m.id === id) ?? state?.unlocked.find((m) => m.id === id);
+}
+
+/** A memory by id, whether it's in the library or an unlocked locked memory. */
+export function memoryIn(s: LibraryState | null, id: string): Memory | undefined {
+  return s?.memories.find((m) => m.id === id) ?? s?.unlocked.find((m) => m.id === id);
+}
+
+/** Locks everything (app left the foreground) and refreshes so locked memories disappear. */
+export function relockAll(): void {
+  lockEverything();
+  if (state && state.openLocks.length) refreshLibrary();
 }

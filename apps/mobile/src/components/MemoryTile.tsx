@@ -47,6 +47,11 @@ export function MemoryTile({
         <View style={styles.badge}>
           <SunMark size={14} tight color="#FFFFFF" />
         </View>
+        {memory.lock && (
+          <View style={[styles.badge, styles.lockBadge]} accessibilityLabel="Unlocked until you leave the app">
+            <Icon name="unlock" size={15} color="#FFFFFF" />
+          </View>
+        )}
         {favorite && (
           <View style={[styles.badge, styles.heart]}>
             <Icon name="heartFilled" size={15} color="#FFFFFF" />
@@ -76,4 +81,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   heart: { left: undefined, right: space.sm },
+  lockBadge: { bottom: undefined, top: space.sm },
 });

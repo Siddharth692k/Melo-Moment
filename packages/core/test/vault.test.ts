@@ -89,9 +89,20 @@ describe('locks and vault items', () => {
     const crypto = fast();
     const { lockKey } = await createLock(crypto, { lockId: 'L1', kind: 'pin', secret: 'pin:2468', target });
     const memory = new Uint8Array(10_000).map((_, i) => i & 0xff);
-    const file = await encryptItem(crypto, lockKey, { lockId: 'L1', memoryId: 'm1', kind: 'memory' }, memory);
+    const file = await encryptItem(
+      crypto,
+      lockKey,
+      { lockId: 'L1', memoryId: 'm1', kind: 'memory', folder: 'Goa 2024', fileName: 'MeloMoment_1.jpg' },
+      memory,
+    );
 
-    expect(readItemHeader(file).header).toMatchObject({ lockId: 'L1', memoryId: 'm1', size: 10_000 });
+    expect(readItemHeader(file).header).toMatchObject({
+      lockId: 'L1',
+      memoryId: 'm1',
+      size: 10_000,
+      folder: 'Goa 2024',
+      fileName: 'MeloMoment_1.jpg',
+    });
     const { plaintext } = await decryptItem(crypto, lockKey, file);
     expect(bytesEqual(plaintext, memory)).toBe(true);
 

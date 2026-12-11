@@ -1,0 +1,341 @@
+import type { LockKind } from '@melo/core';
+import { fonts, radius, space, type as typeScale } from '@melo/design';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { createLockFor, discardLock, lockKindOf, unlockWith, unlockWithCode, type LockTarget } from '@/lib/vault';
+import { useTheme } from '@/theme/theme';
+import { Icon } from './Icon';
+import { SecretEntry, type SecretValue } from './SecretEntry';
+import { IconButton, PrimaryButton, Text } from './ui';
+
+const KINDS: { kind: LockKind; label: string; detail: string }[] = [
+  { kind: 'pin', label: 'PIN', detail: '4 to 8 digits' },
+  { kind: 'pattern', label: 'Pattern', detail: 'Join at least 4 dots' },
+  { kind: 'password', label: 'Password', detail: 'At least 6 characters' },
+];
+
+function Sheet({ visible, onClose, title, children }: { visible: boolean; onClose(): void; title: string; children: React.ReactNode }) {
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  return (
+    <Modal visible={visible} animationType="slide" onRequestClose={onClose} statusBarTranslucent>
+      {/* Modals render outside the app's root view, so they need their own gesture root (pattern drawing). */}
+      <GestureHandlerRootView style={{ flex: 1 }}>
+        <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: colors.background }}>
+          <View style={[styles.header, { paddingTop: insets.top + space.sm }]}>
+            <IconButton icon="close" label="Close" onPress={onClose} />
+            <Text variant="title">{title}</Text>
+            <View style={{ width: 48 }} />
+          </View>
+          <ScrollView contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + space.xxl }]} keyboardShouldPersistTaps="handled">
+            {children}
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </GestureHandlerRootView>
+    </Modal>
+  );
+}
+
+// ---- Set up a lock ------------------------------------------------------------------
+
+type SetupStep =
+  | { step: 'kind' }
+  | { step: 'enter'; kind: LockKind }
+  | { step: 'confirm'; kind: LockKind; first: SecretValue }
+  | { step: 'creating' }
+  | { step: 'recovery'; lockId: string; code: string };
+
+/**
+ * Choose pattern / PIN / password, enter it twice, then see the recovery code once.
+ * `onLocked(lockId)` runs after the user confirms they saved the code; it should move the
+ * memories into the lock. Cancelling at the code step discards the unused lock.
+ */
+export function LockSetupSheet({
+  visible,
+  target,
+  title,
+  onClose,
+  onLocked,
+}: {
+  visible: boolean;
+  target: LockTarget;
+  title: string;
+  onClose(): void;
+  onLocked(lockId: string): Promise<void>;
+}) {
+  return (
+    <Sheet visible={visible} onClose={onClose} title={title}>
+      {visible && <SetupFlow target={target} onClose={onClose} onLocked={onLocked} />}
+    </Sheet>
+  );
+}
+
+const same = (a: SecretValue, b: SecretValue) => JSON.stringify(a) === JSON.stringify(b);
+
+function SetupFlow({ target, onClose, onLocked }: { target: LockTarget; onClose(): void; onLocked(lockId: string): Promise<void> }) {
+  const { colors } = useTheme();
+  const [s, setS] = useState<SetupStep>({ step: 'kind' });
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [busy, setBusy] = useState(false);
+  // Set when the user taps Lock; read only in the cleanup below.
+  const committed = useRef(false);
+
+  // Leaving at the recovery step without confirming throws the unused lock away.
+  useEffect(() => {
+    if (s.step !== 'recovery') return;
+    const lockId = s.lockId;
+    return () => {
+      if (!committed.current) discardLock(lockId);
+    };
+  }, [s]);
+
+  if (s.step === 'kind') {
+    return (
+      <View style={{ gap: space.md }}>
+        <Text muted>
+          Locked memories leave your gallery and file manager and are encrypted on this phone. Choose how to unlock them:
+        </Text>
+        {KINDS.map((k) => (
+          <Pressable
+            key={k.kind}
+            accessibilityRole="button"
+            onPress={() => setS({ step: 'enter', kind: k.kind })}
+            style={({ pressed }) => [styles.choice, { backgroundColor: colors.surface, borderColor: colors.border, opacity: pressed ? 0.7 : 1 }]}
+          >
+            <View style={{ flex: 1 }}>
+              <Text variant="label">{k.label}</Text>
+              <Text variant="caption" muted>
+                {k.detail}
+              </Text>
+            </View>
+            <Icon name="chevron" size={20} color={colors.textMuted} />
+          </Pressable>
+        ))}
+      </View>
+    );
+  }
+
+  if (s.step === 'enter' || s.step === 'confirm') {
+    const kindLabel = KINDS.find((k) => k.kind === s.kind)!.label.toLowerCase();
+    return (
+      <View style={{ gap: space.xl, alignItems: 'center' }}>
+        <Text variant="title" style={{ textAlign: 'center' }}>
+          {s.step === 'enter' ? `Choose a ${kindLabel}` : `Enter the ${kindLabel} again`}
+        </Text>
+        {error && (
+          <Text color={colors.alert} accessibilityLiveRegion="polite" style={{ textAlign: 'center' }}>
+            {error}
+          </Text>
+        )}
+        <SecretEntry
+          key={s.step}
+          kind={s.kind}
+          error={!!error}
+          submitLabel={s.step === 'enter' ? 'Next' : 'Confirm'}
+          onSubmit={async (v) => {
+            setError(null);
+            if (s.step === 'enter') {
+              // Check the rules now (length, dots) rather than after confirming.
+              const rule = ruleProblem(s.kind, v);
+              if (rule) return setError(rule);
+              return setS({ step: 'confirm', kind: s.kind, first: v });
+            }
+            if (!same(v, s.first)) {
+              setError('That doesn’t match. Start again.');
+              return setS({ step: 'enter', kind: s.kind });
+            }
+            setS({ step: 'creating' });
+            try {
+              const { lockId, recoveryCode } = await createLockFor(target, s.kind, v);
+              setS({ step: 'recovery', lockId, code: recoveryCode });
+            } catch (e) {
+              setError(e instanceof Error ? e.message : String(e));
+              setS({ step: 'enter', kind: s.kind });
+            }
+          }}
+        />
+      </View>
+    );
+  }
+
+  if (s.step === 'creating') {
+    return (
+      <View style={{ alignItems: 'center', gap: space.md, paddingTop: space.xxxl }}>
+        <ActivityIndicator color={colors.accentText} />
+        <Text muted>Setting up the lock…</Text>
+      </View>
+    );
+  }
+
+  return (
+    <View style={{ gap: space.lg }}>
+      <Text variant="title">Your recovery code</Text>
+      <Text muted>
+        If you forget your PIN, pattern or password, this code is the only way to open these memories.
+        Nobody else can reset it, not even us. Write it down and keep it somewhere safe.
+      </Text>
+      <View style={[styles.code, { backgroundColor: colors.surface, borderColor: colors.border }]} accessible accessibilityLabel={`Recovery code: ${s.code.split('').join(' ')}`}>
+        <Text style={{ fontFamily: fonts.semiBold, fontSize: 22, lineHeight: 32, letterSpacing: 1.5, textAlign: 'center' }} selectable>
+          {s.code}
+        </Text>
+      </View>
+      <Pressable
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: saved }}
+        onPress={() => setSaved((v) => !v)}
+        style={styles.check}
+      >
+        <View style={[styles.box, { borderColor: colors.accentText, backgroundColor: saved ? colors.primary : 'transparent' }]}>
+          {saved && <Icon name="check" size={16} color={colors.onPrimary} />}
+        </View>
+        <Text style={{ flex: 1 }}>I’ve written down my recovery code</Text>
+      </Pressable>
+      {error && <Text color={colors.alert}>{error}</Text>}
+      <PrimaryButton
+        label="Lock"
+        icon="lock"
+        busy={busy}
+        disabled={!saved}
+        onPress={async () => {
+          committed.current = true;
+          setBusy(true);
+          setError(null);
+          try {
+            await onLocked(s.lockId);
+            onClose();
+          } catch (e) {
+            setError(e instanceof Error ? e.message : String(e));
+            setBusy(false);
+          }
+        }}
+      />
+    </View>
+  );
+}
+
+function ruleProblem(kind: LockKind, v: SecretValue): string | null {
+  if (kind === 'pattern') return Array.isArray(v) && v.length >= 4 ? null : 'Join at least 4 dots.';
+  if (kind === 'pin') return typeof v === 'string' && /^\d{4,8}$/.test(v) ? null : 'Use 4 to 8 digits.';
+  return typeof v === 'string' && [...v].length >= 6 ? null : 'Use at least 6 characters.';
+}
+
+// ---- Unlock ---------------------------------------------------------------------------
+
+export function UnlockSheet({
+  visible,
+  lockId,
+  title,
+  onClose,
+  onUnlocked,
+}: {
+  visible: boolean;
+  lockId: string | null;
+  title: string;
+  onClose(): void;
+  onUnlocked(): void;
+}) {
+  return (
+    <Sheet visible={visible && !!lockId} onClose={onClose} title={title}>
+      {visible && lockId && <UnlockFlow lockId={lockId} onUnlocked={onUnlocked} />}
+    </Sheet>
+  );
+}
+
+function UnlockFlow({ lockId, onUnlocked }: { lockId: string; onUnlocked(): void }) {
+  const { colors } = useTheme();
+  const [kind] = useState(() => lockKindOf(lockId));
+  const [mode, setMode] = useState<'secret' | 'code'>('secret');
+  const [message, setMessage] = useState<string | null>(null);
+  const [waitUntil, setWaitUntil] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
+  const [busy, setBusy] = useState(false);
+  const [code, setCode] = useState('');
+  const [attempt, setAttempt] = useState(0);
+
+  const waiting = waitUntil > now;
+  useEffect(() => {
+    if (!waiting) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [waiting]);
+
+  async function run(p: Promise<Awaited<ReturnType<typeof unlockWith>>>) {
+    setBusy(true);
+    const r = await p.finally(() => setBusy(false));
+    if (r.ok) return onUnlocked();
+    setMessage(r.message);
+    setAttempt((a) => a + 1);
+    if (r.waitMs > 0) {
+      setNow(Date.now());
+      setWaitUntil(Date.now() + r.waitMs);
+    }
+  }
+
+  const label = kind === 'pin' ? 'Enter your PIN' : kind === 'pattern' ? 'Draw your pattern' : 'Enter your password';
+  return (
+    <View style={{ gap: space.xl, alignItems: 'center' }}>
+      <Icon name="lock" size={36} color={colors.accentText} />
+      <Text variant="title" style={{ textAlign: 'center' }}>
+        {mode === 'secret' ? label : 'Enter your recovery code'}
+      </Text>
+      {waiting ? (
+        <Text color={colors.alert} accessibilityLiveRegion="polite" style={{ textAlign: 'center' }}>
+          Too many tries. Try again in {Math.ceil((waitUntil - now) / 1000)} s.
+        </Text>
+      ) : message ? (
+        <Text color={colors.alert} accessibilityLiveRegion="polite" style={{ textAlign: 'center' }}>
+          {message}
+        </Text>
+      ) : null}
+      {busy && <ActivityIndicator color={colors.accentText} />}
+
+      {mode === 'secret' ? (
+        <SecretEntry key={attempt} kind={kind} error={!!message} disabled={busy || waiting} submitLabel="Unlock" onSubmit={(v) => run(unlockWith(lockId, v))} />
+      ) : (
+        <View style={{ alignSelf: 'stretch', gap: space.lg }}>
+          <TextInput
+            value={code}
+            onChangeText={setCode}
+            autoCapitalize="characters"
+            autoCorrect={false}
+            placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX"
+            placeholderTextColor={colors.textMuted}
+            accessibilityLabel="Recovery code"
+            style={[
+              styles.codeInput,
+              typeScale.bodyLarge,
+              { fontFamily: fonts.medium, color: colors.text, backgroundColor: colors.surface, borderColor: message ? colors.alert : colors.border },
+            ]}
+          />
+          <PrimaryButton label="Unlock" onPress={() => run(unlockWithCode(lockId, code))} disabled={busy || waiting || !code.trim()} />
+        </View>
+      )}
+
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => {
+          setMessage(null);
+          setMode((m) => (m === 'secret' ? 'code' : 'secret'));
+        }}
+        style={{ minHeight: 44, justifyContent: 'center' }}
+      >
+        <Text variant="label" color={colors.accentText}>
+          {mode === 'secret' ? 'Forgot it? Use your recovery code' : 'Use my PIN, pattern or password'}
+        </Text>
+      </Pressable>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.sm, paddingBottom: space.sm },
+  body: { padding: space.xl, gap: space.lg },
+  choice: { flexDirection: 'row', alignItems: 'center', padding: space.lg, borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth, minHeight: 64 },
+  code: { borderRadius: radius.card, borderWidth: 1, padding: space.xl },
+  check: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 48 },
+  box: { width: 24, height: 24, borderRadius: 6, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  codeInput: { borderWidth: 1, borderRadius: radius.card, paddingHorizontal: space.lg, paddingVertical: space.md, textAlign: 'center' },
+});

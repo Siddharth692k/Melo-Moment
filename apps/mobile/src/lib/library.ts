@@ -22,7 +22,7 @@ import { File } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { Platform } from 'react-native';
 import { audioExtension } from './audio';
-import { backend, filesBackend, type StoredFile } from './backend';
+import { backend, filesBackend, mediaStoreBackend, type Backend, type StoredFile } from './backend';
 import { playbackCacheDir } from './storage-paths';
 
 export const IS_SUPPORTED = Platform.OS !== 'web';
@@ -40,6 +40,8 @@ export interface Memory extends MemorySummary {
   manifest: Manifest;
   /** Byte position where the Melo trailer starts (track offsets are relative to it). */
   trailerStart: number;
+  /** Set for an unlocked memory from the vault (its file is a decrypted copy in the private cache). */
+  lock?: { lockId: string; item: import('./vault').LockedItem };
 }
 
 const random = (n: number) => Crypto.getRandomBytes(n);
@@ -50,13 +52,22 @@ const random = (n: number) => Crypto.getRandomBytes(n);
  * Reads only the end of a file (footer + manifest), not the photo or the audio,
  * so listing a large library stays fast. Returns null for a plain JPEG.
  */
-async function readMemory(file: StoredFile): Promise<Memory | null> {
+/**
+ * The storage that can read this file: MediaStore for content:// (the Android library),
+ * the file system for file:// (iOS library, and decrypted copies of locked memories).
+ */
+export function storeFor(file: StoredFile): Backend {
+  return file.uri.startsWith('content://') ? mediaStoreBackend : filesBackend;
+}
+
+export async function readMemory(file: StoredFile): Promise<Memory | null> {
+  const store = storeFor(file);
   try {
-    const size = await backend.size(file);
+    const size = await store.size(file);
     if (size < FOOTER_SIZE + 4) return null;
-    const footer = readFooter(await backend.readRange(file, size - FOOTER_SIZE, FOOTER_SIZE));
+    const footer = readFooter(await store.readRange(file, size - FOOTER_SIZE, FOOTER_SIZE));
     if (!footer) return null;
-    const manifestBytes = await backend.readRange(file, size - FOOTER_SIZE - footer.manifestLength, footer.manifestLength);
+    const manifestBytes = await store.readRange(file, size - FOOTER_SIZE - footer.manifestLength, footer.manifestLength);
     if (crc32(manifestBytes) !== footer.crc32) return null;
     const manifest = parseManifest(JSON.parse(utf8Decode(manifestBytes)));
     return {
@@ -129,18 +140,20 @@ async function photoAsJpeg(uri: string): Promise<Uint8Array> {
   return new File(saved.uri).bytes();
 }
 
-export async function saveMemory(input: NewMemoryInput): Promise<Memory> {
+/** Builds a new Melo photo (JPEG + audio + manifest) without saving it anywhere. */
+export async function buildNewMemory(input: NewMemoryInput): Promise<{ bytes: Uint8Array; id: string; fileName: string }> {
   if (!IS_SUPPORTED) throw new Error('Saving memories works in the Android and iOS apps.');
   if (input.tracks.length === 0) throw new Error('Add a song or a voice note first.');
   const image = await photoAsJpeg(input.photo.uri);
   const { audio, tracks } = await readTracks(input.tracks);
   const now = new Date();
 
+  const id = uuidV4(random);
   const { bytes } = writeMelo({
     image,
     audio,
     manifest: {
-      id: uuidV4(random),
+      id,
       createdAt: now.toISOString(),
       takenAt: readDateTaken(image),
       caption: input.caption.trim(),
@@ -151,7 +164,12 @@ export async function saveMemory(input: NewMemoryInput): Promise<Memory> {
     },
   });
 
-  const stored = await backend.create(input.folder, meloFileName(now), bytes);
+  return { bytes, id, fileName: meloFileName(now) };
+}
+
+export async function saveMemory(input: NewMemoryInput): Promise<Memory> {
+  const { bytes, fileName } = await buildNewMemory(input);
+  const stored = await backend.create(input.folder, fileName, bytes);
   const saved = await readMemory(stored);
   if (!saved) throw new Error('The memory was saved but could not be read back.');
   return saved;
@@ -186,7 +204,7 @@ export async function updateMemory(memory: Memory, input: EditMemoryInput): Prom
   // Read everything before rewriting: the tracks may come from this memory's own cache.
   const image = input.photoChanged
     ? await photoAsJpeg(input.photo.uri)
-    : await backend.readRange(memory.file, 0, memory.trailerStart);
+    : await storeFor(memory.file).readRange(memory.file, 0, memory.trailerStart);
   const { audio, tracks } = await readTracks(input.tracks);
   const { format: _f, version: _v, durationMs: _d, tracks: _t, ...kept } = memory.manifest;
 
@@ -233,7 +251,7 @@ export async function extractTrack(memory: Memory, trackId: string): Promise<str
   if (!track) throw new Error('This memory has no such track.');
   const out = cacheFileFor(memory, track.id, track.mime);
   if (out.exists && out.size === track.length) return out.uri;
-  const data = await backend.readRange(memory.file, memory.trailerStart + track.offset, track.length);
+  const data = await storeFor(memory.file).readRange(memory.file, memory.trailerStart + track.offset, track.length);
   if (out.exists) out.delete();
   out.create();
   out.writeSync(data);

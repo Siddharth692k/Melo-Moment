@@ -33,7 +33,7 @@ export function CollectionPicker({ visible, title, selected, onClose, onPick }: 
     onPick(folder);
   }
 
-  const row = (folder: string, label: string, detail: string, icon: 'folder' | 'photo') => {
+  const row = (folder: string, label: string, detail: string, icon: 'folder' | 'photo' | 'lock') => {
     const isSelected = folder === selected;
     return (
       <Pressable
@@ -66,7 +66,18 @@ export function CollectionPicker({ visible, title, selected, onClose, onPick }: 
         </Text>
         <ScrollView style={{ maxHeight: 420 }} contentContainerStyle={{ paddingHorizontal: space.md }}>
           {row('', 'Unsorted', 'Not in a collection', 'photo')}
-          {collections.map((c) => row(c.folder, c.name, `${c.count} ${c.count === 1 ? 'memory' : 'memories'}`, 'folder'))}
+          {collections.map((c) =>
+            row(
+              c.folder,
+              c.name,
+              c.lockId
+                ? library?.openLocks.includes(c.lockId)
+                  ? 'Locked · unlocked for now'
+                  : 'Locked · unlock it first'
+                : `${c.count} ${c.count === 1 ? 'memory' : 'memories'}`,
+              c.lockId ? 'lock' : 'folder',
+            ),
+          )}
           <Pressable
             accessibilityRole="button"
             onPress={() => setNaming(true)}
