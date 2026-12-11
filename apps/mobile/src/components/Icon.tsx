@@ -21,7 +21,8 @@ export type IconName =
   | 'heartFilled'
   | 'lock'
   | 'unlock'
-  | 'expand';
+  | 'expand'
+  | 'share';
 
 interface Props {
   name: IconName;
@@ -88,6 +89,12 @@ export function Icon({ name, size = 24, color }: Props) {
         </>
       )}
       {name === 'expand' && <Path d="M4.5 9V4.5H9M15 4.5h4.5V9M19.5 15v4.5H15M9 19.5H4.5V15" {...stroke} />}
+      {name === 'share' && (
+        <>
+          <Path d="M12 15V4M8 7.5L12 3.5l4 4" {...stroke} />
+          <Path d="M7 11H6a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-1" {...stroke} />
+        </>
+      )}
       {name === 'chevron' && <Path d="M9.5 6l6 6-6 6" {...stroke} />}
       {name === 'trash' && <Path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12M10.5 11v5M13.5 11v5" {...stroke} />}
       {name === 'settings' && (

@@ -437,9 +437,9 @@ The brand (logo, colours, type, icons, splash) is described in `packages/design/
 4. Collections (folders on disk) + reconcile after outside changes ✅ (Android: tested on the emulator; iOS not yet run)
 5. Recording, trim and mix ✅ (built; song + trim + preview tested on a phone, recording and two-track save not yet)
 6. Caption ✅, edit memory ✅, favourites ✅, zoomable full-screen photo ✅, recordings library (picker ✅, manage screen ⬜), On this day (in-app ✅, notifications ⬜)
-7. **Smaller APK**: ARM64-only sideload build, code shrinking (R8), compressed native libraries
-8. **Share / Save to Drive**: system share sheet for a memory (the file is sent byte for byte, audio included)
-9. Locking: pattern / PIN / password, vault, recovery code, biometrics, backup export
+7. **Smaller APK**: ARM64-only sideload build, code shrinking (R8), compressed native libraries ✅ (104 MB → 19.8 MB, runs on a phone)
+8. **Share / Save to Drive**: system share sheet for a memory (the file is sent byte for byte, audio included) ✅ (built, installed; not yet tried on the phone)
+9. Locking: pattern / PIN / password, vault, recovery code ✅ (built; phone test pending). Biometrics and backup export ⬜
 10. **Google Drive backup** (opt-in, §14)
 11. File associations (Android, iOS, Windows)
 12. `apps/desktop`: the same features in Tauri

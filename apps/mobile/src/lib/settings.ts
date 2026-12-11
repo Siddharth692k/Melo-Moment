@@ -6,9 +6,11 @@ export type Appearance = 'system' | 'light' | 'dark';
 
 export interface Settings {
   appearance: Appearance;
+  /** The "how to keep the song when sharing" tip has been shown. */
+  shareTipSeen: boolean;
 }
 
-const DEFAULTS: Settings = { appearance: 'system' };
+const DEFAULTS: Settings = { appearance: 'system', shareTipSeen: false };
 
 function settingsFile(): File {
   return new File(privateDir(), 'settings.json');
@@ -22,6 +24,7 @@ export function loadSettings(): Settings {
     const raw = JSON.parse(f.textSync()) as Partial<Settings>;
     return {
       appearance: raw.appearance === 'light' || raw.appearance === 'dark' ? raw.appearance : 'system',
+      shareTipSeen: raw.shareTipSeen === true,
     };
   } catch {
     return DEFAULTS;

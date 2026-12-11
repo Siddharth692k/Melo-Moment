@@ -25,6 +25,8 @@ import { deleteMemory, extractTrack, moveMemory } from '@/lib/library';
 import { findMemory, memoryIn, refreshLibrary, toggleFavorite, useLibrary } from '@/lib/library-store';
 import { deleteLockedItem, isUnlocked, lockForCollection, lockMemory, removeLock } from '@/lib/vault';
 import { useMixPlayer, type MixTrack } from '@/lib/mix-player';
+import { loadSettings, saveSettings } from '@/lib/settings';
+import { shareMemory } from '@/lib/share';
 import { playerColors as c } from '@/theme/theme';
 
 export default function Player() {
@@ -147,6 +149,33 @@ export default function Player() {
         },
       },
     ]);
+  }
+
+  function share() {
+    const go = () => shareMemory(memory!).catch((e) => showDialog('Couldn’t share', e instanceof Error ? e.message : String(e)));
+    if (locked) {
+      showDialog('Share a locked memory?', 'The copy you share isn’t locked: anyone who gets it can see the photo and hear its sound.', [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Share', onPress: go },
+      ]);
+    } else if (!loadSettings().shareTipSeen) {
+      showDialog(
+        'Keep the song when sharing',
+        'Saving to Drive, emailing, or sending as a document (in WhatsApp: Document) keeps the song inside the photo. Sending it as a photo, like WhatsApp photos or Instagram, removes the song.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Share',
+            onPress: () => {
+              saveSettings({ ...loadSettings(), shareTipSeen: true });
+              go();
+            },
+          },
+        ],
+      );
+    } else {
+      go();
+    }
   }
 
   async function moveTo(folder: string) {
@@ -272,6 +301,7 @@ export default function Player() {
                 <Text variant="label" color={c.text} numberOfLines={1} style={{ flex: 1 }}>
                   {trackLabel}
                 </Text>
+                <IconButton icon="share" label="Share or save to Drive" size={40} color={c.text} onPress={share} />
                 {/* Hides the controls; tap the photo to bring them back. */}
                 <IconButton icon="expand" label="Full screen" size={40} color={c.text} onPress={() => setChrome(false)} />
               </View>
