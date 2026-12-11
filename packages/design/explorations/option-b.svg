@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+      <mask id="solo-b" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+        <rect width="1024" height="1024" fill="#000"/>
+        <circle cx="632" cy="512" r="232" fill="#fff"/>
+        <rect x="166" y="306" width="436" height="436" rx="56" fill="#000"/>
+        <circle cx="632" cy="512" r="22" fill="#000"/>
+        <rect x="190" y="330" width="388" height="388" rx="38" fill="#fff"/>
+      </mask>
+      <rect width="1024" height="1024" fill="#000" mask="url(#solo-b)"/></svg>

@@ -1,0 +1,212 @@
+import { radius, space } from '@melo/design';
+import {
+  RecordingPresets,
+  requestRecordingPermissionsAsync,
+  setAudioModeAsync,
+  useAudioPlayer,
+  useAudioPlayerStatus,
+  useAudioRecorder,
+  useAudioRecorderState,
+} from 'expo-audio';
+import { useEffect, useState } from 'react';
+import { Linking, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { formatDuration } from '@/lib/format';
+import { addRecording, type Recording } from '@/lib/recordings';
+import { useTheme } from '@/theme/theme';
+import { Icon } from './Icon';
+import { IconButton, PrimaryButton, Text } from './ui';
+
+const MAX_MS = 5 * 60_000;
+const BARS = 28;
+
+interface Props {
+  visible: boolean;
+  onClose(): void;
+  onDone(recording: Recording): void;
+}
+
+/** Full-screen sheet: record a voice note, listen back, keep it or try again. */
+export function Recorder(props: Props) {
+  return (
+    <Modal visible={props.visible} animationType="slide" onRequestClose={props.onClose} presentationStyle="pageSheet">
+      {props.visible && <RecorderBody {...props} />}
+    </Modal>
+  );
+}
+
+function RecorderBody({ onClose, onDone }: Props) {
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const recorder = useAudioRecorder({ ...RecordingPresets.HIGH_QUALITY, isMeteringEnabled: true });
+  const state = useAudioRecorderState(recorder, 80);
+  const [permission, setPermission] = useState<'asking' | 'granted' | 'denied'>('asking');
+  const [take, setTake] = useState<{ uri: string; durationMs: number } | null>(null);
+  const [levels, setLevels] = useState<number[]>([]);
+  const preview = useAudioPlayer(take?.uri ?? null);
+  const previewStatus = useAudioPlayerStatus(preview);
+
+  // Ask for the microphone and switch the audio session to recording.
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const p = await requestRecordingPermissionsAsync();
+      if (!alive) return;
+      if (!p.granted) {
+        setPermission('denied');
+        return;
+      }
+      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      setPermission('granted');
+    })();
+    return () => {
+      alive = false;
+      setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
+    };
+  }, []);
+
+  // Sample the loudness for the level bars while recording.
+  const recording = state.isRecording;
+  useEffect(() => {
+    if (!recording) return;
+    const id = setInterval(() => {
+      const m = recorder.getStatus().metering;
+      if (m === undefined) return;
+      // dB (about -60 quiet … 0 loud) → 0..1
+      const level = Math.max(0.04, Math.min(1, (m + 60) / 60));
+      setLevels((l) => [...l.slice(-(BARS - 1)), level]);
+    }, 90);
+    return () => clearInterval(id);
+  }, [recording, recorder]);
+
+  const elapsed = state.durationMillis;
+  useEffect(() => {
+    if (recording && elapsed >= MAX_MS) stop();
+    // stop() only reads the recorder; safe to call from here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [elapsed, recording]);
+
+  async function start() {
+    setTake(null);
+    setLevels([]);
+    await recorder.prepareToRecordAsync();
+    recorder.record();
+  }
+
+  async function stop() {
+    const ms = state.durationMillis;
+    await recorder.stop();
+    if (recorder.uri) setTake({ uri: recorder.uri, durationMs: Math.max(ms, 1) });
+  }
+
+  function keep() {
+    if (!take) return;
+    preview.pause();
+    onDone(addRecording(take.uri, take.durationMs));
+  }
+
+  function togglePreview() {
+    if (previewStatus.playing) preview.pause();
+    else {
+      if (previewStatus.didJustFinish || previewStatus.currentTime >= previewStatus.duration - 0.1) preview.seekTo(0);
+      preview.play();
+    }
+  }
+
+  return (
+    <View style={[styles.fill, { backgroundColor: colors.background, paddingBottom: insets.bottom + space.xl }]}>
+      <View style={[styles.header, { paddingTop: Platform.OS === 'android' ? insets.top + space.sm : space.sm }]}>
+        <IconButton icon="close" label="Close without keeping" onPress={onClose} />
+        <Text variant="title">Voice note</Text>
+        <View style={{ width: 48 }} />
+      </View>
+
+      {permission === 'denied' ? (
+        <View style={[styles.fill, styles.center, { gap: space.md, padding: space.xxl }]}>
+          <Text variant="title" style={{ textAlign: 'center' }}>
+            Microphone is off for Melo Moment
+          </Text>
+          <Text muted style={{ textAlign: 'center' }}>
+            Turn on the microphone in your phone’s settings to record voice notes.
+          </Text>
+          <PrimaryButton label="Open settings" onPress={() => Linking.openSettings()} />
+        </View>
+      ) : (
+        <View style={[styles.fill, styles.center, { gap: space.xl }]}>
+          <Text variant="hero" accessibilityLiveRegion="polite">
+            {formatDuration(take ? take.durationMs : elapsed)}
+          </Text>
+
+          <View style={styles.bars} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            {Array.from({ length: BARS }, (_, i) => {
+              const l = levels[levels.length - BARS + i] ?? 0.04;
+              return <View key={i} style={[styles.bar, { height: 8 + l * 64, backgroundColor: recording ? colors.voice : colors.border }]} />;
+            })}
+          </View>
+
+          {!take ? (
+            <>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={recording ? 'Stop recording' : 'Start recording'}
+                disabled={permission !== 'granted'}
+                onPress={recording ? stop : start}
+                style={({ pressed }) => [
+                  styles.recordOuter,
+                  { borderColor: colors.voice, opacity: permission !== 'granted' ? 0.4 : pressed ? 0.8 : 1 },
+                ]}
+              >
+                <View
+                  style={[
+                    recording ? styles.recordStop : styles.recordDot,
+                    { backgroundColor: colors.voice },
+                  ]}
+                />
+              </Pressable>
+              <Text muted>{recording ? 'Tap to stop' : 'Tap to record'}</Text>
+            </>
+          ) : (
+            <View style={{ alignSelf: 'stretch', paddingHorizontal: space.xl, gap: space.md }}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={previewStatus.playing ? 'Pause' : 'Listen back'}
+                onPress={togglePreview}
+                style={[styles.listen, { borderColor: colors.border, backgroundColor: colors.surface }]}
+              >
+                <Icon name={previewStatus.playing ? 'pause' : 'play'} size={22} color={colors.voice} />
+                <Text variant="label">{previewStatus.playing ? 'Pause' : 'Listen back'}</Text>
+              </Pressable>
+              <PrimaryButton label="Use this recording" icon="check" onPress={keep} />
+              <Pressable accessibilityRole="button" onPress={start} style={styles.again}>
+                <Text variant="label" color={colors.accentText}>
+                  Record again
+                </Text>
+              </Pressable>
+            </View>
+          )}
+        </View>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  center: { alignItems: 'center', justifyContent: 'center' },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: space.sm },
+  bars: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 80 },
+  bar: { width: 5, borderRadius: 3 },
+  recordOuter: { width: 88, height: 88, borderRadius: 44, borderWidth: 4, alignItems: 'center', justifyContent: 'center' },
+  recordDot: { width: 64, height: 64, borderRadius: 32 },
+  recordStop: { width: 34, height: 34, borderRadius: 8 },
+  listen: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space.sm,
+    minHeight: 54,
+    borderRadius: radius.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  again: { alignItems: 'center', minHeight: 44, justifyContent: 'center' },
+});

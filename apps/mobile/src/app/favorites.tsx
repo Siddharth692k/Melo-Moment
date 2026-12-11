@@ -1,0 +1,61 @@
+import { space } from '@melo/design';
+import { router } from 'expo-router';
+import { FlatList, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Icon } from '@/components/Icon';
+import { MemoryTile } from '@/components/MemoryTile';
+import { IconButton, Text } from '@/components/ui';
+import { favoriteMemories, useLibrary } from '@/lib/library-store';
+import { useTheme } from '@/theme/theme';
+
+const GAP = space.md;
+const SIDE = space.lg;
+
+/** Every favourite memory, whichever collection it is in. Newest favourite first. */
+export default function Favorites() {
+  const library = useLibrary();
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const columns = width >= 700 ? 3 : 2;
+  const tile = (width - SIDE * 2 - GAP * (columns - 1)) / columns;
+  const memories = library ? favoriteMemories(library) : [];
+
+  return (
+    <View style={[styles.fill, { backgroundColor: colors.background }]}>
+      <View style={[styles.header, { paddingTop: insets.top + space.sm }]}>
+        <IconButton icon="back" label="Back" onPress={() => router.back()} />
+        <Text variant="title" style={{ flex: 1 }}>
+          Favourites
+        </Text>
+      </View>
+      {memories.length === 0 ? (
+        <View style={[styles.fill, styles.center]}>
+          <Icon name="heart" size={56} color={colors.textMuted} />
+          <Text variant="title" style={{ textAlign: 'center' }}>
+            No favourites yet
+          </Text>
+          <Text muted style={{ textAlign: 'center' }}>
+            Tap the heart on a memory to keep it here.
+          </Text>
+        </View>
+      ) : (
+        <FlatList
+          data={memories}
+          key={columns}
+          numColumns={columns}
+          keyExtractor={(m) => m.id}
+          columnWrapperStyle={{ gap: GAP, paddingHorizontal: SIDE }}
+          contentContainerStyle={{ gap: space.xl, paddingTop: space.md, paddingBottom: insets.bottom + space.xxl }}
+          renderItem={({ item }) => <MemoryTile memory={item} size={tile} favorite />}
+        />
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  center: { alignItems: 'center', justifyContent: 'center', gap: space.md, padding: space.xxl },
+  header: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingHorizontal: space.sm, paddingBottom: space.sm },
+});

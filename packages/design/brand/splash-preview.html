@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en"><head>
+<script>
+  // Theme follows the system; ?theme=light or ?theme=dark forces one (for previews).
+  const forced = new URLSearchParams(location.search).get('theme');
+  const dark = forced ? forced === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+</script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Melo Moment splash</title>
+<style>
+  html,body{margin:0;height:100%}
+  body{display:grid;place-items:center;background:#FF7A45;overflow:hidden;font-family:system-ui,sans-serif}
+  .bloom{position:fixed;inset:0;background:linear-gradient(160deg,#FFC23D,#FF7A45,#FF3D7F);opacity:0;
+    animation:bloom 600ms ease-out 100ms forwards}
+  .stage{position:relative;display:grid;justify-items:center;width:min(70vw,380px)}
+  svg.mark{width:100%;height:auto;transform-origin:50% 50%;
+    animation:turn 1000ms cubic-bezier(.22,1,.36,1) 150ms both}
+  svg.word{width:88%;height:auto;margin-top:0;opacity:0;transform:translateY(10px);
+    animation:word 500ms cubic-bezier(.22,1,.36,1) 950ms forwards}
+  @keyframes bloom{to{opacity:1}}
+  @keyframes turn{from{transform:rotate(-200deg) scale(.82)}to{transform:none}}
+  @keyframes word{to{opacity:1;transform:none}}
+  button{position:fixed;bottom:24px;left:50%;translate:-50% 0;background:#ffffff22;border:1px solid #ffffff88;color:#fff;
+    border-radius:999px;padding:10px 18px;font:inherit;cursor:pointer}
+  button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+  .mark-dark{display:none}
+  /* Dark mode: dusk background, no gradient bloom, the sun itself carries the gradient. */
+  html[data-theme=dark] body{background:#1A1420}
+  html[data-theme=dark] .bloom{display:none}
+  html[data-theme=dark] .mark-light{display:none}
+  html[data-theme=dark] .mark-dark{display:block}
+  @media (prefers-reduced-motion: reduce){.bloom,svg.mark,svg.word{animation:none;opacity:1;transform:none}}
+</style></head>
+<body>
+  <div class="bloom" id="bloom"></div>
+  <div class="stage" id="stage">
+    <svg class="mark mark-light" viewBox="0 0 1024 1024" role="img" aria-label="Melo Moment">
+  <mask id="pv-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+    <rect width="1024" height="1024" fill="#000"/>
+    <circle cx="512" cy="512" r="320" fill="#fff"/>
+    <circle cx="512" cy="512" r="26" fill="#000"/>
+    <rect x="182" y="590" width="660" height="22" fill="#000"/><rect x="182" y="670" width="660" height="32" fill="#000"/><rect x="182" y="760" width="660" height="44" fill="#000"/>
+  </mask>
+  <rect width="1024" height="1024" fill="#FFFFFF" mask="url(#pv-cut)"/></svg>
+    <svg class="mark mark-dark" viewBox="0 0 1024 1024" role="img" aria-label="Melo Moment"><defs><linearGradient id="pvd-g" gradientUnits="userSpaceOnUse" x1="192" y1="192" x2="832" y2="832"><stop offset="0" stop-color="#FFC23D"/><stop offset="0.5" stop-color="#FF7A45"/><stop offset="1" stop-color="#FF3D7F"/></linearGradient></defs>
+  <mask id="pvd-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+    <rect width="1024" height="1024" fill="#000"/>
+    <circle cx="512" cy="512" r="320" fill="#fff"/>
+    <circle cx="512" cy="512" r="26" fill="#000"/>
+    <rect x="182" y="590" width="660" height="22" fill="#000"/><rect x="182" y="670" width="660" height="32" fill="#000"/><rect x="182" y="760" width="660" height="44" fill="#000"/>
+  </mask>
+  <rect width="1024" height="1024" fill="url(#pvd-g)" mask="url(#pvd-cut)"/></svg>
+    <svg class="word" viewBox="0 -84.7 623.8999999999999 114.7" aria-hidden="true"><path d="M20.40 0L7.90 0L7.90-70.70L25-70.70L44.60-35L64-70.70L80.60-70.70L80.60 0L68.10 0L68.10-54.90L47-16.70L41.70-16.70L20.40-54.90L20.40 0Z M116 0.70L116 0.70Q107.80 0.70 102.05-2.70Q96.30-6.10 93.35-12.15Q90.40-18.20 90.40-26.20L90.40-26.20Q90.40-34.20 93.45-40.35Q96.50-46.50 102.25-50Q108-53.50 116.10-53.50L116.10-53.50Q122.10-53.50 126.60-51.35Q131.10-49.20 134.15-45.50Q137.20-41.80 138.70-37.10Q140.20-32.40 140.10-27.20L140.10-27.20Q140-26 139.90-24.85Q139.80-23.70 139.60-22.40L139.60-22.40L102.60-22.40Q102.90-18.90 104.45-16Q106-13.10 108.85-11.40Q111.70-9.70 116-9.70L116-9.70Q118.50-9.70 120.80-10.35Q123.10-11 124.85-12.30Q126.60-13.60 127.20-15.60L127.20-15.60L139.40-15.60Q138.10-9.90 134.60-6.30Q131.10-2.70 126.25-1Q121.40 0.70 116 0.70ZM102.80-31.50L128.20-31.50Q128.20-34.80 126.70-37.50Q125.20-40.20 122.45-41.75Q119.70-43.30 115.80-43.30L115.80-43.30Q111.60-43.30 108.80-41.60Q106-39.90 104.50-37.20Q103-34.50 102.80-31.50L102.80-31.50Z M160 0L147.80 0L147.80-70.70L160-70.70L160 0Z M193.90 0.70L193.90 0.70Q185.80 0.70 179.95-2.60Q174.10-5.90 170.95-12Q167.80-18.10 167.80-26.30L167.80-26.30Q167.80-34.60 171-40.65Q174.20-46.70 180-50.10Q185.80-53.50 193.90-53.50L193.90-53.50Q201.90-53.50 207.70-50.10Q213.50-46.70 216.60-40.55Q219.70-34.40 219.70-26.10L219.70-26.10Q219.70-18 216.65-11.95Q213.60-5.90 207.80-2.60Q202 0.70 193.90 0.70ZM193.80-10.40L193.80-10.40Q198.80-10.40 201.85-12.60Q204.90-14.80 206.30-18.40Q207.70-22 207.70-26.20L207.70-26.20Q207.70-30.40 206.30-34.10Q204.90-37.80 201.85-40.10Q198.80-42.40 193.80-42.40L193.80-42.40Q188.80-42.40 185.70-40.10Q182.60-37.80 181.20-34.15Q179.80-30.50 179.80-26.20L179.80-26.20Q179.80-22 181.25-18.35Q182.70-14.70 185.75-12.55Q188.80-10.40 193.80-10.40Z  M267.80 0L255.30 0L255.30-70.70L272.40-70.70L292-35L311.40-70.70L328-70.70L328 0L315.50 0L315.50-54.90L294.40-16.70L289.10-16.70L267.80-54.90L267.80 0Z M363.90 0.70L363.90 0.70Q355.80 0.70 349.95-2.60Q344.10-5.90 340.95-12Q337.80-18.10 337.80-26.30L337.80-26.30Q337.80-34.60 341-40.65Q344.20-46.70 350-50.10Q355.80-53.50 363.90-53.50L363.90-53.50Q371.90-53.50 377.70-50.10Q383.50-46.70 386.60-40.55Q389.70-34.40 389.70-26.10L389.70-26.10Q389.70-18 386.65-11.95Q383.60-5.90 377.80-2.60Q372 0.70 363.90 0.70ZM363.80-10.40L363.80-10.40Q368.80-10.40 371.85-12.60Q374.90-14.80 376.30-18.40Q377.70-22 377.70-26.20L377.70-26.20Q377.70-30.40 376.30-34.10Q374.90-37.80 371.85-40.10Q368.80-42.40 363.80-42.40L363.80-42.40Q358.80-42.40 355.70-40.10Q352.60-37.80 351.20-34.15Q349.80-30.50 349.80-26.20L349.80-26.20Q349.80-22 351.25-18.35Q352.70-14.70 355.75-12.55Q358.80-10.40 363.80-10.40Z M409.70 0L397.50 0L397.50-52.70L408.70-52.70L409.50-46.70Q411.50-49.40 413.85-50.85Q416.20-52.30 418.75-52.90Q421.30-53.50 423.60-53.50L423.60-53.50Q428.60-53.50 432.15-51.50Q435.70-49.50 437.70-45.50L437.70-45.50Q439.70-48.30 442.20-50.05Q444.70-51.80 447.50-52.65Q450.30-53.50 453.40-53.50L453.40-53.50Q459.50-53.50 463.20-50.95Q466.90-48.40 468.60-43.95Q470.30-39.50 470.30-33.80L470.30-33.80L470.30 0L458.10 0L458.10-29.90Q458.10-31.90 457.90-34.10Q457.70-36.30 456.85-38.20Q456-40.10 454.40-41.30Q452.80-42.50 449.90-42.50L449.90-42.50Q447-42.50 445.15-41.25Q443.30-40 442.15-37.95Q441-35.90 440.55-33.45Q440.10-31 440.10-28.60L440.10-28.60L440.10 0L427.90 0L427.90-30Q427.90-31.90 427.65-34.05Q427.40-36.20 426.65-38.15Q425.90-40.10 424.25-41.30Q422.60-42.50 419.70-42.50L419.70-42.50Q415.50-42.50 413.35-40.20Q411.20-37.90 410.45-34.60Q409.70-31.30 409.70-28.30L409.70-28.30L409.70 0Z M503.20 0.70L503.20 0.70Q495.00 0.70 489.25-2.70Q483.50-6.10 480.55-12.15Q477.60-18.20 477.60-26.20L477.60-26.20Q477.60-34.20 480.65-40.35Q483.70-46.50 489.45-50Q495.20-53.50 503.30-53.50L503.30-53.50Q509.30-53.50 513.80-51.35Q518.30-49.20 521.35-45.50Q524.40-41.80 525.90-37.10Q527.40-32.40 527.30-27.20L527.30-27.20Q527.20-26 527.10-24.85Q527.00-23.70 526.80-22.40L526.80-22.40L489.80-22.40Q490.10-18.90 491.65-16Q493.20-13.10 496.05-11.40Q498.90-9.70 503.20-9.70L503.20-9.70Q505.70-9.70 508.00-10.35Q510.30-11 512.05-12.30Q513.80-13.60 514.40-15.60L514.40-15.60L526.60-15.60Q525.30-9.90 521.80-6.30Q518.30-2.70 513.45-1Q508.60 0.70 503.20 0.70ZM490.00-31.50L515.40-31.50Q515.40-34.80 513.90-37.50Q512.40-40.20 509.65-41.75Q506.90-43.30 503.00-43.30L503.00-43.30Q498.80-43.30 496.00-41.60Q493.20-39.90 491.70-37.20Q490.20-34.50 490.00-31.50L490.00-31.50Z M547.20 0L535.00 0L535.00-52.70L546.40-52.70L547.10-46Q549.20-48.80 552.00-50.40Q554.80-52 557.90-52.75Q561.00-53.50 563.70-53.50L563.70-53.50Q571.20-53.50 575.55-50.20Q579.90-46.90 581.70-41.40Q583.50-35.90 583.50-29.10L583.50-29.10L583.50 0L571.30 0L571.30-27.10Q571.30-30 570.90-32.75Q570.50-35.50 569.35-37.70Q568.20-39.90 566.10-41.20Q564.00-42.50 560.50-42.50L560.50-42.50Q556.20-42.50 553.20-40.20Q550.20-37.90 548.70-34.05Q547.20-30.20 547.20-25.30L547.20-25.30L547.20 0Z M621.30 0L615.50 0Q609.10 0 605.05-1.70Q601.00-3.40 599.10-7.20Q597.20-11 597.20-17.40L597.20-17.40L597.20-41.90L589.10-41.90L589.10-52.70L597.20-52.70L597.20-67.40L609.40-67.40L609.40-52.70L621.70-52.70L621.70-41.90L609.40-41.90L609.40-19Q609.40-15 610.80-12.95Q612.20-10.90 617.10-10.90L617.10-10.90L621.30-10.90L621.30 0Z" fill="#fff"/></svg>
+  </div>
+  <button type="button" onclick="for(const id of ['bloom','stage']){const e=document.getElementById(id);e.replaceWith(e.cloneNode(true))}">Play again</button>
+</body></html>

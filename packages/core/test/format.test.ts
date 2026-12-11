@@ -1,0 +1,141 @@
+import { describe, expect, it } from 'vitest';
+import {
+  FOOTER_SIZE,
+  bytesEqual,
+  concatBytes,
+  findJpegEnd,
+  isMeloPhoto,
+  readFooter,
+  readMelo,
+  stripMelo,
+  updateMelo,
+  writeMelo,
+  type ManifestDraft,
+} from '../src';
+import { fakeJpeg } from './fixtures';
+
+const music = new Uint8Array(5000).map((_, i) => (i * 7) & 0xff);
+const voice = new Uint8Array(1200).map((_, i) => (i * 13 + 5) & 0xff);
+
+function draft(): ManifestDraft {
+  return {
+    id: 'mem-1',
+    createdAt: '2026-12-11T05:00:00.000Z',
+    takenAt: '2024-05-02T18:04:11+05:30',
+    caption: 'Goa, last sunset of the trip 🌅',
+    collection: { id: 'c1', name: 'Goa 2024' },
+    app: { name: 'Melo Moment', version: '0.1.0', platform: 'test' },
+    tracks: [
+      {
+        id: 't1', role: 'music', source: 'file', mime: 'audio/mpeg', title: 'Song', artist: 'Artist',
+        sourceDurationMs: 214000, trimStartMs: 72000, trimEndMs: 102000, startAtMs: 0,
+        gain: 0.6, fadeInMs: 800, fadeOutMs: 1500,
+      },
+      {
+        id: 't2', role: 'voice', source: 'recording', mime: 'audio/mp4',
+        sourceDurationMs: 18000, trimStartMs: 0, trimEndMs: 18000, startAtMs: 4000,
+        gain: 1, fadeInMs: 0, fadeOutMs: 0,
+      },
+    ],
+  };
+}
+
+describe('findJpegEnd', () => {
+  it('skips FF D9 inside EXIF and handles multiple scans', () => {
+    const jpeg = fakeJpeg();
+    expect(findJpegEnd(jpeg)).toBe(jpeg.length);
+  });
+
+  it('ignores data appended after the image', () => {
+    const jpeg = fakeJpeg();
+    const withExtra = concatBytes([jpeg, Uint8Array.from([1, 2, 3, 0xff, 0xd9])]);
+    expect(findJpegEnd(withExtra)).toBe(jpeg.length);
+  });
+
+  it('rejects non-JPEG data', () => {
+    expect(() => findJpegEnd(Uint8Array.from([0x89, 0x50, 0x4e, 0x47]))).toThrow(/not a JPEG/);
+  });
+});
+
+describe('Melo photo', () => {
+  it('round-trips image, manifest and audio unchanged', () => {
+    const jpeg = fakeJpeg();
+    const { bytes, manifest } = writeMelo({ image: jpeg, manifest: draft(), audio: { t1: music, t2: voice } });
+
+    expect(bytesEqual(bytes.subarray(0, jpeg.length), jpeg)).toBe(true); // image untouched
+    expect(isMeloPhoto(bytes)).toBe(true);
+    expect(manifest.durationMs).toBe(30000);
+
+    const photo = readMelo(bytes)!;
+    expect(photo).not.toBeNull();
+    expect(bytesEqual(photo.image, jpeg)).toBe(true);
+    expect(photo.manifest.caption).toBe('Goa, last sunset of the trip 🌅');
+    expect(photo.manifest.collection).toEqual({ id: 'c1', name: 'Goa 2024' });
+    expect(bytesEqual(photo.trackData('t1'), music)).toBe(true);
+    expect(bytesEqual(photo.trackData('t2'), voice)).toBe(true);
+  });
+
+  it('detects from the last 32 bytes only', () => {
+    const { bytes } = writeMelo({ image: fakeJpeg(), manifest: draft(), audio: { t1: music, t2: voice } });
+    const footer = readFooter(bytes.subarray(bytes.length - FOOTER_SIZE));
+    expect(footer?.formatVersion).toBe(1);
+    expect(footer?.trailerLength).toBe(bytes.length - fakeJpeg().length);
+  });
+
+  it('returns null for a plain photo', () => {
+    expect(readMelo(fakeJpeg())).toBeNull();
+    expect(isMeloPhoto(fakeJpeg())).toBe(false);
+  });
+
+  it('replaces an existing trailer instead of stacking a second one', () => {
+    const first = writeMelo({ image: fakeJpeg(), manifest: draft(), audio: { t1: music, t2: voice } }).bytes;
+    const d = draft();
+    d.tracks = d.tracks.slice(1);
+    const second = writeMelo({ image: first, manifest: d, audio: { t2: voice } }).bytes;
+    expect(second.length).toBeLessThan(first.length);
+    expect(readMelo(second)!.manifest.tracks.map((t) => t.id)).toEqual(['t2']);
+  });
+
+  it('stripMelo returns the original JPEG', () => {
+    const jpeg = fakeJpeg();
+    const { bytes } = writeMelo({ image: jpeg, manifest: draft(), audio: { t1: music, t2: voice } });
+    expect(bytesEqual(stripMelo(bytes), jpeg)).toBe(true);
+  });
+
+  it('updateMelo changes settings and keeps the audio', () => {
+    const { bytes } = writeMelo({ image: fakeJpeg(), manifest: draft(), audio: { t1: music, t2: voice } });
+    const updated = updateMelo(bytes, (m) => ({ ...m, caption: 'New caption', collection: null }));
+    const photo = readMelo(updated.bytes)!;
+    expect(photo.manifest.caption).toBe('New caption');
+    expect(photo.manifest.collection).toBeNull();
+    expect(bytesEqual(photo.trackData('t1'), music)).toBe(true);
+  });
+
+  it('keeps unknown manifest fields from newer apps', () => {
+    const d = { ...draft(), futureField: { x: 1 } } as ManifestDraft;
+    const { bytes } = writeMelo({ image: fakeJpeg(), manifest: d, audio: { t1: music, t2: voice } });
+    const updated = updateMelo(bytes, (m) => ({ ...m, caption: 'x' }));
+    expect((readMelo(updated.bytes)!.manifest as Record<string, unknown>).futureField).toEqual({ x: 1 });
+  });
+
+  it('detects damage with the checksum', () => {
+    const { bytes } = writeMelo({ image: fakeJpeg(), manifest: draft(), audio: { t1: music, t2: voice } });
+    const broken = bytes.slice();
+    broken[broken.length - FOOTER_SIZE - 10] = broken[broken.length - FOOTER_SIZE - 10]! ^ 0xff; // inside the manifest
+    expect(() => readMelo(broken)).toThrow(/checksum/);
+  });
+
+  it('rejects files from a newer format version', () => {
+    const { bytes } = writeMelo({ image: fakeJpeg(), manifest: draft(), audio: { t1: music, t2: voice } });
+    const newer = bytes.slice();
+    newer[newer.length - FOOTER_SIZE + 8] = 9;
+    expect(() => readMelo(newer)).toThrow(/newer version/);
+  });
+
+  it('requires audio for every track and valid trims', () => {
+    expect(() => writeMelo({ image: fakeJpeg(), manifest: draft(), audio: { t1: music } })).toThrow(/Missing audio/);
+    const d = draft();
+    d.tracks[0]!.trimEndMs = 1000; // before trimStart
+    expect(() => writeMelo({ image: fakeJpeg(), manifest: d, audio: { t1: music, t2: voice } })).toThrow(/trimEndMs/);
+  });
+});

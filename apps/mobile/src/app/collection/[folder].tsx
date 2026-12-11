@@ -1,0 +1,194 @@
+import { space } from '@melo/design';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { FlatList, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { showDialog } from '@/components/Dialog';
+import { CollectionPicker } from '@/components/CollectionPicker';
+import { Icon } from '@/components/Icon';
+import { MemoryTile, memoryTitle } from '@/components/MemoryTile';
+import { NameDialog } from '@/components/NameDialog';
+import { IconButton, PrimaryButton, Text } from '@/components/ui';
+import { deleteCollection, renameCollection, setCollectionCover } from '@/lib/collections';
+import { moveMemory, type Memory } from '@/lib/library';
+import { refreshLibrary, useLibrary } from '@/lib/library-store';
+import { useTheme } from '@/theme/theme';
+
+const GAP = space.md;
+const SIDE = space.lg;
+
+export default function CollectionScreen() {
+  const { folder } = useLocalSearchParams<{ folder: string }>();
+  const library = useLibrary();
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const columns = width >= 700 ? 3 : 2;
+  const tile = (width - SIDE * 2 - GAP * (columns - 1)) / columns;
+  const [renaming, setRenaming] = useState(false);
+  const [moving, setMoving] = useState<Memory | null>(null);
+
+  const collection = library?.collections.find((c) => c.folder === folder);
+  const memories = library?.memories.filter((m) => m.folder === folder) ?? [];
+  const allFolders = library?.collections.map((c) => c.folder) ?? [];
+
+  async function rename(name: string) {
+    setRenaming(false);
+    try {
+      const to = await renameCollection(folder, name, allFolders);
+      await refreshLibrary();
+      router.setParams({ folder: to });
+    } catch (e) {
+      showDialog('Couldn’t rename the collection', e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  function confirmDelete() {
+    const n = memories.length;
+    const done = async (mode: 'keep' | 'delete') => {
+      try {
+        await deleteCollection(folder, library?.memories ?? [], mode);
+        await refreshLibrary();
+        router.back();
+      } catch (e) {
+        showDialog('Couldn’t delete the collection', e instanceof Error ? e.message : String(e));
+      }
+    };
+    if (n === 0) {
+      showDialog(`Delete “${folder}”?`, 'This collection is empty.', [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Delete', style: 'destructive', onPress: () => done('keep') },
+      ]);
+      return;
+    }
+    showDialog(
+      `Delete “${folder}”?`,
+      `It has ${n} ${n === 1 ? 'memory' : 'memories'}. Keep them in Unsorted, or delete them too? Deleting can’t be undone.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Keep memories', onPress: () => done('keep') },
+        { text: 'Delete memories', style: 'destructive', onPress: () => done('delete') },
+      ],
+    );
+  }
+
+  function options(m: Memory) {
+    showDialog(memoryTitle(m), undefined, [
+      {
+        text: 'Use as cover',
+        onPress: async () => {
+          setCollectionCover(folder, m.id);
+          await refreshLibrary();
+        },
+      },
+      { text: 'Move to…', onPress: () => setMoving(m) },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  }
+
+  async function move(to: string) {
+    const m = moving;
+    setMoving(null);
+    if (!m) return;
+    try {
+      await moveMemory(m, to);
+      await refreshLibrary();
+    } catch (e) {
+      showDialog('Couldn’t move the memory', e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  if (library && !collection) {
+    return (
+      <View style={[styles.fill, styles.center, { backgroundColor: colors.background, padding: space.xxl, gap: space.md }]}>
+        <Text variant="title">This collection isn’t here any more</Text>
+        <Text muted style={{ textAlign: 'center' }}>
+          Its folder may have been renamed or deleted in your file manager.
+        </Text>
+        <IconButton icon="back" label="Back" onPress={() => router.back()} />
+      </View>
+    );
+  }
+
+  return (
+    <View style={[styles.fill, { backgroundColor: colors.background }]}>
+      <View style={[styles.header, { paddingTop: insets.top + space.sm }]}>
+        <IconButton icon="back" label="Back" onPress={() => router.back()} />
+        <Text variant="title" numberOfLines={1} style={{ flex: 1 }}>
+          {collection?.name ?? folder}
+        </Text>
+        <IconButton icon="edit" label="Rename collection" onPress={() => setRenaming(true)} />
+        <IconButton icon="trash" label="Delete collection" onPress={confirmDelete} />
+      </View>
+
+      {memories.length === 0 ? (
+        <View style={[styles.fill, styles.center, { padding: space.xxl, gap: space.md }]}>
+          <Icon name="folder" size={56} color={colors.textMuted} />
+          <Text variant="title" style={{ textAlign: 'center' }}>
+            Nothing here yet
+          </Text>
+          <Text muted style={{ textAlign: 'center' }}>
+            Add a memory to this collection, or move one here from its player screen.
+          </Text>
+          <View style={{ alignSelf: 'stretch', marginTop: space.md }}>
+            <PrimaryButton label="Add a memory" icon="plus" onPress={() => router.push({ pathname: '/create', params: { folder } })} />
+          </View>
+        </View>
+      ) : (
+        <FlatList
+          data={memories}
+          key={columns}
+          numColumns={columns}
+          keyExtractor={(m) => m.id}
+          columnWrapperStyle={{ gap: GAP, paddingHorizontal: SIDE }}
+          contentContainerStyle={{ gap: space.xl, paddingTop: space.md, paddingBottom: insets.bottom + 120 }}
+          ListHeaderComponent={
+            <Text variant="caption" muted style={{ paddingHorizontal: SIDE }}>
+              {memories.length} {memories.length === 1 ? 'memory' : 'memories'} · long-press a photo for more
+            </Text>
+          }
+          renderItem={({ item }) => (
+            <MemoryTile memory={item} size={tile} favorite={library?.favorites.includes(item.id)} onLongPress={() => options(item)} />
+          )}
+        />
+      )}
+
+      {memories.length > 0 && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Add a memory to ${folder}`}
+          onPress={() => router.push({ pathname: '/create', params: { folder } })}
+          style={({ pressed }) => [styles.fab, { bottom: insets.bottom + space.xl, opacity: pressed ? 0.85 : 1 }]}
+        >
+          <View style={[styles.fabInner, { backgroundColor: colors.primary }]}>
+            <Icon name="plus" size={30} color={colors.onPrimary} />
+          </View>
+        </Pressable>
+      )}
+
+      <NameDialog
+        visible={renaming}
+        title="Rename collection"
+        confirmLabel="Rename"
+        initial={folder}
+        onCancel={() => setRenaming(false)}
+        onConfirm={rename}
+      />
+      <CollectionPicker
+        visible={moving !== null}
+        title="Move to"
+        selected={folder}
+        onClose={() => setMoving(null)}
+        onPick={move}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  center: { alignItems: 'center', justifyContent: 'center' },
+  header: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingHorizontal: space.sm, paddingBottom: space.sm },
+  fab: { position: 'absolute', right: space.xl, width: 64, height: 64, borderRadius: 32, overflow: 'hidden', elevation: 6 },
+  fabInner: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+});

@@ -1,0 +1,276 @@
+// The memory library on this device: Melo photos (JPEG + hidden audio) in the
+// "Melo Moment" folder, one sub-folder per collection. Every file carries its own
+// manifest, so the folders are the source of truth and the list is rebuilt by scanning.
+
+import {
+  FOOTER_SIZE,
+  crc32,
+  isJpeg,
+  meloFileName,
+  parseManifest,
+  readDateTaken,
+  readFooter,
+  readMelo,
+  utf8Decode,
+  uuidV4,
+  writeMelo,
+  type Manifest,
+  type MemorySummary,
+} from '@melo/core';
+import * as Crypto from 'expo-crypto';
+import { File } from 'expo-file-system';
+import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+import { Platform } from 'react-native';
+import { audioExtension } from './audio';
+import { backend, filesBackend, type StoredFile } from './backend';
+import { playbackCacheDir } from './storage-paths';
+
+export const IS_SUPPORTED = Platform.OS !== 'web';
+const APP_VERSION = '0.1.0';
+
+export interface Memory extends MemorySummary {
+  id: string;
+  /** Where the Melo photo is stored. file:// or content://; any image component can show it. */
+  file: StoredFile;
+  uri: string;
+  /** Collection folder ("" = Unsorted). */
+  folder: string;
+  caption: string;
+  durationMs: number;
+  manifest: Manifest;
+  /** Byte position where the Melo trailer starts (track offsets are relative to it). */
+  trailerStart: number;
+}
+
+const random = (n: number) => Crypto.getRandomBytes(n);
+
+// ---- Reading ---------------------------------------------------------------
+
+/**
+ * Reads only the end of a file (footer + manifest), not the photo or the audio,
+ * so listing a large library stays fast. Returns null for a plain JPEG.
+ */
+async function readMemory(file: StoredFile): Promise<Memory | null> {
+  try {
+    const size = await backend.size(file);
+    if (size < FOOTER_SIZE + 4) return null;
+    const footer = readFooter(await backend.readRange(file, size - FOOTER_SIZE, FOOTER_SIZE));
+    if (!footer) return null;
+    const manifestBytes = await backend.readRange(file, size - FOOTER_SIZE - footer.manifestLength, footer.manifestLength);
+    if (crc32(manifestBytes) !== footer.crc32) return null;
+    const manifest = parseManifest(JSON.parse(utf8Decode(manifestBytes)));
+    return {
+      id: manifest.id,
+      file,
+      uri: file.uri,
+      folder: file.folder,
+      caption: manifest.caption,
+      takenAt: manifest.takenAt,
+      createdAt: manifest.createdAt,
+      durationMs: manifest.durationMs,
+      manifest,
+      trailerStart: size - footer.trailerLength,
+    };
+  } catch (e) {
+    console.warn(`Skipping ${file.uri}:`, e);
+    return null;
+  }
+}
+
+/** All memories in the library, newest first (by the photo's own date). */
+export async function listMemories(): Promise<Memory[]> {
+  if (!IS_SUPPORTED) return [];
+  const files = await backend.list();
+  const read = await Promise.all(files.map(readMemory));
+  const seen = new Set<string>();
+  const out: Memory[] = [];
+  for (const m of read) {
+    if (!m || seen.has(m.id)) continue; // a copied file keeps its id: show it once
+    seen.add(m.id);
+    out.push(m);
+  }
+  const when = (m: Memory) => m.takenAt?.slice(0, 19) ?? m.createdAt;
+  return out.sort((a, b) => when(b).localeCompare(when(a)));
+}
+
+// ---- Creating --------------------------------------------------------------
+
+/** One track as the editor describes it: an audio file plus where and how it plays. */
+export interface NewTrack {
+  uri: string;
+  mime: string;
+  title?: string;
+  role: 'music' | 'voice';
+  source: 'file' | 'recording';
+  sourceDurationMs: number;
+  trimStartMs: number;
+  trimEndMs: number;
+  startAtMs: number;
+  gain: number;
+  fadeInMs: number;
+  fadeOutMs: number;
+}
+
+export interface NewMemoryInput {
+  photo: { uri: string; mimeType?: string | null };
+  /** A song, a voice note, or both. */
+  tracks: NewTrack[];
+  caption: string;
+  /** Collection folder, "" for Unsorted. */
+  folder: string;
+}
+
+/** Returns JPEG bytes for the picked photo. Other formats (PNG, HEIC, WebP) are converted. */
+async function photoAsJpeg(uri: string): Promise<Uint8Array> {
+  const original = await new File(uri).bytes();
+  if (isJpeg(original)) return original;
+  const rendered = await ImageManipulator.manipulate(uri).renderAsync();
+  const saved = await rendered.saveAsync({ format: SaveFormat.JPEG, compress: 0.92 });
+  return new File(saved.uri).bytes();
+}
+
+export async function saveMemory(input: NewMemoryInput): Promise<Memory> {
+  if (!IS_SUPPORTED) throw new Error('Saving memories works in the Android and iOS apps.');
+  if (input.tracks.length === 0) throw new Error('Add a song or a voice note first.');
+  const image = await photoAsJpeg(input.photo.uri);
+  const { audio, tracks } = await readTracks(input.tracks);
+  const now = new Date();
+
+  const { bytes } = writeMelo({
+    image,
+    audio,
+    manifest: {
+      id: uuidV4(random),
+      createdAt: now.toISOString(),
+      takenAt: readDateTaken(image),
+      caption: input.caption.trim(),
+      // The folder is the source of truth; this is a hint for rebuilding and for other apps.
+      collection: input.folder ? { id: input.folder, name: input.folder } : null,
+      app: { name: 'Melo Moment', version: APP_VERSION, platform: Platform.OS },
+      tracks,
+    },
+  });
+
+  const stored = await backend.create(input.folder, meloFileName(now), bytes);
+  const saved = await readMemory(stored);
+  if (!saved) throw new Error('The memory was saved but could not be read back.');
+  return saved;
+}
+
+// ---- Editing ---------------------------------------------------------------
+
+/** Reads each track's audio and gives it the id the file format uses (t1, t2…). */
+async function readTracks(input: NewTrack[]) {
+  const audio: Record<string, Uint8Array> = {};
+  const tracks = await Promise.all(
+    input.map(async ({ uri, ...t }, i) => {
+      const id = `t${i + 1}`;
+      audio[id] = await new File(uri).bytes();
+      return { id, ...t };
+    }),
+  );
+  return { audio, tracks };
+}
+
+export interface EditMemoryInput extends NewMemoryInput {
+  /** False keeps the original photo bytes exactly as they are. */
+  photoChanged: boolean;
+}
+
+/**
+ * Saves changes to an existing memory in place: same file, same id, same creation date,
+ * so favourites and "On this day" keep working. Unknown manifest fields are kept.
+ */
+export async function updateMemory(memory: Memory, input: EditMemoryInput): Promise<Memory> {
+  if (input.tracks.length === 0) throw new Error('Add a song or a voice note first.');
+  // Read everything before rewriting: the tracks may come from this memory's own cache.
+  const image = input.photoChanged
+    ? await photoAsJpeg(input.photo.uri)
+    : await backend.readRange(memory.file, 0, memory.trailerStart);
+  const { audio, tracks } = await readTracks(input.tracks);
+  const { format: _f, version: _v, durationMs: _d, tracks: _t, ...kept } = memory.manifest;
+
+  const { bytes } = writeMelo({
+    image,
+    audio,
+    manifest: {
+      ...kept,
+      caption: input.caption.trim(),
+      takenAt: input.photoChanged ? readDateTaken(image) : kept.takenAt,
+      collection: input.folder ? { id: input.folder, name: input.folder } : null,
+      app: { name: 'Melo Moment', version: APP_VERSION, platform: Platform.OS },
+      tracks,
+    },
+  });
+
+  clearPlaybackCache(memory);
+  await backend.overwrite(memory.file, bytes);
+  const file = input.folder !== memory.folder ? await backend.move(memory.file, input.folder) : memory.file;
+  const saved = await readMemory(file);
+  if (!saved) throw new Error('The changes were saved but could not be read back.');
+  return saved;
+}
+
+// ---- Organising ------------------------------------------------------------
+
+/** Moves a memory to another collection ("" = Unsorted). The photo and audio don't change. */
+export async function moveMemory(memory: Memory, folder: string): Promise<void> {
+  if (memory.folder === folder) return;
+  await backend.move(memory.file, folder);
+}
+
+// ---- Playing and deleting --------------------------------------------------
+
+const cacheFileFor = (memory: Memory, trackId: string, mime: string) =>
+  new File(playbackCacheDir(), `${memory.id}-${trackId}.${audioExtension(mime)}`);
+
+/**
+ * Copies one track's audio out of the Melo photo into the cache so the audio player
+ * can open it. Reads only that byte range.
+ */
+export async function extractTrack(memory: Memory, trackId: string): Promise<string> {
+  const track = memory.manifest.tracks.find((t) => t.id === trackId);
+  if (!track) throw new Error('This memory has no such track.');
+  const out = cacheFileFor(memory, track.id, track.mime);
+  if (out.exists && out.size === track.length) return out.uri;
+  const data = await backend.readRange(memory.file, memory.trailerStart + track.offset, track.length);
+  if (out.exists) out.delete();
+  out.create();
+  out.writeSync(data);
+  return out.uri;
+}
+
+function clearPlaybackCache(memory: Memory): void {
+  for (const t of memory.manifest.tracks) {
+    const cached = cacheFileFor(memory, t.id, t.mime);
+    if (cached.exists) cached.delete();
+  }
+}
+
+export async function deleteMemory(memory: Memory): Promise<void> {
+  await backend.remove(memory.file);
+  clearPlaybackCache(memory);
+}
+
+// ---- One-time move to the public folder (Android) --------------------------
+
+/**
+ * Version 0.1 kept Android memories in the app's own storage. Move them into
+ * Pictures/Melo Moment through MediaStore. Each file is checked after copying and
+ * only then removed from the old place.
+ */
+export async function migrateToPublicLibrary(): Promise<number> {
+  if (backend.kind !== 'mediastore') return 0;
+  const old = await filesBackend.list();
+  let moved = 0;
+  for (const f of old) {
+    const bytes = await new File(f.uri).bytes();
+    if (!readMelo(bytes)) continue; // not a Melo photo: leave it alone
+    const created = await backend.create(f.folder, f.name, bytes);
+    if ((await backend.size(created)) !== bytes.length) throw new Error(`Copy of ${f.name} is incomplete.`);
+    await filesBackend.remove(f);
+    moved++;
+  }
+  for (const folder of await filesBackend.folders()) await filesBackend.removeFolder(folder);
+  return moved;
+}

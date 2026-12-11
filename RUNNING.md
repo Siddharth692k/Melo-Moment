@@ -1,0 +1,242 @@
+# Running and building Melo Moment
+
+How to set up, run, test and build Melo Moment on **Android**, **iOS** and **Windows**.
+
+| Platform | Status | Built with |
+|---|---|---|
+| Android | Works, tested on an emulator and a Xiaomi phone | Expo (React Native), `apps/mobile` |
+| iOS | Same code as Android, **not run yet** | Expo (React Native), `apps/mobile` |
+| Windows | **Not built yet** (planned, see [Windows](#windows)) | Tauri, `apps/desktop` |
+
+All commands are for **PowerShell** on Windows unless a section says otherwise.
+
+---
+
+## 1. Prerequisites
+
+### Everyone
+| Tool | Version | Check | Get it |
+|---|---|---|---|
+| Node.js | **22.13 or newer** (22 LTS or 24) | `node -v` | https://nodejs.org |
+| npm | 10 or newer (comes with Node) | `npm -v` | |
+| Git | any recent | `git --version` | https://git-scm.com |
+
+### Android
+| Tool | Version | Notes |
+|---|---|---|
+| JDK | **17** | `java -version`. Android Studio's bundled JDK also works. |
+| Android Studio | latest | Installs the Android SDK and emulator. |
+| Android SDK | Platform **37**, Build-Tools **37.0.0** | Android Studio › Settings › Languages & Frameworks › Android SDK. Gradle downloads missing parts on the first build. |
+| Environment variable | `ANDROID_HOME` | Usually `C:\Users\<you>\AppData\Local\Android\Sdk` |
+| A device | Android **7.0 (API 24) or newer** | An emulator (Android Studio › Device Manager) or a phone with USB debugging |
+
+Add the SDK tools to `PATH` so `adb` works in any terminal:
+```powershell
+[Environment]::SetEnvironmentVariable('Path', $env:Path + ";$env:LOCALAPPDATA\Android\Sdk\platform-tools", 'User')
+```
+Open a new terminal afterwards and check with `adb devices`.
+
+**Phone setup (once):** Settings › About phone › tap *Build number* 7 times → Developer options → turn on **USB debugging**.
+**Xiaomi / Redmi / POCO** also need, in Developer options: **Install via USB** (to install the app) and, only for automated taps from a computer, **USB debugging (Security settings)**. After turning these on, unplug and replug the cable; some HyperOS versions also need a restart.
+
+### iOS
+Building an iPhone app needs **one** of these:
+- **A Mac** with **Xcode** (latest) and CocoaPods, for local builds (`npx expo run:ios`), or
+- **An Expo account** plus an **Apple Developer account** (paid, $99/year) for cloud builds with EAS, which work from Windows, or
+- **Expo Go** on the iPhone, for quick testing from Windows (no build needed, see [iOS](#ios)).
+
+### Windows (when the desktop app exists)
+- **Rust** (stable) via https://rustup.rs
+- **Microsoft C++ Build Tools** ("Desktop development with C++")
+- **WebView2** (already installed on Windows 11)
+
+---
+
+## 2. First-time setup
+
+```powershell
+git clone <this repository> melo-moment
+```
+```powershell
+cd melo-moment; npm install
+```
+
+`npm install` at the root installs everything: the shared core (`packages/core`), the design package (`packages/design`) and the mobile app (`apps/mobile`). It's an npm workspace, so always install from the **root**.
+
+---
+
+## 3. Everyday commands
+
+Run from the repository root:
+
+| What | Command |
+|---|---|
+| All tests (file format, vault, colour contrast) | `npm test` |
+| Type-check every package | `npm run typecheck` |
+| Lint the mobile app | `npm run lint --workspace @melo/mobile` |
+| Rebuild logo, icons and splash from `packages/design/scripts/build-brand.mjs` | `npm run brand --workspace @melo/design` |
+| Check colour contrast only | `npm run contrast --workspace @melo/design` |
+| Web preview of the mobile screens (layout only; saving doesn't work in a browser) | `npm run web --workspace @melo/mobile` → http://localhost:8081 |
+
+---
+
+## 4. Android
+
+All commands below run in `apps/mobile`:
+```powershell
+cd apps\mobile
+```
+
+### Run on an emulator or a phone (development build)
+1. Start an emulator (Android Studio › Device Manager › ▶), **or** plug in a phone with USB debugging on.
+2. Check the device is visible:
+   ```powershell
+   adb devices
+   ```
+3. Build, install and start:
+   ```powershell
+   npx expo run:android
+   ```
+   The first build takes **5–15 minutes**; later builds take about a minute. This also starts the development server (Metro). Keep that terminal open.
+
+   With several devices connected, pick one by name:
+   ```powershell
+   npx expo run:android --device 23049PCD8I
+   ```
+
+### Day-to-day (app already installed)
+You only need to rebuild after changing **native** things: `app.json`, adding a package with native code, or `modules/melo-store`. For code changes in `src/`, start the server and open the app:
+```powershell
+npx expo start --dev-client
+```
+```powershell
+adb reverse tcp:8081 tcp:8081
+```
+Then open Melo Moment on the device. In the server terminal: **`r`** reloads the app, **`j`** opens the debugger, **Ctrl+C** stops it.
+
+> `adb reverse` lets the device reach the server over USB. It's needed when Windows Firewall blocks the emulator's normal route (`10.0.2.2:8081`, which shows as "Cannot connect to Expo CLI") and for phones on USB. Run it again after replugging.
+
+### After changing `app.json` (permissions, icons, splash)
+The `android/` folder is generated from `app.json`; never edit it by hand. Regenerate it, then build:
+```powershell
+npx expo prebuild --platform android --clean
+```
+```powershell
+npx expo run:android
+```
+
+---
+
+## 5. iOS
+
+### Quick test from Windows with Expo Go (no Mac needed)
+1. Install **Expo Go** from the App Store. It must support Expo **SDK 58**.
+2. Put the iPhone on the same Wi-Fi as the PC, then in `apps\mobile`:
+   ```powershell
+   npx expo start --go
+   ```
+3. Scan the QR code with the iPhone's Camera app.
+
+Expo Go shows its own icon and splash, not Melo Moment's. Every feature used so far is available in Expo Go, so the app should run, but it **hasn't been tried on iOS yet**. On iPhone the library lives in **Files › On My iPhone › Melo Moment** (the Android-only MediaStore module is skipped automatically).
+
+### Development build on a Mac
+```bash
+cd apps/mobile
+npx expo run:ios                 # simulator
+npx expo run:ios --device        # a connected iPhone (needs signing in Xcode)
+```
+
+### Cloud build from Windows (EAS)
+```powershell
+npx eas-cli@latest login
+```
+```powershell
+npx eas-cli@latest build:configure
+```
+```powershell
+npx eas-cli@latest build --platform ios --profile development
+```
+`build:configure` creates `eas.json` (not in the repo yet). Installing on a real iPhone needs an Apple Developer account; EAS walks you through registering the device and certificates.
+
+---
+
+## 6. Building installable apps
+
+### Android APK to install directly (sideload)
+```powershell
+cd apps\mobile\android
+```
+```powershell
+.\gradlew assembleRelease
+```
+Output: `apps/mobile/android/app/build/outputs/apk/release/app-release.apk`. Copy it to a phone and open it, or install it with:
+```powershell
+adb install -r app\build\outputs\apk\release\app-release.apk
+```
+
+> **Signing:** release builds are currently signed with the **debug key** (`signingConfigs.debug` in the generated `android/app/build.gradle`). That's fine for personal testing but **not for the Play Store**. Use EAS (below) or a private upload keystore before publishing.
+
+The development build that `npx expo run:android` makes is at `apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk`. It needs the development server running.
+
+### Android App Bundle for Google Play
+```powershell
+.\gradlew bundleRelease
+```
+Output: `apps/mobile/android/app/build/outputs/bundle/release/app-release.aab`, which also needs proper signing first.
+
+**Recommended for Play Store:** EAS manages the signing key for you:
+```powershell
+npx eas-cli@latest build --platform android --profile production
+```
+
+### iOS for the App Store / TestFlight
+Needs an Apple Developer account:
+```powershell
+npx eas-cli@latest build --platform ios --profile production
+```
+```powershell
+npx eas-cli@latest submit --platform ios
+```
+
+### Windows
+Not available yet; see below.
+
+---
+
+## 7. Windows
+
+The Windows app (`apps/desktop`, **Tauri** with React) is planned in [ARCHITECTURE.md](ARCHITECTURE.md) (build order step 9) but **doesn't exist yet**. Once it does, the commands will be:
+
+| What | Command (in `apps/desktop`) |
+|---|---|
+| Run in development | `npm run tauri dev` |
+| Build the installer | `npm run tauri build` → `src-tauri/target/release/bundle/msi/*.msi` and `nsis/*-setup.exe` |
+| Make app icons from the brand icon | `npx tauri icon ../../packages/design/brand/app-icon.png` |
+
+---
+
+## 8. Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `INSTALL_FAILED_USER_RESTRICTED: Install canceled by user` | The phone's install prompt was closed or refused. On Xiaomi, turn on **Install via USB**, then install again: `adb install -r android\app\build\outputs\apk\debug\app-debug.apk` |
+| App stuck on the splash / "Cannot connect to Expo CLI" | Start the server (`npx expo start --dev-client`), run `adb reverse tcp:8081 tcp:8081`, then reopen the app. |
+| Code changes don't show up | Press **`r`** in the server terminal, or force-close and reopen the app. |
+| `adb: more than one device/emulator` | Add `-s <serial>` (see `adb devices`), e.g. `adb -s 62d4c778 reverse tcp:8081 tcp:8081`. |
+| Taps from the computer fail with `INJECT_EVENTS` (Xiaomi) | Turn on **USB debugging (Security settings)**, replug, restart the phone if needed. Only matters for automated testing. |
+| "Microphone is off for Melo Moment" and no permission prompt | Make sure no plugin in `app.json` sets `microphonePermission: false` (it removes `RECORD_AUDIO` from the whole app), then `npx expo prebuild --platform android --clean` and rebuild. |
+| Gradle: `Unable to establish loopback connection` | The terminal is sandboxed or blocked by security software. Run the build from a normal PowerShell window. |
+| Native build errors after pulling changes | `npx expo prebuild --platform android --clean`, then `npx expo run:android`. |
+| Something odd with packages | `npx expo-doctor` (in `apps/mobile`) checks versions and config. |
+
+---
+
+## 9. Where things are
+
+```
+packages/core     Melo photo format, vault crypto, timeline, collections logic (+ tests)
+packages/design   Colours, type, logo/icon/splash generator, contrast check
+apps/mobile       The Android/iOS app (Expo Router screens in src/app)
+apps/mobile/modules/melo-store   Small Android native module (MediaStore: Pictures/Melo Moment)
+ARCHITECTURE.md   How everything fits together, and the build order
+```

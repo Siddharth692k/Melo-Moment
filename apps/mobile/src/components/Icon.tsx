@@ -1,0 +1,93 @@
+import { decorative } from './decorative';
+import Svg, { Circle, Path, Rect } from 'react-native-svg';
+
+export type IconName =
+  | 'plus'
+  | 'settings'
+  | 'back'
+  | 'close'
+  | 'play'
+  | 'pause'
+  | 'photo'
+  | 'music'
+  | 'trash'
+  | 'check'
+  | 'folder'
+  | 'folderPlus'
+  | 'edit'
+  | 'chevron'
+  | 'mic'
+  | 'heart'
+  | 'heartFilled';
+
+interface Props {
+  name: IconName;
+  size?: number;
+  color: string;
+}
+
+/** A small set of line icons on a 24 grid, 2px strokes, round ends. */
+export function Icon({ name, size = 24, color }: Props) {
+  const stroke = { stroke: color, strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, fill: 'none' };
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" {...decorative}>
+      {name === 'plus' && <Path d="M12 5v14M5 12h14" {...stroke} />}
+      {name === 'back' && <Path d="M15 5l-7 7 7 7" {...stroke} />}
+      {name === 'close' && <Path d="M6 6l12 12M18 6L6 18" {...stroke} />}
+      {name === 'check' && <Path d="M5 12.5l4.5 4.5L19 7.5" {...stroke} />}
+      {name === 'play' && <Path d="M8 5.5v13l10.5-6.5z" fill={color} stroke={color} strokeWidth={1.5} strokeLinejoin="round" />}
+      {name === 'pause' && (
+        <>
+          <Rect x={6.5} y={5} width={4} height={14} rx={1.2} fill={color} />
+          <Rect x={13.5} y={5} width={4} height={14} rx={1.2} fill={color} />
+        </>
+      )}
+      {name === 'photo' && (
+        <>
+          <Rect x={3.5} y={4.5} width={17} height={15} rx={3} {...stroke} />
+          <Circle cx={9} cy={10} r={1.8} {...stroke} />
+          <Path d="M4 17l5-4.5 4 3.5 3-2.5 4 3.5" {...stroke} />
+        </>
+      )}
+      {name === 'music' && (
+        <>
+          <Path d="M9 17.5V6l10-2v11" {...stroke} />
+          <Circle cx={6.5} cy={17.5} r={2.5} {...stroke} />
+          <Circle cx={16.5} cy={15} r={2.5} {...stroke} />
+        </>
+      )}
+      {name === 'folder' && <Path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z" {...stroke} />}
+      {name === 'folderPlus' && (
+        <>
+          <Path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z" {...stroke} />
+          <Path d="M12 11v5M9.5 13.5h5" {...stroke} />
+        </>
+      )}
+      {name === 'edit' && <Path d="M4.5 19.5l1-4L15.5 5.5l3 3-10 10zM13.5 7.5l3 3" {...stroke} />}
+      {name === 'mic' && (
+        <>
+          <Rect x={9} y={3.5} width={6} height={11} rx={3} {...stroke} />
+          <Path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6" {...stroke} />
+        </>
+      )}
+      {(name === 'heart' || name === 'heartFilled') && (
+        <Path
+          d="M12 19.5s-7.5-4.4-7.5-10A4.25 4.25 0 0 1 12 7a4.25 4.25 0 0 1 7.5 2.5c0 5.6-7.5 10-7.5 10z"
+          {...stroke}
+          fill={name === 'heartFilled' ? color : 'none'}
+        />
+      )}
+      {name === 'chevron' && <Path d="M9.5 6l6 6-6 6" {...stroke} />}
+      {name === 'trash' && <Path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12M10.5 11v5M13.5 11v5" {...stroke} />}
+      {name === 'settings' && (
+        <>
+          <Circle cx={12} cy={12} r={3} {...stroke} />
+          <Path
+            d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M5.6 18.4l1.6-1.6M16.8 7.2l1.6-1.6"
+            {...stroke}
+          />
+        </>
+      )}
+    </Svg>
+  );
+}

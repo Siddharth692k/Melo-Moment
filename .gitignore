@@ -1,0 +1,8 @@
+node_modules/
+dist/
+build/
+.expo/
+*.log
+.DS_Store
+Thumbs.db
+apps/desktop/src-tauri/target/

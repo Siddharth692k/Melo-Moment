@@ -1,0 +1,294 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1840" height="1380" viewBox="0 0 1840 1380"><rect width="1840" height="1500" fill="#FFFFFF"/><g transform="translate(80 60)"><defs><linearGradient id="r1-a-g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1024" y2="1024"><stop offset="0" stop-color="#FFC23D"/><stop offset="0.5" stop-color="#FF7A45"/><stop offset="1" stop-color="#FF3D7F"/></linearGradient></defs>
+    <g transform="scale(0.4296875)">
+      <rect width="1024" height="1024" rx="230" fill="url(#r1-a-g)"/>
+      
+      <mask id="r1-a-m" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+        <rect width="1024" height="1024" fill="#000"/>
+        <circle cx="512" cy="512" r="320" fill="#fff"/>
+        <circle cx="512" cy="512" r="26" fill="#000"/>
+        <rect x="150" y="590" width="724" height="22" fill="#000"/>
+        <rect x="150" y="670" width="724" height="32" fill="#000"/>
+        <rect x="150" y="760" width="724" height="44" fill="#000"/>
+      </mask>
+      <rect width="1024" height="1024" fill="#FFFFFF" mask="url(#r1-a-m)"/>
+    </g></g><g transform="translate(80 530)"><defs><linearGradient id="r1s-a-g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1024" y2="1024"><stop offset="0" stop-color="#FFC23D"/><stop offset="0.5" stop-color="#FF7A45"/><stop offset="1" stop-color="#FF3D7F"/></linearGradient></defs>
+    <g transform="scale(0.107421875)">
+      <rect width="1024" height="1024" rx="230" fill="url(#r1s-a-g)"/>
+      
+      <mask id="r1s-a-m" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+        <rect width="1024" height="1024" fill="#000"/>
+        <circle cx="512" cy="512" r="320" fill="#fff"/>
+        <circle cx="512" cy="512" r="26" fill="#000"/>
+        <rect x="150" y="590" width="724" height="22" fill="#000"/>
+        <rect x="150" y="670" width="724" height="32" fill="#000"/>
+        <rect x="150" y="760" width="724" height="44" fill="#000"/>
+      </mask>
+      <rect width="1024" height="1024" fill="#FFFFFF" mask="url(#r1s-a-m)"/>
+    </g></g><g transform="translate(210 530)"><defs><linearGradient id="r1i-a-g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1024" y2="1024"><stop offset="0" stop-color="#FFC23D"/><stop offset="0.5" stop-color="#FF7A45"/><stop offset="1" stop-color="#FF3D7F"/></linearGradient></defs>
+    <g transform="scale(0.107421875)">
+      <rect width="1024" height="1024" rx="230" fill="#FFFFFF" stroke="#E6E9EC" stroke-width="0.4296875"/>
+      
+      <mask id="r1i-a-m" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+        <rect width="1024" height="1024" fill="#000"/>
+        <circle cx="512" cy="512" r="320" fill="#fff"/>
+        <circle cx="512" cy="512" r="26" fill="#000"/>
+        <rect x="150" y="590" width="724" height="22" fill="#000"/>
+        <rect x="150" y="670" width="724" height="32" fill="#000"/>
+        <rect x="150" y="760" width="724" height="44" fill="#000"/>
+      </mask>
+      <rect width="1024" height="1024" fill="url(#r1i-a-g)" mask="url(#r1i-a-m)"/>
+    </g></g><g transform="translate(340 553)"><defs><linearGradient id="r1t-a-g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1024" y2="1024"><stop offset="0" stop-color="#FFC23D"/><stop offset="0.5" stop-color="#FF7A45"/><stop offset="1" stop-color="#FF3D7F"/></linearGradient></defs>
+    <g transform="scale(0.0625)">
+      <rect width="1024" height="1024" rx="230" fill="url(#r1t-a-g)"/>
+      
+      <mask id="r1t-a-m" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+        <rect width="1024" height="1024" fill="#000"/>
+        <circle cx="512" cy="512" r="320" fill="#fff"/>
+        <circle cx="512" cy="512" r="26" fill="#000"/>
+        <rect x="150" y="590" width="724" height="22" fill="#000"/>
+        <rect x="150" y="670" width="724" height="32" fill="#000"/>
+        <rect x="150" y="760" width="724" height="44" fill="#000"/>
+      </mask>
+      <rect width="1024" height="1024" fill="#FFFFFF" mask="url(#r1t-a-m)"/>
+    </g></g><text x="80" y="700" font-family="Segoe UI, Arial, sans-serif" font-size="34" fill="#102326">A. Sunset record</text><g transform="translate(660 60)"><defs><linearGradient id="r1-b-g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1024" y2="1024"><stop offset="0" stop-color="#FFC23D"/><stop offset="0.5" stop-color="#FF7A45"/><stop offset="1" stop-color="#FF3D7F"/></linearGradient></defs>
+    <g transform="scale(0.4296875)">
+      <rect width="1024" height="1024" rx="230" fill="url(#r1-b-g)"/>
+      
+      <mask id="r1-b-m" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+        <rect width="1024" height="1024" fill="#000"/>
+        <circle cx="632" cy="512" r="232" fill="#fff"/>
+        <rect x="166" y="306" width="436" height="436" rx="56" fill="#000"/>
+        <circle cx="632" cy="512" r="22" fill="#000"/>
+        <rect x="190" y="330" width="388" height="388" rx="38" fill="#fff"/>
+      </mask>
+      <rect width="1024" height="1024" fill="#FFFFFF" mask="url(#r1-b-m)"/>
+    </g></g><g transform="translate(660 530)"><defs><linearGradient id="r1s-b-g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1024" y2="1024"><stop offset="0" stop-color="#FFC23D"/><stop offset="0.5" stop-color="#FF7A45"/><stop offset="1" stop-color="#FF3D7F"/></linearGradient></defs>
+    <g transform="scale(0.107421875)">
+      <rect width="1024" height="1024" rx="230" fill="url(#r1s-b-g)"/>
+      
+      <mask id="r1s-b-m" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+        <rect width="1024" height="1024" fill="#000"/>
+        <circle cx="632" cy="512" r="232" fill="#fff"/>
+        <rect x="166" y="306" width="436" height="436" rx="56" fill="#000"/>
+        <circle cx="632" cy="512" r="22" fill="#000"/>
+        <rect x="190" y="330" width="388" height="388" rx="38" fill="#fff"/>
+      </mask>
+      <rect width="1024" height="1024" fill="#FFFFFF" mask="url(#r1s-b-m)"/>
+    </g></g><g transform="translate(790 530)"><defs><linearGradient id="r1i-b-g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1024" y2="1024"><stop offset="0" stop-color="#FFC23D"/><stop offset="0.5" stop-color="#FF7A45"/><stop offset="1" stop-color="#FF3D7F"/></linearGradient></defs>
+    <g transform="scale(0.107421875)">
+      <rect width="1024" height="1024" rx="230" fill="#FFFFFF" stroke="#E6E9EC" stroke-width="0.4296875"/>
+      
+      <mask id="r1i-b-m" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+        <rect width="1024" height="1024" fill="#000"/>
+        <circle cx="632" cy="512" r="232" fill="#fff"/>
+        <rect x="166" y="306" width="436" height="436" rx="56" fill="#000"/>
+        <circle cx="632" cy="512" r="22" fill="#000"/>
+        <rect x="190" y="330" width="388" height="388" rx="38" fill="#fff"/>
+      </mask>
+      <rect width="1024" height="1024" fill="url(#r1i-b-g)" mask="url(#r1i-b-m)"/>
+    </g></g><g transform="translate(920 553)"><defs><linearGradient id="r1t-b-g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1024" y2="1024"><stop offset="0" stop-color="#FFC23D"/><stop offset="0.5" stop-color="#FF7A45"/><stop offset="1" stop-color="#FF3D7F"/></linearGradient></defs>
+    <g transform="scale(0.0625)">
+      <rect width="1024" height="1024" rx="230" fill="url(#r1t-b-g)"/>
+      
+      <mask id="r1t-b-m" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+        <rect width="1024" height="1024" fill="#000"/>
+        <circle cx="632" cy="512" r="232" fill="#fff"/>
+        <rect x="166" y="306" width="436" height="436" rx="56" fill="#000"/>
+        <circle cx="632" cy="512" r="22" fill="#000"/>
+        <rect x="190" y="330" width="388" height="388" rx="38" fill="#fff"/>
+      </mask>
+      <rect width="1024" height="1024" fill="#FFFFFF" mask="url(#r1t-b-m)"/>
+    </g></g><text x="660" y="700" font-family="Segoe UI, Arial, sans-serif" font-size="34" fill="#102326">B. Photo and record</text><g transform="translate(1240 60)"><defs><linearGradient id="r1-c-g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1024" y2="1024"><stop offset="0" stop-color="#FFC23D"/><stop offset="0.5" stop-color="#FF7A45"/><stop offset="1" stop-color="#FF3D7F"/></linearGradient></defs>
+    <g transform="scale(0.4296875)">
+      <rect width="1024" height="1024" rx="230" fill="url(#r1-c-g)"/>
+      
+      <path d="M232 760 V500 A110 110 0 0 1 452 500 V760 M452 500 A110 110 0 0 1 672 500 V760"
+            fill="none" stroke="#FFFFFF" stroke-width="96" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="806" cy="318" r="70" fill="#FFFFFF"/>
+    </g></g><g transform="translate(1240 530)"><defs><linearGradient id="r1s-c-g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1024" y2="1024"><stop offset="0" stop-color="#FFC23D"/><stop offset="0.5" stop-color="#FF7A45"/><stop offset="1" stop-color="#FF3D7F"/></linearGradient></defs>
+    <g transform="scale(0.107421875)">
+      <rect width="1024" height="1024" rx="230" fill="url(#r1s-c-g)"/>
+      
+      <path d="M232 760 V500 A110 110 0 0 1 452 500 V760 M452 500 A110 110 0 0 1 672 500 V760"
+            fill="none" stroke="#FFFFFF" stroke-width="96" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="806" cy="318" r="70" fill="#FFFFFF"/>
+    </g></g><g transform="translate(1370 530)"><defs><linearGradient id="r1i-c-g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1024" y2="1024"><stop offset="0" stop-color="#FFC23D"/><stop offset="0.5" stop-color="#FF7A45"/><stop offset="1" stop-color="#FF3D7F"/></linearGradient></defs>
+    <g transform="scale(0.107421875)">
+      <rect width="1024" height="1024" rx="230" fill="#FFFFFF" stroke="#E6E9EC" stroke-width="0.4296875"/>
+      
+      <path d="M232 760 V500 A110 110 0 0 1 452 500 V760 M452 500 A110 110 0 0 1 672 500 V760"
+            fill="none" stroke="url(#r1i-c-g)" stroke-width="96" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="806" cy="318" r="70" fill="url(#r1i-c-g)"/>
+    </g></g><g transform="translate(1500 553)"><defs><linearGradient id="r1t-c-g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1024" y2="1024"><stop offset="0" stop-color="#FFC23D"/><stop offset="0.5" stop-color="#FF7A45"/><stop offset="1" stop-color="#FF3D7F"/></linearGradient></defs>
+    <g transform="scale(0.0625)">
+      <rect width="1024" height="1024" rx="230" fill="url(#r1t-c-g)"/>
+      
+      <path d="M232 760 V500 A110 110 0 0 1 452 500 V760 M452 500 A110 110 0 0 1 672 500 V760"
+            fill="none" stroke="#FFFFFF" stroke-width="96" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="806" cy="318" r="70" fill="#FFFFFF"/>
+    </g></g><text x="1240" y="700" font-family="Segoe UI, Arial, sans-serif" font-size="34" fill="#102326">C. Hills and sun &quot;m&quot;</text><text x="80" y="800" font-family="Segoe UI, Arial, sans-serif" font-size="30" fill="#102326">Colourways (shown with A)</text><g transform="translate(80 830)"><defs><linearGradient id="r2-sunset-g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1024" y2="1024"><stop offset="0" stop-color="#FFC23D"/><stop offset="0.5" stop-color="#FF7A45"/><stop offset="1" stop-color="#FF3D7F"/></linearGradient></defs>
+    <g transform="scale(0.283203125)">
+      <rect width="1024" height="1024" rx="230" fill="url(#r2-sunset-g)"/>
+      
+      <mask id="r2-sunset-m" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+        <rect width="1024" height="1024" fill="#000"/>
+        <circle cx="512" cy="512" r="320" fill="#fff"/>
+        <circle cx="512" cy="512" r="26" fill="#000"/>
+        <rect x="150" y="590" width="724" height="22" fill="#000"/>
+        <rect x="150" y="670" width="724" height="32" fill="#000"/>
+        <rect x="150" y="760" width="724" height="44" fill="#000"/>
+      </mask>
+      <rect width="1024" height="1024" fill="#FFFFFF" mask="url(#r2-sunset-m)"/>
+    </g></g><g transform="translate(80 1140)"><defs><linearGradient id="r2i-sunset-g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1024" y2="1024"><stop offset="0" stop-color="#FFC23D"/><stop offset="0.5" stop-color="#FF7A45"/><stop offset="1" stop-color="#FF3D7F"/></linearGradient></defs>
+    <g transform="scale(0.13671875)">
+      <rect width="1024" height="1024" rx="230" fill="#FFFFFF" stroke="#E6E9EC" stroke-width="0.546875"/>
+      
+      <mask id="r2i-sunset-m" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+        <rect width="1024" height="1024" fill="#000"/>
+        <circle cx="512" cy="512" r="320" fill="#fff"/>
+        <circle cx="512" cy="512" r="26" fill="#000"/>
+        <rect x="150" y="590" width="724" height="22" fill="#000"/>
+        <rect x="150" y="670" width="724" height="32" fill="#000"/>
+        <rect x="150" y="760" width="724" height="44" fill="#000"/>
+      </mask>
+      <rect width="1024" height="1024" fill="url(#r2i-sunset-g)" mask="url(#r2i-sunset-m)"/>
+    </g></g><g transform="translate(240 1140)"><defs><linearGradient id="r2c-sunset-g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1024" y2="1024"><stop offset="0" stop-color="#FFC23D"/><stop offset="0.5" stop-color="#FF7A45"/><stop offset="1" stop-color="#FF3D7F"/></linearGradient></defs>
+    <g transform="scale(0.13671875)">
+      <rect width="1024" height="1024" rx="230" fill="url(#r2c-sunset-g)"/>
+      
+      <path d="M232 760 V500 A110 110 0 0 1 452 500 V760 M452 500 A110 110 0 0 1 672 500 V760"
+            fill="none" stroke="#FFFFFF" stroke-width="96" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="806" cy="318" r="70" fill="#FFFFFF"/>
+    </g></g><text x="80" y="1330" font-family="Segoe UI, Arial, sans-serif" font-size="34" fill="#102326">Sunset</text><g transform="translate(425 830)"><defs><linearGradient id="r2-mango-g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1024" y2="1024"><stop offset="0" stop-color="#FFD43B"/><stop offset="1" stop-color="#FF9F1C"/></linearGradient></defs>
+    <g transform="scale(0.283203125)">
+      <rect width="1024" height="1024" rx="230" fill="url(#r2-mango-g)"/>
+      
+      <mask id="r2-mango-m" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+        <rect width="1024" height="1024" fill="#000"/>
+        <circle cx="512" cy="512" r="320" fill="#fff"/>
+        <circle cx="512" cy="512" r="26" fill="#000"/>
+        <rect x="150" y="590" width="724" height="22" fill="#000"/>
+        <rect x="150" y="670" width="724" height="32" fill="#000"/>
+        <rect x="150" y="760" width="724" height="44" fill="#000"/>
+      </mask>
+      <rect width="1024" height="1024" fill="#FFFFFF" mask="url(#r2-mango-m)"/>
+    </g></g><g transform="translate(425 1140)"><defs><linearGradient id="r2i-mango-g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1024" y2="1024"><stop offset="0" stop-color="#FFD43B"/><stop offset="1" stop-color="#FF9F1C"/></linearGradient></defs>
+    <g transform="scale(0.13671875)">
+      <rect width="1024" height="1024" rx="230" fill="#FFFFFF" stroke="#E6E9EC" stroke-width="0.546875"/>
+      
+      <mask id="r2i-mango-m" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+        <rect width="1024" height="1024" fill="#000"/>
+        <circle cx="512" cy="512" r="320" fill="#fff"/>
+        <circle cx="512" cy="512" r="26" fill="#000"/>
+        <rect x="150" y="590" width="724" height="22" fill="#000"/>
+        <rect x="150" y="670" width="724" height="32" fill="#000"/>
+        <rect x="150" y="760" width="724" height="44" fill="#000"/>
+      </mask>
+      <rect width="1024" height="1024" fill="url(#r2i-mango-g)" mask="url(#r2i-mango-m)"/>
+    </g></g><g transform="translate(585 1140)"><defs><linearGradient id="r2c-mango-g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1024" y2="1024"><stop offset="0" stop-color="#FFD43B"/><stop offset="1" stop-color="#FF9F1C"/></linearGradient></defs>
+    <g transform="scale(0.13671875)">
+      <rect width="1024" height="1024" rx="230" fill="url(#r2c-mango-g)"/>
+      
+      <path d="M232 760 V500 A110 110 0 0 1 452 500 V760 M452 500 A110 110 0 0 1 672 500 V760"
+            fill="none" stroke="#FFFFFF" stroke-width="96" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="806" cy="318" r="70" fill="#FFFFFF"/>
+    </g></g><text x="425" y="1330" font-family="Segoe UI, Arial, sans-serif" font-size="34" fill="#102326">Mango</text><g transform="translate(770 830)"><defs><linearGradient id="r2-berry-g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1024" y2="1024"><stop offset="0" stop-color="#FF5FA2"/><stop offset="1" stop-color="#8B5CF6"/></linearGradient></defs>
+    <g transform="scale(0.283203125)">
+      <rect width="1024" height="1024" rx="230" fill="url(#r2-berry-g)"/>
+      
+      <mask id="r2-berry-m" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+        <rect width="1024" height="1024" fill="#000"/>
+        <circle cx="512" cy="512" r="320" fill="#fff"/>
+        <circle cx="512" cy="512" r="26" fill="#000"/>
+        <rect x="150" y="590" width="724" height="22" fill="#000"/>
+        <rect x="150" y="670" width="724" height="32" fill="#000"/>
+        <rect x="150" y="760" width="724" height="44" fill="#000"/>
+      </mask>
+      <rect width="1024" height="1024" fill="#FFFFFF" mask="url(#r2-berry-m)"/>
+    </g></g><g transform="translate(770 1140)"><defs><linearGradient id="r2i-berry-g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1024" y2="1024"><stop offset="0" stop-color="#FF5FA2"/><stop offset="1" stop-color="#8B5CF6"/></linearGradient></defs>
+    <g transform="scale(0.13671875)">
+      <rect width="1024" height="1024" rx="230" fill="#FFFFFF" stroke="#E6E9EC" stroke-width="0.546875"/>
+      
+      <mask id="r2i-berry-m" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+        <rect width="1024" height="1024" fill="#000"/>
+        <circle cx="512" cy="512" r="320" fill="#fff"/>
+        <circle cx="512" cy="512" r="26" fill="#000"/>
+        <rect x="150" y="590" width="724" height="22" fill="#000"/>
+        <rect x="150" y="670" width="724" height="32" fill="#000"/>
+        <rect x="150" y="760" width="724" height="44" fill="#000"/>
+      </mask>
+      <rect width="1024" height="1024" fill="url(#r2i-berry-g)" mask="url(#r2i-berry-m)"/>
+    </g></g><g transform="translate(930 1140)"><defs><linearGradient id="r2c-berry-g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1024" y2="1024"><stop offset="0" stop-color="#FF5FA2"/><stop offset="1" stop-color="#8B5CF6"/></linearGradient></defs>
+    <g transform="scale(0.13671875)">
+      <rect width="1024" height="1024" rx="230" fill="url(#r2c-berry-g)"/>
+      
+      <path d="M232 760 V500 A110 110 0 0 1 452 500 V760 M452 500 A110 110 0 0 1 672 500 V760"
+            fill="none" stroke="#FFFFFF" stroke-width="96" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="806" cy="318" r="70" fill="#FFFFFF"/>
+    </g></g><text x="770" y="1330" font-family="Segoe UI, Arial, sans-serif" font-size="34" fill="#102326">Berry</text><g transform="translate(1115 830)"><defs><linearGradient id="r2-lagoon-g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1024" y2="1024"><stop offset="0" stop-color="#34E3C4"/><stop offset="1" stop-color="#1C8CFF"/></linearGradient></defs>
+    <g transform="scale(0.283203125)">
+      <rect width="1024" height="1024" rx="230" fill="url(#r2-lagoon-g)"/>
+      
+      <mask id="r2-lagoon-m" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+        <rect width="1024" height="1024" fill="#000"/>
+        <circle cx="512" cy="512" r="320" fill="#fff"/>
+        <circle cx="512" cy="512" r="26" fill="#000"/>
+        <rect x="150" y="590" width="724" height="22" fill="#000"/>
+        <rect x="150" y="670" width="724" height="32" fill="#000"/>
+        <rect x="150" y="760" width="724" height="44" fill="#000"/>
+      </mask>
+      <rect width="1024" height="1024" fill="#FFFFFF" mask="url(#r2-lagoon-m)"/>
+    </g></g><g transform="translate(1115 1140)"><defs><linearGradient id="r2i-lagoon-g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1024" y2="1024"><stop offset="0" stop-color="#34E3C4"/><stop offset="1" stop-color="#1C8CFF"/></linearGradient></defs>
+    <g transform="scale(0.13671875)">
+      <rect width="1024" height="1024" rx="230" fill="#FFFFFF" stroke="#E6E9EC" stroke-width="0.546875"/>
+      
+      <mask id="r2i-lagoon-m" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+        <rect width="1024" height="1024" fill="#000"/>
+        <circle cx="512" cy="512" r="320" fill="#fff"/>
+        <circle cx="512" cy="512" r="26" fill="#000"/>
+        <rect x="150" y="590" width="724" height="22" fill="#000"/>
+        <rect x="150" y="670" width="724" height="32" fill="#000"/>
+        <rect x="150" y="760" width="724" height="44" fill="#000"/>
+      </mask>
+      <rect width="1024" height="1024" fill="url(#r2i-lagoon-g)" mask="url(#r2i-lagoon-m)"/>
+    </g></g><g transform="translate(1275 1140)"><defs><linearGradient id="r2c-lagoon-g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1024" y2="1024"><stop offset="0" stop-color="#34E3C4"/><stop offset="1" stop-color="#1C8CFF"/></linearGradient></defs>
+    <g transform="scale(0.13671875)">
+      <rect width="1024" height="1024" rx="230" fill="url(#r2c-lagoon-g)"/>
+      
+      <path d="M232 760 V500 A110 110 0 0 1 452 500 V760 M452 500 A110 110 0 0 1 672 500 V760"
+            fill="none" stroke="#FFFFFF" stroke-width="96" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="806" cy="318" r="70" fill="#FFFFFF"/>
+    </g></g><text x="1115" y="1330" font-family="Segoe UI, Arial, sans-serif" font-size="34" fill="#102326">Lagoon</text><g transform="translate(1460 830)"><defs><linearGradient id="r2-citrus-g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1024" y2="1024"><stop offset="0" stop-color="#C6F432"/><stop offset="1" stop-color="#21C47B"/></linearGradient></defs>
+    <g transform="scale(0.283203125)">
+      <rect width="1024" height="1024" rx="230" fill="url(#r2-citrus-g)"/>
+      
+      <mask id="r2-citrus-m" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+        <rect width="1024" height="1024" fill="#000"/>
+        <circle cx="512" cy="512" r="320" fill="#fff"/>
+        <circle cx="512" cy="512" r="26" fill="#000"/>
+        <rect x="150" y="590" width="724" height="22" fill="#000"/>
+        <rect x="150" y="670" width="724" height="32" fill="#000"/>
+        <rect x="150" y="760" width="724" height="44" fill="#000"/>
+      </mask>
+      <rect width="1024" height="1024" fill="#FFFFFF" mask="url(#r2-citrus-m)"/>
+    </g></g><g transform="translate(1460 1140)"><defs><linearGradient id="r2i-citrus-g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1024" y2="1024"><stop offset="0" stop-color="#C6F432"/><stop offset="1" stop-color="#21C47B"/></linearGradient></defs>
+    <g transform="scale(0.13671875)">
+      <rect width="1024" height="1024" rx="230" fill="#FFFFFF" stroke="#E6E9EC" stroke-width="0.546875"/>
+      
+      <mask id="r2i-citrus-m" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+        <rect width="1024" height="1024" fill="#000"/>
+        <circle cx="512" cy="512" r="320" fill="#fff"/>
+        <circle cx="512" cy="512" r="26" fill="#000"/>
+        <rect x="150" y="590" width="724" height="22" fill="#000"/>
+        <rect x="150" y="670" width="724" height="32" fill="#000"/>
+        <rect x="150" y="760" width="724" height="44" fill="#000"/>
+      </mask>
+      <rect width="1024" height="1024" fill="url(#r2i-citrus-g)" mask="url(#r2i-citrus-m)"/>
+    </g></g><g transform="translate(1620 1140)"><defs><linearGradient id="r2c-citrus-g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1024" y2="1024"><stop offset="0" stop-color="#C6F432"/><stop offset="1" stop-color="#21C47B"/></linearGradient></defs>
+    <g transform="scale(0.13671875)">
+      <rect width="1024" height="1024" rx="230" fill="url(#r2c-citrus-g)"/>
+      
+      <path d="M232 760 V500 A110 110 0 0 1 452 500 V760 M452 500 A110 110 0 0 1 672 500 V760"
+            fill="none" stroke="#FFFFFF" stroke-width="96" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="806" cy="318" r="70" fill="#FFFFFF"/>
+    </g></g><text x="1460" y="1330" font-family="Segoe UI, Arial, sans-serif" font-size="34" fill="#102326">Citrus</text></svg>

@@ -1,0 +1,311 @@
+import { motion, radius, space } from '@melo/design';
+import { router, useLocalSearchParams } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import Animated, {
+  Easing,
+  cancelAnimation,
+  useAnimatedStyle,
+  useSharedValue,
+  withRepeat,
+  withTiming,
+} from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { showDialog } from '@/components/Dialog';
+import { CollectionPicker } from '@/components/CollectionPicker';
+import { Icon } from '@/components/Icon';
+import { Slider } from '@/components/Slider';
+import { SunMark } from '@/components/SunMark';
+import { ZoomableImage } from '@/components/ZoomableImage';
+import { IconButton, Text } from '@/components/ui';
+import { formatDuration, formatMemoryDate } from '@/lib/format';
+import { deleteMemory, extractTrack, moveMemory } from '@/lib/library';
+import { findMemory, refreshLibrary, toggleFavorite, useLibrary } from '@/lib/library-store';
+import { useMixPlayer, type MixTrack } from '@/lib/mix-player';
+import { playerColors as c } from '@/theme/theme';
+
+export default function Player() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  // Read from the subscribed list (not a module lookup) so the React Compiler sees it change.
+  const library = useLibrary();
+  const memory = library?.memories.find((m) => m.id === id);
+  const favorite = library?.favorites.includes(id) ?? false;
+  const insets = useSafeAreaInsets();
+  const [sources, setSources] = useState<{
+    memoryId: string;
+    uris: Record<string, string>;
+  } | null>(null);
+  const [audioError, setAudioError] = useState(false);
+  const [moving, setMoving] = useState(false);
+  // Tap the photo to hide the controls for a full-screen view.
+  const [chrome, setChrome] = useState(true);
+  const memoryId = memory?.id;
+  // Changes when the memory's file is rewritten (edited), so its audio is copied out again.
+  const contentKey = memory
+    ? `${memory.id}:${memory.trailerStart}:${memory.manifest.tracks.map((t) => `${t.offset}/${t.length}`).join(',')}`
+    : '';
+
+  // Copy each track out of the photo into the cache, then hand them to the mix player.
+  useEffect(() => {
+    const m = memoryId ? findMemory(memoryId) : undefined;
+    if (!m) return;
+    let cancelled = false;
+    Promise.all(m.manifest.tracks.map(async (t) => [t.id, await extractTrack(m, t.id)] as const)).then(
+      (pairs) => !cancelled && setSources({ memoryId: m.id, uris: Object.fromEntries(pairs) }),
+      (e) => {
+        console.warn(e);
+        if (!cancelled) setAudioError(true);
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+    // contentKey changes when the file was edited, so the audio is copied out again.
+  }, [memoryId, contentKey]);
+
+  const tracks = useMemo<MixTrack[] | null>(() => {
+    if (!memory || !sources || sources.memoryId !== memory.id) return null;
+    return memory.manifest.tracks.map((t) => ({
+      ...t,
+      uri: sources.uris[t.id]!,
+    }));
+  }, [memory, sources]);
+  const mix = useMixPlayer(tracks, sources ? `${contentKey}|${Object.values(sources.uris).join('|')}` : '');
+  const playing = mix.state.playing;
+
+  // Start playing as soon as the audio is ready, once.
+  const started = useRef(false);
+  useEffect(() => {
+    if (mix.state.ready && !started.current) {
+      started.current = true;
+      mix.player?.play();
+    }
+  }, [mix.state.ready, mix.player]);
+
+  // The sun turns like a record while playing.
+  const turn = useSharedValue(0);
+  useEffect(() => {
+    if (playing) {
+      turn.set(
+        withRepeat(
+          withTiming(turn.get() + 360, {
+            duration: motion.recordTurnMs,
+            easing: Easing.linear,
+          }),
+          -1,
+        ),
+      );
+    } else {
+      cancelAnimation(turn);
+    }
+  }, [playing, turn]);
+  const turnStyle = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${turn.get()}deg` }],
+  }));
+
+  if (!memory) {
+    return (
+      <View style={[styles.fill, styles.missing, { backgroundColor: c.background }]}>
+        <Text color={c.text} variant="title">
+          This memory isn’t here any more
+        </Text>
+        <Text color={c.textMuted} style={{ textAlign: 'center' }}>
+          It may have been moved or deleted in your file manager.
+        </Text>
+        <IconButton icon="back" label="Back" onPress={() => router.back()} color={c.text} />
+      </View>
+    );
+  }
+
+  const durationMs = Math.max(1, mix.state.durationMs || memory.durationMs);
+  const position = Math.min(mix.state.positionMs, durationMs);
+  const atStart = !playing && position < 50;
+  const music = memory.manifest.tracks.find((t) => t.role === 'music');
+  const hasVoice = memory.manifest.tracks.some((t) => t.role === 'voice');
+  const trackLabel = music ? `${music.title ?? 'Song'}${hasVoice ? ' + voice note' : ''}` : 'Voice note';
+
+  function confirmDelete() {
+    showDialog('Delete this memory?', 'The photo and its song are removed from Melo Moment. This cannot be undone.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: async () => {
+          mix.player?.pause();
+          try {
+            await deleteMemory(memory!);
+            await refreshLibrary();
+            router.back();
+          } catch (e) {
+            showDialog('Couldn’t delete the memory', e instanceof Error ? e.message : String(e));
+          }
+        },
+      },
+    ]);
+  }
+
+  return (
+    <View style={[styles.fill, { backgroundColor: '#000' }]}>
+      <StatusBar style="light" hidden={!chrome} />
+      <ZoomableImage
+        uri={memory.uri}
+        accessibilityLabel={memory.caption || 'Photo'}
+        onTap={() => setChrome((v) => !v)}
+      />
+
+      {chrome && (
+        <View style={[styles.topBar, { paddingTop: insets.top + space.sm }]}>
+          <IconButton icon="back" label="Back" onPress={() => router.back()} color="#fff" background="#0006" />
+          <View style={{ flexDirection: 'row', gap: space.sm }}>
+            <IconButton
+              icon={favorite ? 'heartFilled' : 'heart'}
+              label={favorite ? 'Remove from favourites' : 'Add to favourites'}
+              onPress={() => toggleFavorite(memory.id)}
+              color={favorite ? c.primary : '#fff'}
+              background="#0006"
+            />
+            <IconButton
+              icon="edit"
+              label="Edit memory"
+              onPress={() => {
+                mix.player?.pause();
+                router.push({ pathname: '/edit/[id]', params: { id: memory.id } });
+              }}
+              color="#fff"
+              background="#0006"
+            />
+            <IconButton
+              icon="folder"
+              label="Move to a collection"
+              onPress={() => setMoving(true)}
+              color="#fff"
+              background="#0006"
+            />
+            <IconButton icon="trash" label="Delete memory" onPress={confirmDelete} color="#fff" background="#0006" />
+          </View>
+        </View>
+      )}
+
+      {chrome && (
+        <View
+          style={[
+            styles.panel,
+            {
+              backgroundColor: c.background + 'EE',
+              paddingBottom: insets.bottom + space.lg,
+            },
+          ]}
+        >
+          {memory.caption ? (
+            <Text variant="title" color={c.text}>
+              {memory.caption}
+            </Text>
+          ) : null}
+          <Text variant="caption" color={c.textMuted}>
+            {formatMemoryDate(memory)}
+            {memory.folder ? ` · ${memory.folder}` : ''}
+          </Text>
+
+          <View style={styles.row}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={playing ? 'Pause' : 'Play'}
+              onPress={() => mix.player?.toggle()}
+              disabled={!mix.state.ready}
+              style={({ pressed }) => [styles.play, { opacity: !mix.state.ready ? 0.4 : pressed ? 0.85 : 1 }]}
+            >
+              <View style={[styles.playInner, { backgroundColor: c.primary }]}>
+                <Icon name={playing ? 'pause' : 'play'} size={28} color={c.onPrimary} />
+              </View>
+            </Pressable>
+
+            <View style={{ flex: 1, gap: space.xs }}>
+              <View style={styles.trackLine}>
+                <Animated.View style={turnStyle}>
+                  <SunMark size={18} tight />
+                </Animated.View>
+                <Text variant="label" color={c.text} numberOfLines={1} style={{ flex: 1 }}>
+                  {trackLabel}
+                </Text>
+              </View>
+              <Slider
+                min={0}
+                max={durationMs}
+                step={100}
+                value={position}
+                onChange={(ms) => mix.player?.seek(ms)}
+                color={c.primary}
+                railColor={c.border}
+                label="Position"
+                format={formatDuration}
+              />
+              <Text variant="caption" color={c.textMuted}>
+                {atStart ? formatDuration(durationMs) : `${formatDuration(position)} / ${formatDuration(durationMs)}`}
+              </Text>
+            </View>
+          </View>
+          {(audioError || mix.state.error) && (
+            <Text variant="caption" color={c.alert}>
+              The audio in this photo couldn’t be read.
+            </Text>
+          )}
+        </View>
+      )}
+      <CollectionPicker
+        visible={moving}
+        title="Move to"
+        selected={memory.folder}
+        onClose={() => setMoving(false)}
+        onPick={async (folder) => {
+          setMoving(false);
+          try {
+            await moveMemory(memory, folder);
+            await refreshLibrary();
+          } catch (e) {
+            showDialog('Couldn’t move the memory', e instanceof Error ? e.message : String(e));
+          }
+        }}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  missing: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space.md,
+    padding: space.xxl,
+  },
+  topBar: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingHorizontal: space.md,
+  },
+  panel: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: space.xl,
+    paddingTop: space.xl,
+    gap: space.sm,
+    borderTopLeftRadius: radius.sheet,
+    borderTopRightRadius: radius.sheet,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.lg,
+    marginTop: space.sm,
+  },
+  play: { width: 64, height: 64, borderRadius: 32, overflow: 'hidden' },
+  playInner: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  trackLine: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+});

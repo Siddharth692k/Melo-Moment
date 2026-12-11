@@ -1,0 +1,79 @@
+import { fonts } from '@melo/design';
+import { setAudioModeAsync } from 'expo-audio';
+import { useFonts } from 'expo-font';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect, useState } from 'react';
+import { AppState, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { AnimatedSplash } from '@/components/AnimatedSplash';
+import { DialogHost } from '@/components/Dialog';
+import { refreshLibrary } from '@/lib/library-store';
+import { AppThemeProvider, useTheme } from '@/theme/theme';
+
+SplashScreen.preventAutoHideAsync();
+
+export default function RootLayout() {
+  const [fontsLoaded, fontError] = useFonts({
+    [fonts.regular]: require('../../assets/fonts/Onest_400Regular.ttf'),
+    [fonts.medium]: require('../../assets/fonts/Onest_500Medium.ttf'),
+    [fonts.semiBold]: require('../../assets/fonts/Onest_600SemiBold.ttf'),
+    [fonts.bold]: require('../../assets/fonts/Onest_700Bold.ttf'),
+  });
+
+  useEffect(() => {
+    refreshLibrary();
+    // Pick up changes made in a file manager while the app was in the background.
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'active') refreshLibrary();
+    });
+    // Memories should play even when the phone is on silent.
+    setAudioModeAsync({ playsInSilentMode: true }).catch(() => {});
+    return () => sub.remove();
+  }, []);
+
+  if (!fontsLoaded && !fontError) return null; // the native splash stays up meanwhile
+
+  return (
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SafeAreaProvider>
+        <AppThemeProvider>
+          <App />
+        </AppThemeProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
+  );
+}
+
+function App() {
+  const { scheme, colors } = useTheme();
+  const [splashDone, setSplashDone] = useState(false);
+  const navTheme = scheme === 'dark' ? DarkTheme : DefaultTheme;
+
+  return (
+    <ThemeProvider
+      value={{
+        ...navTheme,
+        colors: { ...navTheme.colors, background: colors.background, card: colors.surface, text: colors.text, border: colors.border, primary: colors.primary },
+      }}
+    >
+      <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
+      {/* The animated splash's first frame equals the native splash, so hiding it on layout is seamless. */}
+      <View style={{ flex: 1 }} onLayout={() => SplashScreen.hide()}>
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
+          <Stack.Screen name="index" />
+          <Stack.Screen name="create" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="edit/[id]" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="memory/[id]" options={{ animation: 'fade', contentStyle: { backgroundColor: '#000' } }} />
+          <Stack.Screen name="collection/[folder]" />
+          <Stack.Screen name="favorites" />
+          <Stack.Screen name="settings" />
+        </Stack>
+        <DialogHost />
+        {!splashDone && <AnimatedSplash scheme={scheme} onDone={() => setSplashDone(true)} />}
+      </View>
+    </ThemeProvider>
+  );
+}

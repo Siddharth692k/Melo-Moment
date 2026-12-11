@@ -1,0 +1,184 @@
+// Plays a memory's tracks together on one clock: each track starts at its offset,
+// plays its trimmed part, and gets its volume from the shared timeline maths
+// (fades, and the song lowered while a voice note plays). Same rules as the MP4 export.
+
+import { gainAt, mixDurationMs, sourcePositionMs, type TimelineTrack } from '@melo/core';
+import { createAudioPlayer, type AudioPlayer } from 'expo-audio';
+import { useEffect, useMemo, useSyncExternalStore } from 'react';
+
+export interface MixTrack extends TimelineTrack {
+  uri: string;
+}
+
+export interface MixState {
+  ready: boolean;
+  playing: boolean;
+  positionMs: number;
+  durationMs: number;
+  error: string | null;
+}
+
+const TICK_MS = 50;
+/** Re-sync a track if it drifts further than this from the clock. */
+const MAX_DRIFT_MS = 250;
+
+export class MixPlayer {
+  private players = new Map<string, AudioPlayer>();
+  private timer: ReturnType<typeof setInterval> | null = null;
+  /** Clock: position = now - startedAt while playing. */
+  private startedAt = 0;
+  private listeners = new Set<() => void>();
+  private disposed = false;
+  state: MixState;
+
+  constructor(private tracks: MixTrack[]) {
+    this.state = { ready: false, playing: false, positionMs: 0, durationMs: mixDurationMs(tracks), error: null };
+  }
+
+  async load(): Promise<void> {
+    // May run again after dispose() (React runs effects twice in development).
+    this.disposed = false;
+    for (const p of this.players.values()) p.remove();
+    this.players.clear();
+    try {
+      await Promise.all(
+        this.tracks.map(
+          (t) =>
+            new Promise<void>((resolve, reject) => {
+              const p = createAudioPlayer(t.uri, { updateInterval: 200 });
+              this.players.set(t.id, p);
+              const timeout = setTimeout(() => reject(new Error('This audio could not be loaded.')), 10_000);
+              const sub = p.addListener('playbackStatusUpdate', (s) => {
+                if (s.isLoaded) {
+                  clearTimeout(timeout);
+                  sub.remove();
+                  resolve();
+                }
+              });
+            }),
+        ),
+      );
+      if (!this.disposed) this.set({ ready: true });
+    } catch (e) {
+      if (!this.disposed) this.set({ error: e instanceof Error ? e.message : String(e) });
+    }
+  }
+
+  play(): void {
+    if (!this.state.ready || this.state.playing) return;
+    const from = this.state.positionMs >= this.state.durationMs ? 0 : this.state.positionMs;
+    this.startedAt = Date.now() - from;
+    for (const p of this.players.values()) p.pause();
+    this.set({ playing: true, positionMs: from });
+    this.tick();
+    this.timer = setInterval(() => this.tick(), TICK_MS);
+  }
+
+  pause(): void {
+    if (this.timer) clearInterval(this.timer);
+    this.timer = null;
+    for (const p of this.players.values()) p.pause();
+    if (this.state.playing) this.set({ playing: false, positionMs: Date.now() - this.startedAt });
+  }
+
+  toggle(): void {
+    if (this.state.playing) this.pause();
+    else this.play();
+  }
+
+  /**
+   * Changes trim, offsets and volumes without reloading audio (same track ids and files).
+   * Used while the user drags sliders.
+   */
+  update(tracks: MixTrack[]): void {
+    this.tracks = tracks;
+    const durationMs = mixDurationMs(tracks);
+    this.set({ durationMs, positionMs: Math.min(this.state.positionMs, durationMs) });
+  }
+
+  /** Jump to a position on the mix timeline. */
+  seek(ms: number): void {
+    const wasPlaying = this.state.playing;
+    this.pause();
+    this.set({ positionMs: Math.max(0, Math.min(ms, this.state.durationMs)) });
+    if (wasPlaying) this.play();
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    this.pause();
+    for (const p of this.players.values()) p.remove();
+    this.players.clear();
+  }
+
+  /** Arrow function so it can be passed around unbound (useSyncExternalStore). */
+  subscribe = (fn: () => void): (() => void) => {
+    this.listeners.add(fn);
+    return () => {
+      this.listeners.delete(fn);
+    };
+  };
+
+  getState = (): MixState => this.state;
+
+  private tick(): void {
+    const t = Date.now() - this.startedAt;
+    if (t >= this.state.durationMs) {
+      this.pause();
+      this.set({ positionMs: 0 });
+      return;
+    }
+    for (const track of this.tracks) {
+      const p = this.players.get(track.id);
+      if (!p) continue;
+      const src = sourcePositionMs(track, t);
+      if (src === null) {
+        if (p.playing) p.pause();
+        continue;
+      }
+      p.volume = gainAt(this.tracks, track, t);
+      if (!p.playing) {
+        p.seekTo(src / 1000);
+        p.play();
+      } else if (Math.abs(p.currentTime * 1000 - src) > MAX_DRIFT_MS) {
+        p.seekTo(src / 1000);
+      }
+    }
+    this.set({ positionMs: t });
+  }
+
+  private set(patch: Partial<MixState>): void {
+    this.state = { ...this.state, ...patch };
+    for (const l of this.listeners) l();
+  }
+}
+
+const IDLE: MixState = { ready: false, playing: false, positionMs: 0, durationMs: 0, error: null };
+const noSubscribe = () => () => {};
+const idleState = () => IDLE;
+
+/**
+ * A MixPlayer for these tracks with its live state. It is recreated (audio reloaded)
+ * only when `key` changes, so pass the track files as the key; timing changes apply in place.
+ * Pass null while the tracks aren't ready.
+ */
+export function useMixPlayer(tracks: MixTrack[] | null, key: string): { player: MixPlayer | null; state: MixState } {
+  // The constructor touches no native code; audio is loaded in the effect below.
+  // Recreate only when the description of the mix (`key`) changes.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const player = useMemo(() => (tracks && tracks.length ? new MixPlayer(tracks) : null), [key]);
+
+  useEffect(() => {
+    if (!player) return;
+    player.load();
+    return () => player.dispose();
+  }, [player]);
+
+  // Timing and volume changes apply in place.
+  useEffect(() => {
+    if (player && tracks && tracks.length) player.update(tracks);
+  }, [player, tracks]);
+
+  const state = useSyncExternalStore(player?.subscribe ?? noSubscribe, player?.getState ?? idleState);
+  return { player, state };
+}

@@ -1,0 +1,127 @@
+import { z } from 'zod';
+
+/** Manifest format version written by this build. */
+export const MANIFEST_VERSION = 1;
+
+export const trackRoleSchema = z.enum(['music', 'voice']);
+export const trackSourceSchema = z.enum(['file', 'recording']);
+
+const ms = z.number().int().nonnegative();
+
+/**
+ * One audio track inside a Melo photo. Unknown fields are kept (passthrough) so a
+ * newer app's data survives being re-saved by an older app.
+ */
+const trackObject = z.object({
+    id: z.string().min(1),
+    role: trackRoleSchema,
+    source: trackSourceSchema,
+    mime: z.string().min(1),
+    /** Byte offset of this track's audio, relative to the start of the Melo trailer. */
+    offset: z.number().int().nonnegative(),
+    /** Byte length of this track's audio. */
+    length: z.number().int().nonnegative(),
+    title: z.string().optional(),
+    artist: z.string().optional(),
+    sourceDurationMs: ms,
+    trimStartMs: ms,
+    trimEndMs: ms,
+    /** Where this track begins in the final mix. */
+    startAtMs: ms,
+    /** 0..1 */
+    gain: z.number().min(0).max(1),
+    fadeInMs: ms,
+    fadeOutMs: ms,
+  });
+
+export const trackSchema = trackObject
+  .passthrough()
+  .refine((t) => t.trimEndMs > t.trimStartMs, {
+    message: 'trimEndMs must be after trimStartMs',
+    path: ['trimEndMs'],
+  })
+  .refine((t) => t.sourceDurationMs === 0 || t.trimEndMs <= t.sourceDurationMs, {
+    message: 'trimEndMs is past the end of the audio',
+    path: ['trimEndMs'],
+  });
+
+export const collectionRefSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+});
+
+const manifestObject = z.object({
+    format: z.literal('melo-moment'),
+    version: z.number().int().positive(),
+    id: z.string().min(1),
+    createdAt: z.string().min(1),
+    /** Wall-clock time the photo was taken (from EXIF), or null. */
+    takenAt: z.string().nullable(),
+    caption: z.string().default(''),
+    collection: collectionRefSchema.nullable().default(null),
+    durationMs: ms,
+    tracks: z.array(trackSchema),
+    app: z
+      .object({
+        name: z.string(),
+        version: z.string(),
+        platform: z.string(),
+      })
+      .passthrough(),
+  });
+
+export const manifestSchema = manifestObject.extend({ tracks: z.array(trackSchema) }).passthrough();
+
+export type TrackRole = z.infer<typeof trackRoleSchema>;
+export type TrackSource = z.infer<typeof trackSourceSchema>;
+// Types come from the plain objects: passthrough() would add an index signature that hides the field types.
+// Unknown fields are still kept at runtime.
+export type Track = z.infer<typeof trackObject>;
+export type CollectionRef = z.infer<typeof collectionRefSchema>;
+export type Manifest = z.infer<typeof manifestObject>;
+
+/** A track as the editor describes it, before byte positions are known. */
+export type TrackDraft = Omit<Track, 'offset' | 'length'>;
+
+/** A manifest as the editor describes it; the writer fills in byte positions and duration. */
+export type ManifestDraft = Omit<Manifest, 'tracks' | 'durationMs' | 'format' | 'version'> & {
+  tracks: TrackDraft[];
+};
+
+export class ManifestError extends Error {
+  override name = 'ManifestError';
+}
+
+export class UnsupportedVersionError extends ManifestError {
+  override name = 'UnsupportedVersionError';
+  constructor(public readonly version: number) {
+    super(`This memory was saved by a newer version of Melo Moment (format ${version}). Update the app to open it.`);
+  }
+}
+
+/** Validates manifest JSON (already parsed) and upgrades older versions. */
+export function parseManifest(value: unknown): Manifest {
+  if (typeof value !== 'object' || value === null) throw new ManifestError('Manifest is not an object');
+  const version = (value as { version?: unknown }).version;
+  if (typeof version === 'number' && version > MANIFEST_VERSION) throw new UnsupportedVersionError(version);
+  const result = manifestSchema.safeParse(migrate(value as Record<string, unknown>));
+  if (!result.success) {
+    const first = result.error.issues[0];
+    throw new ManifestError(`Invalid manifest: ${first?.path.join('.') ?? ''} ${first?.message ?? ''}`.trim());
+  }
+  return result.data as Manifest;
+}
+
+/** Upgrades older manifest versions to the current shape. Version 1 is the first. */
+function migrate(value: Record<string, unknown>): Record<string, unknown> {
+  return value;
+}
+
+/** Generates an RFC 4122 v4 id from the given random bytes source. */
+export function uuidV4(random: (n: number) => Uint8Array): string {
+  const b = random(16);
+  b[6] = (b[6]! & 0x0f) | 0x40;
+  b[8] = (b[8]! & 0x3f) | 0x80;
+  const h = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}

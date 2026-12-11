@@ -1,0 +1,105 @@
+import { describe, expect, it } from 'vitest';
+import {
+  WrongSecretError,
+  bytesEqual,
+  changeSecret,
+  createLock,
+  createWebCryptoAdapter,
+  decryptItem,
+  encryptItem,
+  generateRecoveryCode,
+  normalizeRecoveryCode,
+  normalizeSecret,
+  readItemHeader,
+  unlock,
+  unlockWaitMs,
+  unlockWithRecoveryCode,
+  type CryptoAdapter,
+} from '../src';
+
+// Low iteration count keeps tests fast; real apps use Argon2id or 600k PBKDF2 rounds.
+const fast = (extra: Partial<CryptoAdapter> = {}) =>
+  createWebCryptoAdapter({ defaultKdf: () => ({ algorithm: 'pbkdf2-sha256', iterations: 1000 }), ...extra });
+
+/** Stand-in for Keystore / Keychain / DPAPI: XOR with a per-"device" byte. */
+const device = (id: number) => ({
+  seal: async (d: Uint8Array) => d.map((b) => b ^ id),
+  open: async (d: Uint8Array) => d.map((b) => b ^ id),
+});
+
+describe('secrets', () => {
+  it('enforces the rules', () => {
+    expect(normalizeSecret('pin', '1234')).toBe('pin:1234');
+    expect(() => normalizeSecret('pin', '12')).toThrow(/4 to 8/);
+    expect(() => normalizeSecret('pin', '12ab')).toThrow(/digits/);
+    expect(normalizeSecret('pattern', [0, 4, 8, 5])).toBe('pattern:0-4-8-5');
+    expect(() => normalizeSecret('pattern', [0, 1, 2])).toThrow(/at least 4/);
+    expect(() => normalizeSecret('pattern', [0, 1, 1, 2])).toThrow(/once/);
+    expect(() => normalizeSecret('password', 'abc')).toThrow(/6 characters/);
+  });
+
+  it('PIN 1234 and pattern 1-2-3-4 are different secrets', () => {
+    expect(normalizeSecret('pin', '1234')).not.toBe(normalizeSecret('pattern', [1, 2, 3, 4]));
+  });
+
+  it('recovery codes are forgiving to type', () => {
+    const code = generateRecoveryCode(fast());
+    expect(code).toMatch(/^([0-9A-Z]{4}-){5}[0-9A-Z]{4}$/);
+    expect(normalizeRecoveryCode(code.toLowerCase().replace(/-/g, ' '))).toBe(normalizeRecoveryCode(code));
+    expect(() => normalizeRecoveryCode('short')).toThrow(/24/);
+  });
+
+  it('waits grow after 5 wrong tries', () => {
+    expect(unlockWaitMs(4)).toBe(0);
+    expect(unlockWaitMs(5)).toBe(30_000);
+    expect(unlockWaitMs(6)).toBe(60_000);
+    expect(unlockWaitMs(50)).toBe(3_600_000);
+  });
+});
+
+describe('locks and vault items', () => {
+  const target = { type: 'collection' as const, id: 'c1' };
+
+  it('locks, unlocks, and rejects the wrong PIN', async () => {
+    const crypto = fast({ device: device(0x5a) });
+    const { lock, lockKey } = await createLock(crypto, { lockId: 'L1', kind: 'pin', secret: normalizeSecret('pin', '2468'), target });
+    expect(lock.deviceBound).toBe(true);
+    expect(bytesEqual(await unlock(crypto, lock, 'pin:2468'), lockKey)).toBe(true);
+    await expect(unlock(crypto, lock, 'pin:1111')).rejects.toBeInstanceOf(WrongSecretError);
+  });
+
+  it('a device-bound lock does not open on another device with the PIN, but does with the recovery code', async () => {
+    const phone = fast({ device: device(0x5a) });
+    const other = fast({ device: device(0x33) });
+    const { lock, lockKey, recoveryCode } = await createLock(phone, { lockId: 'L1', kind: 'pin', secret: 'pin:2468', target });
+    await expect(unlock(other, lock, 'pin:2468')).rejects.toBeInstanceOf(WrongSecretError);
+    expect(bytesEqual(await unlockWithRecoveryCode(other, lock, recoveryCode), lockKey)).toBe(true);
+  });
+
+  it('changing the secret keeps the same lock key', async () => {
+    const crypto = fast();
+    const { lock, lockKey } = await createLock(crypto, { lockId: 'L1', kind: 'pin', secret: 'pin:2468', target });
+    const changed = await changeSecret(crypto, lock, lockKey, 'pattern', normalizeSecret('pattern', [2, 4, 6, 8]));
+    expect(changed.kind).toBe('pattern');
+    expect(bytesEqual(await unlock(crypto, changed, 'pattern:2-4-6-8'), lockKey)).toBe(true);
+    await expect(unlock(crypto, changed, 'pin:2468')).rejects.toBeInstanceOf(WrongSecretError);
+  });
+
+  it('encrypts and decrypts a memory; tampering is detected', async () => {
+    const crypto = fast();
+    const { lockKey } = await createLock(crypto, { lockId: 'L1', kind: 'pin', secret: 'pin:2468', target });
+    const memory = new Uint8Array(10_000).map((_, i) => i & 0xff);
+    const file = await encryptItem(crypto, lockKey, { lockId: 'L1', memoryId: 'm1', kind: 'memory' }, memory);
+
+    expect(readItemHeader(file).header).toMatchObject({ lockId: 'L1', memoryId: 'm1', size: 10_000 });
+    const { plaintext } = await decryptItem(crypto, lockKey, file);
+    expect(bytesEqual(plaintext, memory)).toBe(true);
+
+    const tampered = file.slice();
+    tampered[tampered.length - 20] = tampered[tampered.length - 20]! ^ 1;
+    await expect(decryptItem(crypto, lockKey, tampered)).rejects.toThrow(/damaged or was changed/);
+
+    const otherKey = crypto.randomBytes(32);
+    await expect(decryptItem(crypto, otherKey, file)).rejects.toThrow(/different lock/);
+  });
+});

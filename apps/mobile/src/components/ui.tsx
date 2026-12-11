@@ -1,0 +1,163 @@
+import { radius, space, type, fonts } from '@melo/design';
+import type { ReactNode } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text as RNText, View, type StyleProp, type TextProps, type ViewStyle } from 'react-native';
+import { useTheme, type Palette } from '@/theme/theme';
+import { Icon, type IconName } from './Icon';
+
+type Variant = keyof typeof type;
+
+/** Text in the brand type scale, coloured by the theme. */
+export function Text({
+  variant = 'body',
+  muted,
+  color,
+  style,
+  ...rest
+}: TextProps & { variant?: Variant; muted?: boolean; color?: string }) {
+  const { colors } = useTheme();
+  return (
+    <RNText
+      {...rest}
+      style={[type[variant], { color: color ?? (muted ? colors.textMuted : colors.text) }, style]}
+      maxFontSizeMultiplier={1.6}
+    />
+  );
+}
+
+/** The main action: solid brand orange, ink label. */
+export function PrimaryButton({
+  label,
+  onPress,
+  disabled,
+  busy,
+  icon,
+}: {
+  label: string;
+  onPress(): void;
+  disabled?: boolean;
+  busy?: boolean;
+  icon?: IconName;
+}) {
+  const { colors } = useTheme();
+  const inactive = disabled || busy;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: !!inactive, busy: !!busy }}
+      disabled={inactive}
+      onPress={onPress}
+      style={({ pressed }) => [styles.primaryWrap, { opacity: inactive ? 0.45 : pressed ? 0.85 : 1 }]}
+    >
+      <View style={[styles.primary, { backgroundColor: colors.primary }]}>
+        {busy ? (
+          <ActivityIndicator color={colors.onPrimary} />
+        ) : (
+          <>
+            {icon && <Icon name={icon} size={20} color={colors.onPrimary} />}
+            <RNText style={[type.label, { fontFamily: fonts.semiBold, color: colors.onPrimary }]}>{label}</RNText>
+          </>
+        )}
+      </View>
+    </Pressable>
+  );
+}
+
+/** Round icon-only button with a 48pt touch target. */
+export function IconButton({
+  icon,
+  label,
+  onPress,
+  color,
+  background,
+  size = 48,
+}: {
+  icon: IconName;
+  label: string;
+  onPress(): void;
+  color?: string;
+  background?: string;
+  size?: number;
+}) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      hitSlop={8}
+      onPress={onPress}
+      style={({ pressed }) => [
+        { width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center' },
+        { backgroundColor: background ?? 'transparent', opacity: pressed ? 0.6 : 1 },
+      ]}
+    >
+      <Icon name={icon} size={Math.round(size * 0.5)} color={color ?? colors.text} />
+    </Pressable>
+  );
+}
+
+/** A tappable row that shows what was chosen (photo, song…) or invites choosing one. */
+export function ChoiceRow({
+  icon,
+  title,
+  detail,
+  onPress,
+  accent,
+  children,
+}: {
+  icon: IconName;
+  title: string;
+  detail?: string;
+  onPress(): void;
+  accent: string;
+  children?: ReactNode;
+}) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={detail ? `${title}: ${detail}` : title}
+      onPress={onPress}
+      style={({ pressed }) => [card(colors), { opacity: pressed ? 0.8 : 1 }]}
+    >
+      <View style={[styles.choiceIcon, { backgroundColor: accent + '22' }]}>
+        <Icon name={icon} size={22} color={accent} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text variant="label">{title}</Text>
+        {detail ? (
+          <Text variant="caption" muted numberOfLines={1}>
+            {detail}
+          </Text>
+        ) : null}
+      </View>
+      {children}
+    </Pressable>
+  );
+}
+
+export function card(colors: Palette): StyleProp<ViewStyle> {
+  return {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    padding: space.lg,
+    borderRadius: radius.card,
+    backgroundColor: colors.surface,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+  };
+}
+
+const styles = StyleSheet.create({
+  primaryWrap: { borderRadius: radius.pill, overflow: 'hidden', alignSelf: 'stretch' },
+  primary: {
+    minHeight: 54,
+    paddingHorizontal: space.xl,
+    flexDirection: 'row',
+    gap: space.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  choiceIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+});

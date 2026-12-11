@@ -1,0 +1,70 @@
+{
+  "expo": {
+    "name": "Melo Moment",
+    "slug": "melo-moment",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/brand/app-icon.png",
+    "scheme": "melomoment",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "bundleIdentifier": "com.melomoment.app",
+      "supportsTablet": true,
+      "icon": {
+        "light": "./assets/brand/app-icon.png",
+        "dark": "./assets/brand/app-icon-dark.png",
+        "tinted": "./assets/brand/app-icon-tinted.png"
+      },
+      "infoPlist": {
+        "UIFileSharingEnabled": true,
+        "LSSupportsOpeningDocumentsInPlace": true
+      }
+    },
+    "android": {
+      "package": "com.melomoment.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#FF7A45",
+        "foregroundImage": "./assets/brand/android-foreground.png",
+        "backgroundImage": "./assets/brand/android-background.png",
+        "monochromeImage": "./assets/brand/android-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "output": "single",
+      "favicon": "./assets/brand/favicon-48.png"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#FF7A45",
+          "image": "./assets/brand/splash-icon.png",
+          "imageWidth": 200,
+          "dark": {
+            "backgroundColor": "#1A1420",
+            "image": "./assets/brand/splash-icon-dark.png"
+          }
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Melo Moment uses the microphone to record voice notes for your photos."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Melo Moment needs your photos so you can choose one to add a song to.",
+          "cameraPermission": false
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    }
+  }
+}
