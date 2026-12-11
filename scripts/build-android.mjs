@@ -1,10 +1,17 @@
 #!/usr/bin/env node
 // One-command Android builds for Melo Moment.
 //
-//   npm run build:apk     → dist/MeloMoment-<version>.apk   (install directly on a phone)
-//   npm run build:play    → dist/MeloMoment-<version>.aab   (upload to Google Play)
+//   npm run build:apk     → dist/MeloMoment-<version>-<code>-arm64.apk  (install directly on a phone)
+//   npm run build:play    → dist/MeloMoment-<version>-<code>.aab        (upload to Google Play)
 //
-// Options (after `--`):  --clean   regenerate android/ from scratch first
+// Options (after `--`):
+//   --clean              regenerate android/ from scratch first
+//   --universal          APK for every processor type (also emulators and very old phones); ~3× larger
+//   --abi <name>         APK for one type: arm64-v8a (default), armeabi-v7a, x86_64, x86
+//
+// The APK targets 64-bit ARM phones by default: that is practically every phone from
+// recent years, and leaving out the other three types keeps the file about 3× smaller.
+// The Play bundle always contains every type; Play sends each phone only its own.
 //
 // Steps: check tools → (Play only) check upload key → expo prebuild → Gradle release build
 //        → copy the result to dist/ with a clear name.
@@ -20,9 +27,19 @@ const androidDir = join(mobile, 'android');
 const isWin = process.platform === 'win32';
 
 const kind = process.argv[2];
-const clean = process.argv.includes('--clean');
+const args = process.argv.slice(3);
+const clean = args.includes('--clean');
+const ABIS = ['arm64-v8a', 'armeabi-v7a', 'x86_64', 'x86'];
+const abiArg = args.includes('--abi') ? args[args.indexOf('--abi') + 1] : undefined;
+if (abiArg && !ABIS.includes(abiArg)) {
+  console.error(`Unknown --abi ${abiArg}. Use one of: ${ABIS.join(', ')}`);
+  process.exit(2);
+}
+// null = every type (the Play bundle, or --universal)
+const abi = kind === 'aab' || args.includes('--universal') ? null : (abiArg ?? 'arm64-v8a');
+const abiLabel = abi === null ? 'universal' : abi === 'arm64-v8a' ? 'arm64' : abi === 'armeabi-v7a' ? 'armv7' : abi;
 if (kind !== 'apk' && kind !== 'aab') {
-  console.error('Usage: node scripts/build-android.mjs <apk|aab> [--clean]');
+  console.error('Usage: node scripts/build-android.mjs <apk|aab> [--clean] [--universal | --abi <name>]');
   process.exit(2);
 }
 
@@ -85,17 +102,19 @@ if (prebuild.status !== 0) fail('expo prebuild failed (see above).');
 
 // ---- 4. Gradle release build ---------------------------------------------
 const task = kind === 'apk' ? 'assembleRelease' : 'bundleRelease';
-say(`Building (${task}). The first release build takes several minutes.`);
+// Only build native code for the chosen processor type (APK); every type for the bundle.
+const gradleArgs = [task, ...(abi ? [`-PreactNativeArchitectures=${abi}`] : [])];
+say(`Building (${task}, ${abi ?? 'all processor types'}). The first release build takes several minutes.`);
 // Full path: some Windows setups don't run programs from the current folder by name
 // (NoDefaultCurrentDirectoryInExePath). The path has spaces, so cmd gets it quoted.
 const gradle = isWin
   ? // cmd /s drops the outermost quotes, so wrap the quoted path in one more pair.
-    spawnSync('cmd.exe', ['/d', '/s', '/c', `""${join(androidDir, 'gradlew.bat')}" ${task}"`], {
+    spawnSync('cmd.exe', ['/d', '/s', '/c', `""${join(androidDir, 'gradlew.bat')}" ${gradleArgs.join(' ')}"`], {
       cwd: androidDir,
       stdio: 'inherit',
       windowsVerbatimArguments: true,
     })
-  : spawnSync(join(androidDir, 'gradlew'), [task], { cwd: androidDir, stdio: 'inherit' });
+  : spawnSync(join(androidDir, 'gradlew'), gradleArgs, { cwd: androidDir, stdio: 'inherit' });
 if (gradle.status !== 0) fail(`Gradle ${task} failed (see above). RUNNING.md › Troubleshooting has common fixes.`);
 
 // ---- 5. Copy to dist/ -------------------------------------------------------
@@ -107,12 +126,21 @@ if (!existsSync(built)) fail(`Build finished but ${relative(root, built)} is mis
 
 const dist = join(root, 'dist');
 mkdirSync(dist, { recursive: true });
-const out = join(dist, `MeloMoment-${version}-${versionCode}.${kind}`);
+const out = join(dist, kind === 'apk' ? `MeloMoment-${version}-${versionCode}-${abiLabel}.apk` : `MeloMoment-${version}-${versionCode}.aab`);
 copyFileSync(built, out);
 const mb = (statSync(out).size / 1024 / 1024).toFixed(1);
 
 console.log(`\n✔ ${kind === 'apk' ? 'APK' : 'App Bundle'} ready: ${relative(root, out)} (${mb} MB)`);
 console.log(`  Version ${version} (versionCode ${versionCode}), signed with the ${signedWithUploadKey ? 'upload key' : 'debug key'}.`);
+if (kind === 'apk') {
+  console.log(
+    abi === null
+      ? '  Universal: runs on every Android device, including emulators.'
+      : abi === 'arm64-v8a'
+        ? '  For 64-bit ARM phones (practically all recent phones). Old 32-bit phones: -- --abi armeabi-v7a; emulators: -- --universal.'
+        : `  Only for ${abi} devices.`,
+  );
+}
 if (kind === 'apk') {
   console.log('  Install: copy it to the phone and open it, or run');
   console.log(`    adb install -r "${relative(root, out)}"`);

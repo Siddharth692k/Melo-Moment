@@ -166,10 +166,19 @@ Two commands, from the repository root, in a normal PowerShell window:
 
 | You want | Command | Result |
 |---|---|---|
-| An **APK** to install on phones | `npm run build:apk` | `dist/MeloMoment-<version>-<versionCode>.apk` |
+| An **APK** to install on phones | `npm run build:apk` | `dist/MeloMoment-<version>-<versionCode>-arm64.apk` |
 | A **Google Play** release (App Bundle) | `npm run build:play` | `dist/MeloMoment-<version>-<versionCode>.aab` |
 
-Add `-- --clean` (e.g. `npm run build:apk -- --clean`) to regenerate the Android project from scratch first. Do that after changing `app.json` plugins or permissions. The first release build takes 5–15 minutes.
+Add `-- --clean` (e.g. `npm run build:apk -- --clean`) to regenerate the Android project from scratch first. Do that after changing `app.json` plugins or permissions. The first release build takes 5–25 minutes.
+
+**APK size.** The APK is built for **64-bit ARM phones** (practically every phone from recent years) with code shrinking and compressed native libraries, which keeps it small. Other options:
+
+| Option | For |
+|---|---|
+| `npm run build:apk -- --abi armeabi-v7a` | Old 32-bit phones |
+| `npm run build:apk -- --universal` | Every device, including emulators (about 3× larger) |
+
+The Play bundle always contains every processor type; Google Play sends each phone only its own.
 
 Each command checks Node, Java and the Android SDK, applies `app.json`, builds with Gradle, and copies the result to `dist/` with a clear name. It also prints which key signed it. The same steps are written up as Claude skills in `.claude/skills/` (`android-apk-build`, `google-play-build`, `windows-exe-build`).
 
@@ -177,7 +186,7 @@ Each command checks Node, Java and the Android SDK, applies `app.json`, builds w
 ```powershell
 npm run build:apk
 ```
-Install it with `adb install -r "dist\MeloMoment-0.1.0-1.apk"`, or copy the file to the phone and open it. Without an upload key (below), the APK is signed with the **debug key**: fine for your own phones and testers, not for Google Play.
+Install it with `adb install -r "dist\MeloMoment-0.1.0-1-arm64.apk"`, or copy the file to the phone and open it. Without an upload key (below), the APK is signed with the **debug key**: fine for your own phones and testers, not for Google Play.
 
 ### Google Play (App Bundle)
 **One-time: create your upload key.** In `apps\mobile`:

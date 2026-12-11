@@ -5,7 +5,13 @@ description: Build an installable Android APK of Melo Moment (sideload onto phon
 
 # Android APK build
 
-Produces `dist/MeloMoment-<version>-<versionCode>.apk`, a release build with the JavaScript bundled in, so it runs without the development server.
+Produces `dist/MeloMoment-<version>-<versionCode>-arm64.apk`, a release build with the JavaScript bundled in, so it runs without the development server.
+
+By default the APK is for **64-bit ARM phones** only, with R8 shrinking and compressed native libraries (`expo-build-properties` in `app.json`). Pick another target when needed:
+- `npm run build:apk -- --abi armeabi-v7a`: old 32-bit phones (`-armv7.apk`)
+- `npm run build:apk -- --universal`: every device, including x86 emulators (`-universal.apk`, about 3× larger)
+
+Ask which one if the user mentions an emulator or a very old phone.
 
 ## Steps
 1. **From the repo root**, run the build in a normal terminal, not a sandboxed shell: Gradle needs a local loopback connection, and a sandbox fails with "Unable to establish loopback connection". In the Claude desktop app, use the Terminal panel (`run_in_terminal`):
@@ -17,7 +23,7 @@ Produces `dist/MeloMoment-<version>-<versionCode>.apk`, a release build with the
 3. Report the path, size, version and **which key signed it** (the script prints this).
 
 ## Installing it
-- **Over USB:** `adb install -r "dist/MeloMoment-<version>-<versionCode>.apk"`. With several devices, add `-s <serial>` from `adb devices`. Xiaomi phones need **Install via USB** turned on in Developer options and the on-phone prompt accepted; a closed prompt gives `INSTALL_FAILED_USER_RESTRICTED`.
+- **Over USB:** `adb install -r "dist/MeloMoment-<version>-<versionCode>-arm64.apk"`. With several devices, add `-s <serial>` from `adb devices`. Xiaomi phones need **Install via USB** turned on in Developer options and the on-phone prompt accepted; a closed prompt gives `INSTALL_FAILED_USER_RESTRICTED`.
 - **Without a cable:** send the file to the phone and open it. Android asks to allow installing from that app once.
 - Installing over a **development build** works (same package `com.melomoment.app`, same debug key). Installing over a build signed with a *different* key fails with `INSTALL_FAILED_UPDATE_INCOMPATIBLE`: uninstall first, which **deletes the app's private data** (recordings, settings, the locked vault). Memories in `Pictures/Melo Moment` stay. Warn the user before uninstalling.
 
@@ -26,7 +32,7 @@ Produces `dist/MeloMoment-<version>-<versionCode>.apk`, a release build with the
 - With the upload key set up (see the `google-play-build` skill), the APK is signed with it too.
 
 ## What the command does
-`scripts/build-android.mjs apk`: checks Node ≥ 22.13, JDK ≥ 17 and the Android SDK → `expo prebuild --platform android` (applies `app.json` and `plugins/with-release-signing.js`) → `gradlew assembleRelease` → copies `android/app/build/outputs/apk/release/app-release.apk` to `dist/`.
+`scripts/build-android.mjs apk`: checks Node ≥ 22.13, JDK ≥ 17 and the Android SDK → `expo prebuild --platform android` (applies `app.json` and `plugins/with-release-signing.js`) → `gradlew assembleRelease -PreactNativeArchitectures=<abi>` → copies `android/app/build/outputs/apk/release/app-release.apk` to `dist/`.
 
 ## If it fails
 See RUNNING.md › Troubleshooting. Common causes:

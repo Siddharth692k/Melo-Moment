@@ -414,9 +414,25 @@ The brand (logo, colours, type, icons, splash) is described in `packages/design/
 2. `packages/design`: design tokens, logo, app icons, splash ✅
 3. `apps/mobile`: pick photo + pick audio + save Melo photo into `Melo Moment/` + home + player ✅ (tested on the Android emulator)
 4. Collections (folders on disk) + reconcile after outside changes ✅ (Android: tested on the emulator; iOS not yet run)
-5. Recording, trim and mix
-6. Caption, recordings library, On this day
-7. Locking: pattern / PIN / password, vault, recovery code, biometrics, backup export
-8. File associations (Android, iOS, Windows)
-9. `apps/desktop`: the same features in Tauri
-10. MP4 export (native module on mobile, FFmpeg on Windows)
+5. Recording, trim and mix ✅ (built; song + trim + preview tested on a phone, recording and two-track save not yet)
+6. Caption ✅, edit memory ✅, favourites ✅, zoomable full-screen photo ✅, recordings library (picker ✅, manage screen ⬜), On this day (in-app ✅, notifications ⬜)
+7. **Smaller APK**: ARM64-only sideload build, code shrinking (R8), compressed native libraries
+8. **Share / Save to Drive**: system share sheet for a memory (the file is sent byte for byte, audio included)
+9. Locking: pattern / PIN / password, vault, recovery code, biometrics, backup export
+10. **Google Drive backup** (opt-in, §14)
+11. File associations (Android, iOS, Windows)
+12. `apps/desktop`: the same features in Tauri
+13. MP4 export (native module on mobile, FFmpeg on Windows)
+
+---
+
+## 14. Google Drive backup (planned)
+
+- **Off by default.** Settings › Back up to Google Drive › Sign in with Google.
+- **Scope `drive.file`:** the app sees only the files it created. A light Google review, no paid security assessment.
+- **Layout in Drive:** a visible `Melo Moment/` folder mirroring the library (memories as the same JPEGs, collections as folders), plus `Melo Moment/.backup/` with favourites, collections, settings, saved recordings and the **still-encrypted** vault (`.mvlt` and `lock.json`).
+- **Files go phone → user's Drive directly;** there is still no Melo Moment server.
+- **Backup, not live sync:** a queue uploads changes (create, edit, move, delete) with retry and an optional Wi-Fi-only setting, plus "Back up now". Restore on a new phone rebuilds the library; for the same memory id, the newer `modified` wins.
+- **Locked memories** restore only with the PIN, pattern or password, or the recovery code (the device key doesn't travel).
+- **Owner set-up (one time):** a Google Cloud project with the Drive API, OAuth clients for Android (signing-key SHA-1) and iOS, a consent screen and a privacy policy URL.
+- Built after locking, so the vault is encrypted from the first backup.
