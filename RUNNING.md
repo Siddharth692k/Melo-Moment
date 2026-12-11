@@ -162,32 +162,54 @@ npx eas-cli@latest build --platform ios --profile development
 
 ## 6. Building installable apps
 
-### Android APK to install directly (sideload)
+Two commands, from the repository root, in a normal PowerShell window:
+
+| You want | Command | Result |
+|---|---|---|
+| An **APK** to install on phones | `npm run build:apk` | `dist/MeloMoment-<version>-<versionCode>.apk` |
+| A **Google Play** release (App Bundle) | `npm run build:play` | `dist/MeloMoment-<version>-<versionCode>.aab` |
+
+Add `-- --clean` (e.g. `npm run build:apk -- --clean`) to regenerate the Android project from scratch first. Do that after changing `app.json` plugins or permissions. The first release build takes 5–15 minutes.
+
+Each command checks Node, Java and the Android SDK, applies `app.json`, builds with Gradle, and copies the result to `dist/` with a clear name. It also prints which key signed it. The same steps are written up as Claude skills in `.claude/skills/` (`android-apk-build`, `google-play-build`, `windows-exe-build`).
+
+### Android APK (sideload)
 ```powershell
-cd apps\mobile\android
+npm run build:apk
+```
+Install it with `adb install -r "dist\MeloMoment-0.1.0-1.apk"`, or copy the file to the phone and open it. Without an upload key (below), the APK is signed with the **debug key**: fine for your own phones and testers, not for Google Play.
+
+### Google Play (App Bundle)
+**One-time: create your upload key.** In `apps\mobile`:
+```powershell
+mkdir keys
 ```
 ```powershell
-.\gradlew assembleRelease
+keytool -genkeypair -v -storetype JKS -keystore keys\melo-upload.jks -alias melo-upload -keyalg RSA -keysize 2048 -validity 10000
 ```
-Output: `apps/mobile/android/app/build/outputs/apk/release/app-release.apk`. Copy it to a phone and open it, or install it with:
+Then create `apps\mobile\keystore.properties`:
+```
+storeFile=keys/melo-upload.jks
+keyAlias=melo-upload
+storePassword=<your password>
+keyPassword=<your password>
+```
+(Or leave the two password lines out and set the `MELO_UPLOAD_STORE_PASSWORD` and `MELO_UPLOAD_KEY_PASSWORD` environment variables.) Both files are git-ignored. **Back up `melo-upload.jks` and its password**; losing them means asking Google to reset your upload key.
+
+**Every release:** bump `android.versionCode` in `apps/mobile/app.json` (Play rejects a number it has seen before), then:
 ```powershell
-adb install -r app\build\outputs\apk\release\app-release.apk
+npm run build:play
 ```
+Upload the `.aab` in Play Console › your app › Test and release › a track › Create new release. The command refuses to build without the upload key, because Play rejects debug-signed bundles.
 
-> **Signing:** release builds are currently signed with the **debug key** (`signingConfigs.debug` in the generated `android/app/build.gradle`). That's fine for personal testing but **not for the Play Store**. Use EAS (below) or a private upload keystore before publishing.
+`apps/mobile/plugins/with-release-signing.js` is what makes release builds use the upload key. It re-applies itself whenever the Android project is regenerated.
 
-The development build that `npx expo run:android` makes is at `apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk`. It needs the development server running.
-
-### Android App Bundle for Google Play
-```powershell
-.\gradlew bundleRelease
-```
-Output: `apps/mobile/android/app/build/outputs/bundle/release/app-release.aab`, which also needs proper signing first.
-
-**Recommended for Play Store:** EAS manages the signing key for you:
+**Alternative: EAS** builds in the cloud and can manage the key for you:
 ```powershell
 npx eas-cli@latest build --platform android --profile production
 ```
+
+The development build that `npx expo run:android` makes is at `apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk`. It needs the development server running.
 
 ### iOS for the App Store / TestFlight
 Needs an Apple Developer account:

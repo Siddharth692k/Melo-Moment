@@ -28,7 +28,8 @@
         "backgroundImage": "./assets/brand/android-background.png",
         "monochromeImage": "./assets/brand/android-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "versionCode": 1
     },
     "web": {
       "output": "single",
@@ -60,7 +61,8 @@
           "photosPermission": "Melo Moment needs your photos so you can choose one to add a song to.",
           "cameraPermission": false
         }
-      ]
+      ],
+      "./plugins/with-release-signing"
     ],
     "experiments": {
       "typedRoutes": true,

@@ -8,6 +8,8 @@
   ],
   "scripts": {
     "test": "npm run test --workspaces --if-present",
-    "typecheck": "npm run typecheck --workspaces --if-present"
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "build:apk": "node scripts/build-android.mjs apk",
+    "build:play": "node scripts/build-android.mjs aab"
   }
 }

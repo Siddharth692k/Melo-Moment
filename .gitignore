@@ -6,3 +6,6 @@ build/
 .DS_Store
 Thumbs.db
 apps/desktop/src-tauri/target/
+
+# Build outputs
+/dist
