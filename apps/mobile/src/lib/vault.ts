@@ -61,7 +61,12 @@ function vaultDir(): Directory {
   if (!d.exists) d.create({ intermediates: true, idempotent: true });
   return d;
 }
-const lockDir = (lockId: string) => new Directory(vaultDir(), lockId);
+/** A lock's folder, created if needed (writing lock.json into a missing folder fails). */
+function lockDir(lockId: string): Directory {
+  const d = new Directory(vaultDir(), lockId);
+  if (!d.exists) d.create({ intermediates: true, idempotent: true });
+  return d;
+}
 const lockFile = (lockId: string) => new File(lockDir(lockId), 'lock.json');
 const attemptsFile = (lockId: string) => new File(lockDir(lockId), 'attempts.json');
 const itemFile = (lockId: string, memoryId: string) => new File(lockDir(lockId), `${memoryId}.mvlt`);

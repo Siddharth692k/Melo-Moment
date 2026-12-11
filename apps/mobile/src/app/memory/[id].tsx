@@ -272,6 +272,8 @@ export default function Player() {
                 <Text variant="label" color={c.text} numberOfLines={1} style={{ flex: 1 }}>
                   {trackLabel}
                 </Text>
+                {/* Hides the controls; tap the photo to bring them back. */}
+                <IconButton icon="expand" label="Full screen" size={40} color={c.text} onPress={() => setChrome(false)} />
               </View>
               <Slider
                 min={0}

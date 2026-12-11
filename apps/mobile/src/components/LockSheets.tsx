@@ -29,7 +29,10 @@ function Sheet({ visible, onClose, title, children }: { visible: boolean; onClos
             <Text variant="title">{title}</Text>
             <View style={{ width: 48 }} />
           </View>
-          <ScrollView contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + space.xxl }]} keyboardShouldPersistTaps="handled">
+          <ScrollView
+            contentContainerStyle={[styles.body, { flexGrow: 1, paddingBottom: insets.bottom + space.xxl }]}
+            keyboardShouldPersistTaps="handled"
+          >
             {children}
           </ScrollView>
         </KeyboardAvoidingView>
@@ -119,17 +122,19 @@ function SetupFlow({ target, onClose, onLocked }: { target: LockTarget; onClose(
   }
 
   if (s.step === 'enter' || s.step === 'confirm') {
-    const kindLabel = KINDS.find((k) => k.kind === s.kind)!.label.toLowerCase();
+    const k = KINDS.find((x) => x.kind === s.kind)!;
+    const kindLabel = k.kind === 'pin' ? 'PIN' : k.label.toLowerCase();
     return (
-      <View style={{ gap: space.xl, alignItems: 'center' }}>
-        <Text variant="title" style={{ textAlign: 'center' }}>
-          {s.step === 'enter' ? `Choose a ${kindLabel}` : `Enter the ${kindLabel} again`}
-        </Text>
-        {error && (
-          <Text color={colors.alert} accessibilityLiveRegion="polite" style={{ textAlign: 'center' }}>
-            {error}
+      <View style={styles.centered}>
+        <LockBadge />
+        <View style={styles.heading}>
+          <Text variant="heading" style={styles.centerText}>
+            {s.step === 'enter' ? `Choose a ${kindLabel}` : `Enter your ${kindLabel} again`}
           </Text>
-        )}
+          <Text muted style={styles.centerText}>
+            {s.step === 'enter' ? k.detail : 'To make sure it’s right'}
+          </Text>
+        </View>
         <SecretEntry
           key={s.step}
           kind={s.kind}
@@ -157,13 +162,14 @@ function SetupFlow({ target, onClose, onLocked }: { target: LockTarget; onClose(
             }
           }}
         />
+        <Message text={error} />
       </View>
     );
   }
 
   if (s.step === 'creating') {
     return (
-      <View style={{ alignItems: 'center', gap: space.md, paddingTop: space.xxxl }}>
+      <View style={[styles.centered, { gap: space.md }]}>
         <ActivityIndicator color={colors.accentText} />
         <Text muted>Setting up the lock…</Text>
       </View>
@@ -275,22 +281,18 @@ function UnlockFlow({ lockId, onUnlocked }: { lockId: string; onUnlocked(): void
   }
 
   const label = kind === 'pin' ? 'Enter your PIN' : kind === 'pattern' ? 'Draw your pattern' : 'Enter your password';
+  const status = waiting ? `Too many tries. Try again in ${Math.ceil((waitUntil - now) / 1000)} s.` : message;
   return (
-    <View style={{ gap: space.xl, alignItems: 'center' }}>
-      <Icon name="lock" size={36} color={colors.accentText} />
-      <Text variant="title" style={{ textAlign: 'center' }}>
-        {mode === 'secret' ? label : 'Enter your recovery code'}
-      </Text>
-      {waiting ? (
-        <Text color={colors.alert} accessibilityLiveRegion="polite" style={{ textAlign: 'center' }}>
-          Too many tries. Try again in {Math.ceil((waitUntil - now) / 1000)} s.
+    <View style={styles.centered}>
+      <LockBadge />
+      <View style={styles.heading}>
+        <Text variant="heading" style={styles.centerText}>
+          {mode === 'secret' ? label : 'Enter your recovery code'}
         </Text>
-      ) : message ? (
-        <Text color={colors.alert} accessibilityLiveRegion="polite" style={{ textAlign: 'center' }}>
-          {message}
+        <Text muted style={styles.centerText}>
+          {mode === 'secret' ? 'It opens until you leave the app.' : 'The 24-letter code you wrote down.'}
         </Text>
-      ) : null}
-      {busy && <ActivityIndicator color={colors.accentText} />}
+      </View>
 
       {mode === 'secret' ? (
         <SecretEntry key={attempt} kind={kind} error={!!message} disabled={busy || waiting} submitLabel="Unlock" onSubmit={(v) => run(unlockWith(lockId, v))} />
@@ -313,6 +315,7 @@ function UnlockFlow({ lockId, onUnlocked }: { lockId: string; onUnlocked(): void
           <PrimaryButton label="Unlock" onPress={() => run(unlockWithCode(lockId, code))} disabled={busy || waiting || !code.trim()} />
         </View>
       )}
+      {busy ? <ActivityIndicator color={colors.accentText} style={{ height: 22 }} /> : <Message text={status} />}
 
       <Pressable
         accessibilityRole="button"
@@ -330,7 +333,31 @@ function UnlockFlow({ lockId, onUnlocked }: { lockId: string; onUnlocked(): void
   );
 }
 
+/** The round lock mark at the top of each lock screen. */
+function LockBadge() {
+  const { colors } = useTheme();
+  return (
+    <View style={[styles.badge, { backgroundColor: colors.surface }]}>
+      <Icon name="lock" size={30} color={colors.accentText} />
+    </View>
+  );
+}
+
+/** A message line under the input with a fixed height, so the layout doesn't jump. */
+function Message({ text }: { text: string | null }) {
+  const { colors } = useTheme();
+  return (
+    <Text color={colors.alert} accessibilityLiveRegion="polite" style={[styles.centerText, { minHeight: 22 }]}>
+      {text ?? ''}
+    </Text>
+  );
+}
+
 const styles = StyleSheet.create({
+  centered: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.xl },
+  heading: { alignItems: 'center', gap: space.xs },
+  centerText: { textAlign: 'center' },
+  badge: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.sm, paddingBottom: space.sm },
   body: { padding: space.xl, gap: space.lg },
   choice: { flexDirection: 'row', alignItems: 'center', padding: space.lg, borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth, minHeight: 64 },

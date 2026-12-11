@@ -97,60 +97,75 @@ function PatternInput({ onSubmit, error, disabled }: Props) {
 
 // ---- PIN ------------------------------------------------------------------------
 
-const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'back', '0', 'ok'] as const;
+const ROWS = [
+  ['1', '2', '3'],
+  ['4', '5', '6'],
+  ['7', '8', '9'],
+  ['back', '0', 'ok'],
+] as const;
+type PinKey = (typeof ROWS)[number][number];
+const KEY = 76;
 
 function PinPad({ onSubmit, error, disabled, submitLabel = 'OK' }: Props) {
   const { colors } = useTheme();
   const [pin, setPin] = useState('');
-  const press = (k: (typeof KEYS)[number]) => {
+  const ready = pin.length >= 4;
+  const press = (k: PinKey) => {
     if (disabled) return;
     if (k === 'back') setPin((p) => p.slice(0, -1));
     else if (k === 'ok') {
-      if (pin.length >= 4) {
+      if (ready) {
         onSubmit(pin);
         setPin('');
       }
     } else if (pin.length < 8) setPin((p) => p + k);
   };
 
+  const dotColor = error ? colors.alert : colors.text;
   return (
-    <View style={{ alignItems: 'center', gap: space.xl }}>
-      <View style={styles.pinDots} accessibilityLabel={`${pin.length} digits entered`}>
-        {Array.from({ length: Math.max(4, pin.length) }, (_, i) => (
+    <View style={styles.pinWrap}>
+      {/* Always 4 slots, growing up to 8 as digits are added. */}
+      <View style={styles.pinDots} accessibilityLabel={`${pin.length} digits entered`} accessibilityLiveRegion="polite">
+        {Array.from({ length: Math.min(8, Math.max(4, pin.length)) }, (_, i) => (
           <View
             key={i}
-            style={[
-              styles.pinDot,
-              { borderColor: error ? colors.alert : colors.textMuted },
-              i < pin.length && { backgroundColor: error ? colors.alert : colors.text, borderColor: 'transparent' },
-            ]}
+            style={[styles.pinDot, { borderColor: error ? colors.alert : colors.textMuted }, i < pin.length && { backgroundColor: dotColor, borderColor: dotColor }]}
           />
         ))}
       </View>
       <View style={styles.pad}>
-        {KEYS.map((k) => (
-          <Pressable
-            key={k}
-            accessibilityRole="button"
-            accessibilityLabel={k === 'back' ? 'Delete' : k === 'ok' ? submitLabel : k}
-            disabled={disabled || (k === 'ok' && pin.length < 4)}
-            onPress={() => press(k)}
-            style={({ pressed }) => [
-              styles.key,
-              k !== 'back' && k !== 'ok' && { backgroundColor: colors.surface },
-              { opacity: pressed ? 0.6 : k === 'ok' && pin.length < 4 ? 0.35 : 1 },
-            ]}
-          >
-            {k === 'back' ? (
-              <Icon name="back" size={24} color={colors.text} />
-            ) : k === 'ok' ? (
-              <Text variant="label" color={colors.accentText}>
-                {submitLabel}
-              </Text>
-            ) : (
-              <Text style={{ fontFamily: fonts.medium, fontSize: 26, lineHeight: 32 }}>{k}</Text>
-            )}
-          </Pressable>
+        {ROWS.map((row, r) => (
+          <View key={r} style={styles.padRow}>
+            {row.map((k) => {
+              const isOk = k === 'ok';
+              const isBack = k === 'back';
+              const off = disabled || (isOk && !ready) || (isBack && pin.length === 0);
+              return (
+                <Pressable
+                  key={k}
+                  accessibilityRole="button"
+                  accessibilityLabel={isBack ? 'Delete' : isOk ? submitLabel : k}
+                  accessibilityState={{ disabled: off }}
+                  disabled={off}
+                  onPress={() => press(k)}
+                  style={({ pressed }) => [
+                    styles.key,
+                    !isBack && !isOk && { backgroundColor: colors.surface },
+                    isOk && { backgroundColor: ready ? colors.primary : colors.surface },
+                    { opacity: off && !isBack ? 0.4 : pressed ? 0.6 : 1 },
+                  ]}
+                >
+                  {isBack ? (
+                    <Icon name="back" size={26} color={pin.length ? colors.text : colors.textMuted} />
+                  ) : isOk ? (
+                    <Icon name="check" size={28} color={ready ? colors.onPrimary : colors.textMuted} />
+                  ) : (
+                    <Text style={{ fontFamily: fonts.medium, fontSize: 28, lineHeight: 34 }}>{k}</Text>
+                  )}
+                </Pressable>
+              );
+            })}
+          </View>
         ))}
       </View>
     </View>
@@ -194,9 +209,11 @@ function PasswordInput({ onSubmit, error, disabled, submitLabel = 'Continue' }: 
 }
 
 const styles = StyleSheet.create({
-  pinDots: { flexDirection: 'row', gap: space.md, minHeight: 16 },
+  pinWrap: { alignItems: 'center', gap: space.xxl },
+  pinDots: { flexDirection: 'row', gap: space.lg, height: 16, alignItems: 'center' },
   pinDot: { width: 14, height: 14, borderRadius: 7, borderWidth: 2 },
-  pad: { width: 264, flexDirection: 'row', flexWrap: 'wrap', gap: 12, justifyContent: 'center' },
-  key: { width: 80, height: 64, borderRadius: radius.card, alignItems: 'center', justifyContent: 'center' },
+  pad: { gap: space.lg },
+  padRow: { flexDirection: 'row', gap: space.xl, justifyContent: 'center' },
+  key: { width: KEY, height: KEY, borderRadius: KEY / 2, alignItems: 'center', justifyContent: 'center' },
   password: { borderWidth: 1, borderRadius: radius.card, paddingHorizontal: space.lg, paddingVertical: space.md },
 });
