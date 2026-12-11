@@ -1,6 +1,7 @@
 import { isJpeg } from '@melo/core';
 import { space } from '@melo/design';
 import { Directory, File, Paths } from 'expo-file-system';
+import { useLinkingURL } from 'expo-linking';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
@@ -39,7 +40,11 @@ function go(target: Parameters<typeof router.push>[0]) {
 }
 
 export default function Open() {
-  const { uri } = useLocalSearchParams<{ uri: string }>();
+  const params = useLocalSearchParams<{ uri: string }>();
+  // Use the address exactly as Android delivered it. Android grants read access to that exact
+  // string; passed through the router it comes back un-escaped (%3D → =) and access is denied.
+  const raw = useLinkingURL();
+  const uri = raw && /^(content|file):\/\//i.test(raw) ? raw : params.uri;
   const { colors } = useTheme();
   const [error, setError] = useState<string | null>(null);
 
