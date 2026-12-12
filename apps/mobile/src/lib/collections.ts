@@ -59,11 +59,14 @@ function save(data: CollectionsFile): void {
 export async function buildCollections(
   memories: Memory[],
   lockedCollections: { folder: string; lockId: string; count: number }[] = [],
+  /** The collection of each memory locked on its own (it still counts there, but is never a cover). */
+  lockedMemoryFolders: string[] = [],
 ): Promise<Collection[]> {
   const saved = load().collections;
   const folders = new Set<string>([...(await backend.folders()), ...Object.keys(saved)]);
   for (const m of memories) if (m.folder) folders.add(m.folder);
   for (const l of lockedCollections) folders.add(l.folder);
+  for (const f of lockedMemoryFolders) if (f) folders.add(f);
 
   return [...folders]
     .map((folder) => {
@@ -77,7 +80,7 @@ export async function buildCollections(
       return {
         folder,
         name: folder,
-        count: inside.length,
+        count: inside.length + lockedMemoryFolders.filter((f) => f === folder).length,
         cover: inside.find((m) => m.id === coverId) ?? inside[0] ?? null,
       };
     })

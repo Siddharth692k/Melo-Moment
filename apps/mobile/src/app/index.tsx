@@ -6,6 +6,7 @@ import { useMemo, useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '@/components/Icon';
+import { LockedTile } from '@/components/LockedTile';
 import { MemoryTile } from '@/components/MemoryTile';
 import { UnlockSheet } from '@/components/LockSheets';
 import { NameDialog } from '@/components/NameDialog';
@@ -13,7 +14,7 @@ import { SunMark } from '@/components/SunMark';
 import { IconButton, PrimaryButton, Text } from '@/components/ui';
 import { createCollection, type Collection } from '@/lib/collections';
 import { IS_SUPPORTED, type Memory } from '@/lib/library';
-import { favoriteMemories, refreshLibrary, useLibrary } from '@/lib/library-store';
+import { favoriteMemories, refreshLibrary, stillLocked, useLibrary } from '@/lib/library-store';
 import { useTheme } from '@/theme/theme';
 
 const GAP = space.md;
@@ -27,9 +28,8 @@ export default function Home() {
     ? [
         ...library.memories.map((m) => ({ key: m.id, memory: m })),
         ...library.unlocked.map((m) => ({ key: `u-${m.id}`, memory: m })),
-        ...library.locks
-          .filter((l) => l.target.type === 'memory' && l.items.length > 0 && !library.unlocked.some((m) => m.lock?.lockId === l.lockId))
-          .map((l) => ({ key: `l-${l.lockId}`, lockId: l.lockId, memoryId: l.target.id })),
+        // Every still-locked memory, also those in a locked collection.
+        ...stillLocked(library).map((e) => ({ key: `l-${e.lockId}-${e.memoryId}`, lockId: e.lockId, memoryId: e.memoryId })),
       ]
     : [];
   const [unlocking, setUnlocking] = useState<{ lockId: string; memoryId: string } | null>(null);
@@ -159,38 +159,6 @@ interface Cell {
   memory?: Memory;
   lockId?: string;
   memoryId?: string;
-}
-
-/** A still-locked memory: no photo, no caption, no date, just the lock. */
-function LockedTile({ size, onPress }: { size: number; onPress(): void }) {
-  const { colors } = useTheme();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel="Locked memory. Unlock to open"
-      onPress={onPress}
-      style={({ pressed }) => [{ width: size, gap: space.xs, opacity: pressed ? 0.8 : 1 }]}
-    >
-      <View
-        style={{
-          width: size,
-          height: size,
-          borderRadius: radius.photo,
-          backgroundColor: colors.surface,
-          borderWidth: StyleSheet.hairlineWidth,
-          borderColor: colors.border,
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        <Icon name="lock" size={36} color={colors.accentText} />
-      </View>
-      <Text variant="label">Locked memory</Text>
-      <Text variant="caption" muted>
-        Tap to unlock
-      </Text>
-    </Pressable>
-  );
 }
 
 function Collections({ collections, favorites, onNew }: { collections: Collection[]; favorites: Memory[]; onNew(): void }) {

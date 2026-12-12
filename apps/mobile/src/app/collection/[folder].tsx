@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { showDialog } from '@/components/Dialog';
 import { CollectionPicker } from '@/components/CollectionPicker';
 import { Icon } from '@/components/Icon';
+import { LockedTile } from '@/components/LockedTile';
 import { MemoryTile, memoryTitle } from '@/components/MemoryTile';
 import { LockSetupSheet, UnlockSheet } from '@/components/LockSheets';
 import { NameDialog } from '@/components/NameDialog';
@@ -13,9 +14,15 @@ import { IconButton, PrimaryButton, Text } from '@/components/ui';
 import { deleteCollection, rememberCollection, renameCollection, setCollectionCover } from '@/lib/collections';
 import { backend } from '@/lib/backend';
 import { moveMemory, type Memory } from '@/lib/library';
-import { refreshLibrary, useLibrary } from '@/lib/library-store';
+import { refreshLibrary, stillLocked, useLibrary, type LockedEntry } from '@/lib/library-store';
 import { lockMemory, removeLock } from '@/lib/vault';
 import { useTheme } from '@/theme/theme';
+
+interface Cell {
+  key: string;
+  memory?: Memory;
+  locked?: LockedEntry;
+}
 
 const GAP = space.md;
 const SIDE = space.lg;
@@ -38,6 +45,15 @@ export default function CollectionScreen() {
   const memories = lockId
     ? (library?.unlocked.filter((m) => m.lock?.lockId === lockId) ?? [])
     : (library?.memories.filter((m) => m.folder === folder) ?? []);
+  // Memories in this collection locked one by one: open ones as photos, the rest as lock tiles.
+  const ownLocked = lockId ? [] : (library?.unlocked.filter((m) => m.folder === folder && m.lock && m.lock.lockId !== lockId) ?? []);
+  const lockedHere = lockId ? [] : stillLocked(library, folder);
+  const cells: Cell[] = [
+    ...memories.map((m) => ({ key: m.id, memory: m })),
+    ...ownLocked.map((m) => ({ key: `u-${m.id}`, memory: m })),
+    ...lockedHere.map((e) => ({ key: `l-${e.lockId}-${e.memoryId}`, locked: e })),
+  ];
+  const [unlockingItem, setUnlockingItem] = useState<LockedEntry | null>(null);
   const [locking, setLocking] = useState(false);
   const [unlocking, setUnlocking] = useState(false);
 
@@ -78,6 +94,13 @@ export default function CollectionScreen() {
   }
 
   function confirmDelete() {
+    if (lockedHere.length + ownLocked.length > 0) {
+      showDialog(
+        'This collection has locked memories',
+        'Remove their locks first (open each one, then Remove lock), or move them to another collection. Then you can delete it.',
+      );
+      return;
+    }
     const n = memories.length;
     const done = async (mode: 'keep' | 'delete') => {
       try {
@@ -178,7 +201,7 @@ export default function CollectionScreen() {
         </View>
       ) : null}
 
-      {lockId && !isOpen ? null : memories.length === 0 ? (
+      {lockId && !isOpen ? null : cells.length === 0 ? (
         <View style={[styles.fill, styles.center, { padding: space.xxl, gap: space.md }]}>
           <Icon name="folder" size={56} color={colors.textMuted} />
           <Text variant="title" style={{ textAlign: 'center' }}>
@@ -193,24 +216,34 @@ export default function CollectionScreen() {
         </View>
       ) : (
         <FlatList
-          data={memories}
+          data={cells}
           key={columns}
           numColumns={columns}
-          keyExtractor={(m) => m.id}
+          keyExtractor={(c) => c.key}
           columnWrapperStyle={{ gap: GAP, paddingHorizontal: SIDE }}
           contentContainerStyle={{ gap: space.xl, paddingTop: space.md, paddingBottom: insets.bottom + 120 }}
           ListHeaderComponent={
             <Text variant="caption" muted style={{ paddingHorizontal: SIDE }}>
-              {memories.length} {memories.length === 1 ? 'memory' : 'memories'} · long-press a photo for more
+              {cells.length} {cells.length === 1 ? 'memory' : 'memories'} · long-press a photo for more
             </Text>
           }
-          renderItem={({ item }) => (
-            <MemoryTile memory={item} size={tile} favorite={library?.favorites.includes(item.id)} onLongPress={() => options(item)} />
-          )}
+          renderItem={({ item }) =>
+            item.memory ? (
+              <MemoryTile
+                memory={item.memory}
+                size={tile}
+                favorite={library?.favorites.includes(item.memory.id)}
+                // Locked memories are managed from their player screen.
+                onLongPress={item.memory.lock ? undefined : () => options(item.memory!)}
+              />
+            ) : (
+              <LockedTile size={tile} onPress={() => setUnlockingItem(item.locked!)} />
+            )
+          }
         />
       )}
 
-      {memories.length > 0 && (!lockId || isOpen) && (
+      {cells.length > 0 && (!lockId || isOpen) && (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Add a memory to ${folder}`}
@@ -238,6 +271,18 @@ export default function CollectionScreen() {
         onUnlocked={async () => {
           setUnlocking(false);
           await refreshLibrary();
+        }}
+      />
+      <UnlockSheet
+        visible={unlockingItem !== null}
+        lockId={unlockingItem?.lockId ?? null}
+        title="Locked memory"
+        onClose={() => setUnlockingItem(null)}
+        onUnlocked={async () => {
+          const target = unlockingItem;
+          setUnlockingItem(null);
+          await refreshLibrary();
+          if (target) router.push({ pathname: '/memory/[id]', params: { id: target.memoryId } });
         }}
       />
       <NameDialog

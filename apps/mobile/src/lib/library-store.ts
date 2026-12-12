@@ -92,7 +92,9 @@ export function refreshLibrary(): Promise<void> {
         const lockedCollections = locks
           .filter((l) => l.target.type === 'collection')
           .map((l) => ({ folder: l.target.id, lockId: l.lockId, count: l.items.length }));
-        const collections = IS_SUPPORTED ? await buildCollections(memories, lockedCollections) : [];
+        // Memories locked one by one still belong to their collection (and count there).
+        const lockedOneByOne = locks.filter((l) => l.target.type === 'memory').flatMap((l) => l.items.map((i) => i.folder));
+        const collections = IS_SUPPORTED ? await buildCollections(memories, lockedCollections, lockedOneByOne) : [];
         const openLocks = locks.filter((l) => isUnlocked(l.lockId)).map((l) => l.lockId);
         state = {
           memories,
@@ -141,6 +143,28 @@ export function toggleFavorite(id: string): void {
 }
 
 /** Favourite memories that are in the library right now, most recently added first. */
+/** A memory that is still locked: only where it belongs is known, nothing else. */
+export interface LockedEntry {
+  lockId: string;
+  memoryId: string;
+  folder: string;
+}
+
+/**
+ * Memories whose lock isn't open, optionally only those filed in one collection.
+ * (Open ones are in `unlocked`, as normal memories.)
+ */
+export function stillLocked(s: LibraryState | null, folder?: string): LockedEntry[] {
+  if (!s) return [];
+  return s.locks
+    .filter((l) => !s.openLocks.includes(l.lockId))
+    .flatMap((l) =>
+      l.items
+        .filter((i) => folder === undefined || i.folder === folder)
+        .map((i) => ({ lockId: l.lockId, memoryId: i.memoryId, folder: i.folder })),
+    );
+}
+
 export function favoriteMemories(s: LibraryState): Memory[] {
   const byId = new Map(s.memories.map((m) => [m.id, m]));
   return s.favorites.map((id) => byId.get(id)).filter((m): m is Memory => !!m);
