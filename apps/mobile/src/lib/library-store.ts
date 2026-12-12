@@ -1,8 +1,10 @@
+import { File } from 'expo-file-system';
 import { useSyncExternalStore } from 'react';
 import { buildCollections, type Collection } from './collections';
 import { loadFavorites, saveFavorites } from './favorites';
 import { IS_SUPPORTED, listMemories, migrateToPublicLibrary, type Memory } from './library';
-import { isUnlocked, listVault, lockEverything, openItem, type LockSummary } from './vault';
+import { backend } from './backend';
+import { isUnlocked, listVault, lockEverything, openItem, removeEmptyMemoryLocks, type LockSummary } from './vault';
 
 // A tiny shared store so every screen sees the same library and updates together.
 
@@ -49,8 +51,11 @@ export function refreshLibrary(): Promise<void> {
           migrated = true;
           const n = await migrateToPublicLibrary();
           if (n) console.log(`Moved ${n} memories to Pictures/Melo Moment`);
+          // Start-up is the one moment no lock set-up can be in progress.
+          const empty = removeEmptyMemoryLocks();
+          if (empty) console.log(`Removed ${empty} empty locks`);
         }
-        const memories = await listMemories();
+        let memories = await listMemories();
         const locks = IS_SUPPORTED ? listVault() : [];
         const unlocked: Memory[] = [];
         for (const lock of locks) {
@@ -63,6 +68,25 @@ export function refreshLibrary(): Promise<void> {
             if (m) unlocked.push(m);
           }
         }
+        // A memory must never show both locked and unlocked. If a public copy of a locked
+        // memory exists (left by an older version), hide it; once its lock is open and the
+        // copy matches the locked one exactly, remove it from the gallery.
+        const lockedIds = new Set(locks.flatMap((l) => l.items.map((i) => i.memoryId)));
+        const leftovers = memories.filter((m) => lockedIds.has(m.id));
+        for (const m of leftovers) {
+          const twin = unlocked.find((u) => u.id === m.id);
+          if (!twin) continue;
+          try {
+            const [a, b] = await Promise.all([
+              new File(twin.uri).bytes(),
+              backend.readRange(m.file, 0, await backend.size(m.file)),
+            ]);
+            if (a.length === b.length && a.every((x, i) => x === b[i])) await backend.remove(m.file);
+          } catch (e) {
+            console.warn('Could not remove a leftover copy of a locked memory', e);
+          }
+        }
+        memories = memories.filter((m) => !lockedIds.has(m.id));
         const lockedCollections = locks
           .filter((l) => l.target.type === 'collection')
           .map((l) => ({ folder: l.target.id, lockId: l.lockId, count: l.items.length }));

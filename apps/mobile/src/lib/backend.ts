@@ -196,7 +196,9 @@ export const mediaStoreBackend: Backend = {
   },
 
   async remove(f) {
-    await mediaStore().remove(f.uri);
+    // MediaStore reports "nothing deleted" instead of throwing; treat that as a failure,
+    // otherwise a "locked" memory could stay visible in the gallery.
+    if (!(await mediaStore().remove(f.uri))) throw new Error(`Android didn’t remove ${f.name} from the gallery.`);
   },
 
   // MediaStore has no empty folders: a folder exists while it holds a file.

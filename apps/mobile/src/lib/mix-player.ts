@@ -2,7 +2,7 @@
 // plays its trimmed part, and gets its volume from the shared timeline maths
 // (fades, and the song lowered while a voice note plays). Same rules as the MP4 export.
 
-import { gainAt, mixDurationMs, sourcePositionMs, type TimelineTrack } from '@melo/core';
+import { gainAt, mixDurationMs, sourcePositionMs, trackEndMs, type TimelineTrack } from '@melo/core';
 import { createAudioPlayer, type AudioPlayer } from 'expo-audio';
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 
@@ -18,9 +18,15 @@ export interface MixState {
   error: string | null;
 }
 
-const TICK_MS = 50;
-/** Re-sync a track if it drifts further than this from the clock. */
-const MAX_DRIFT_MS = 250;
+const TICK_MS = 100;
+/**
+ * Only the secondary track (the voice note) is ever re-aligned, and only when it is
+ * clearly off and not more often than this. Seeking makes Android re-buffer, which is
+ * heard as a pause; with Bluetooth (delayed, jumpy positions) frequent seeks were
+ * constant stutter.
+ */
+const RESYNC_DRIFT_MS = 1000;
+const RESYNC_EVERY_MS = 4000;
 
 export class MixPlayer {
   private players = new Map<string, AudioPlayer>();
@@ -29,6 +35,9 @@ export class MixPlayer {
   private startedAt = 0;
   private listeners = new Set<() => void>();
   private disposed = false;
+  /** Tracks started in the current play-through: started once, never re-started while playing. */
+  private started = new Set<string>();
+  private lastResync = 0;
   state: MixState;
 
   constructor(private tracks: MixTrack[]) {
@@ -68,6 +77,7 @@ export class MixPlayer {
     if (!this.state.ready || this.state.playing) return;
     const from = this.state.positionMs >= this.state.durationMs ? 0 : this.state.positionMs;
     this.startedAt = Date.now() - from;
+    this.started.clear();
     for (const p of this.players.values()) p.pause();
     this.set({ playing: true, positionMs: from });
     this.tick();
@@ -77,6 +87,7 @@ export class MixPlayer {
   pause(): void {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
+    this.started.clear();
     for (const p of this.players.values()) p.pause();
     if (this.state.playing) this.set({ playing: false, positionMs: Date.now() - this.startedAt });
   }
@@ -121,26 +132,61 @@ export class MixPlayer {
 
   getState = (): MixState => this.state;
 
+  /** The track that drives the clock: the song if there is one, else the first track. */
+  private master(): MixTrack | undefined {
+    return this.tracks.find((t) => t.role === 'music') ?? this.tracks[0];
+  }
+
+  /**
+   * Mix position. While the master track plays, it is read from the master's own audio
+   * position, so the clock follows what is actually heard (Bluetooth delay and buffering
+   * included) instead of fighting it. Otherwise a wall clock carries on from there.
+   */
+  private clock(): number {
+    const m = this.master();
+    const p = m && this.players.get(m.id);
+    if (m && p && this.started.has(m.id)) {
+      const t = m.startAtMs + (p.currentTime * 1000 - m.trimStartMs);
+      if (t >= m.startAtMs && t < trackEndMs(m)) {
+        this.startedAt = Date.now() - t;
+        return t;
+      }
+    }
+    return Date.now() - this.startedAt;
+  }
+
   private tick(): void {
-    const t = Date.now() - this.startedAt;
+    const t = this.clock();
     if (t >= this.state.durationMs) {
       this.pause();
       this.set({ positionMs: 0 });
       return;
     }
+    const master = this.master();
+    const now = Date.now();
     for (const track of this.tracks) {
       const p = this.players.get(track.id);
       if (!p) continue;
       const src = sourcePositionMs(track, t);
       if (src === null) {
-        if (p.playing) p.pause();
+        if (this.started.has(track.id)) {
+          p.pause();
+          this.started.delete(track.id);
+        }
         continue;
       }
-      p.volume = gainAt(this.tracks, track, t);
-      if (!p.playing) {
+      // Volume changes only when it needs to (fades, lowering under the voice).
+      const vol = gainAt(this.tracks, track, t);
+      if (Math.abs(p.volume - vol) > 0.02) p.volume = vol;
+      if (!this.started.has(track.id)) {
+        this.started.add(track.id);
         p.seekTo(src / 1000);
         p.play();
-      } else if (Math.abs(p.currentTime * 1000 - src) > MAX_DRIFT_MS) {
+        continue;
+      }
+      // Gently re-align the voice note only, if it is clearly off.
+      if (track.id !== master?.id && now - this.lastResync > RESYNC_EVERY_MS && Math.abs(p.currentTime * 1000 - src) > RESYNC_DRIFT_MS) {
+        this.lastResync = now;
         p.seekTo(src / 1000);
       }
     }

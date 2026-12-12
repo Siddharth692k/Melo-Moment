@@ -180,11 +180,21 @@ async function writeItem(lockId: string, meta: { memoryId: string; folder: strin
  * verified locked copy exists.
  */
 export async function lockMemory(memory: Memory, lockId: string, folder = memory.folder): Promise<void> {
+  if (memory.lock) throw new Error('This memory is already locked.');
+  const already = listVault().find((l) => l.items.some((i) => i.memoryId === memory.id));
+  if (already) throw new Error('This memory is already locked.');
   const store = storeFor(memory.file);
   const size = await store.size(memory.file);
   const bytes = await store.readRange(memory.file, 0, size);
   await writeItem(lockId, { memoryId: memory.id, folder, fileName: memory.file.name }, bytes);
-  await store.remove(memory.file);
+  try {
+    await store.remove(memory.file);
+  } catch (e) {
+    // Never leave the same memory both locked and visible: undo the locked copy.
+    const f = itemFile(lockId, memory.id);
+    if (f.exists) f.delete();
+    throw new Error(`Couldn’t lock this memory: ${e instanceof Error ? e.message : String(e)}`);
+  }
 }
 
 /** Saves a brand-new memory straight into a lock (it never touches the public folder). */
@@ -278,11 +288,39 @@ export async function openItem(item: LockedItem): Promise<Memory | null> {
   return m ? { ...m, locked: true, lock: { lockId: item.lockId, item } } : null;
 }
 
+/**
+ * Deletes a locked memory. If the lock was for just this memory, the lock goes too,
+ * so no empty "Locked memory" tile is left behind. A collection's lock stays (the
+ * collection may be empty but still locked).
+ */
 export function deleteLockedItem(item: LockedItem): void {
   const f = new File(item.uri);
   if (f.exists) f.delete();
   const tmp = new File(unlockedDir(), `${item.memoryId}.jpg`);
   if (tmp.exists) tmp.delete();
+  const lock = listVault().find((l) => l.lockId === item.lockId);
+  if (lock && lock.target.type === 'memory' && lock.items.length === 0) {
+    const d = lockDir(item.lockId);
+    if (d.exists) d.delete();
+    keys.delete(item.lockId);
+  }
+}
+
+/**
+ * Removes single-memory locks that hold nothing (left behind by older versions or an
+ * interrupted lock). Only call when no lock set-up can be in progress, i.e. at start-up.
+ */
+export function removeEmptyMemoryLocks(): number {
+  let removed = 0;
+  for (const l of listVault()) {
+    if (l.target.type === 'memory' && l.items.length === 0) {
+      const d = new Directory(vaultDir(), l.lockId);
+      if (d.exists) d.delete();
+      keys.delete(l.lockId);
+      removed++;
+    }
+  }
+  return removed;
 }
 
 /**
