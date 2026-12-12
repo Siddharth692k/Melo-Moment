@@ -20,6 +20,8 @@ interface MeloStoreNative {
   remove(uri: string): Promise<boolean>;
   /** Best effort; false if Android doesn't allow it. */
   removeEmptyFolder(relativePath: string): Promise<boolean>;
+  /** Native PBKDF2-HMAC-SHA256 (much faster than JavaScript). */
+  pbkdf2Sha256?(secret: Uint8Array, salt: Uint8Array, iterations: number, length: number): Promise<Uint8Array>;
 }
 
 /** Android-only MediaStore access. null on iOS, web, and in Expo Go. */

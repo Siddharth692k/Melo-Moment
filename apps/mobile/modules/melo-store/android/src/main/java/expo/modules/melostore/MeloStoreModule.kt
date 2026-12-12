@@ -12,6 +12,8 @@ import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import java.io.FileInputStream
 import java.nio.ByteBuffer
+import javax.crypto.Mac
+import javax.crypto.spec.SecretKeySpec
 
 /**
  * The public Melo Moment library on Android: JPEG files in Pictures/Melo Moment/<collection>/,
@@ -32,6 +34,15 @@ class MeloStoreModule : Module() {
     Name("MeloStore")
 
     Constant("isSupported") { Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q }
+
+    /**
+     * PBKDF2-HMAC-SHA256 on raw bytes (RFC 8018), for the vault's key stretching. The same
+     * maths as the JavaScript version, but native, so 120,000 rounds take a fraction of a second
+     * instead of several seconds. Runs on a background thread (AsyncFunction).
+     */
+    AsyncFunction("pbkdf2Sha256") { secret: ByteArray, salt: ByteArray, iterations: Int, length: Int ->
+      pbkdf2Sha256(secret, salt, iterations, length)
+    }
 
     /** Every image under `rootRelativePath` (e.g. "Pictures/Melo Moment/"), one level of folders deep or less. */
     AsyncFunction("list") { rootRelativePath: String ->
@@ -158,3 +169,29 @@ class MeloStoreModule : Module() {
 }
 
 class MeloStoreException(message: String) : CodedException(message)
+
+internal fun pbkdf2Sha256(secret: ByteArray, salt: ByteArray, iterations: Int, length: Int): ByteArray {
+  require(iterations > 0 && length > 0)
+  val mac = Mac.getInstance("HmacSHA256")
+  // An empty key is not allowed by SecretKeySpec; HMAC pads short keys with zeros anyway.
+  mac.init(SecretKeySpec(if (secret.isEmpty()) ByteArray(1) else secret, "HmacSHA256"))
+  val hLen = mac.macLength
+  val out = ByteArray(length)
+  var block = 1
+  var pos = 0
+  while (pos < length) {
+    mac.update(salt)
+    mac.update(byteArrayOf((block ushr 24).toByte(), (block ushr 16).toByte(), (block ushr 8).toByte(), block.toByte()))
+    var u = mac.doFinal()
+    val t = u.copyOf()
+    for (i in 1 until iterations) {
+      u = mac.doFinal(u)
+      for (j in t.indices) t[j] = (t[j].toInt() xor u[j].toInt()).toByte()
+    }
+    val n = minOf(hLen, length - pos)
+    System.arraycopy(t, 0, out, pos, n)
+    pos += n
+    block++
+  }
+  return out
+}

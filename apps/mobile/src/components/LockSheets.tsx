@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { refreshLibrary } from '@/lib/library-store';
 import { createLockFor, discardLock, finishSetup, lockKindOf, unlockWith, unlockWithCode, type LockTarget } from '@/lib/vault';
 import { useTheme } from '@/theme/theme';
 import { Icon } from './Icon';
@@ -210,10 +211,11 @@ function SetupFlow({ target, onClose, onLocked }: { target: LockTarget; onClose(
           setError(null);
           try {
             await onLocked(s.lockId);
-            // Done: from now on this lock relocks like any other when you leave the app.
+            // Done: the lock closes now, so opening it asks for the secret.
             committed.current = true;
             finishSetup(s.lockId);
             onClose();
+            await refreshLibrary();
           } catch (e) {
             setError(e instanceof Error ? e.message : String(e));
             setBusy(false);

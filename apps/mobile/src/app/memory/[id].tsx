@@ -16,7 +16,7 @@ import { showDialog } from '@/components/Dialog';
 import { CollectionPicker } from '@/components/CollectionPicker';
 import { Caption } from '@/components/Caption';
 import { Icon } from '@/components/Icon';
-import { LockSetupSheet } from '@/components/LockSheets';
+import { LockSetupSheet, UnlockSheet } from '@/components/LockSheets';
 import { Slider } from '@/components/Slider';
 import { SunMark } from '@/components/SunMark';
 import { ZoomableImage } from '@/components/ZoomableImage';
@@ -45,6 +45,8 @@ export default function Player() {
   const [moving, setMoving] = useState(false);
   const [locking, setLocking] = useState(false);
   const [saving, setSaving] = useState(false);
+  // Asking for a lock's secret before removing it, or before moving into a locked collection.
+  const [confirming, setConfirming] = useState<{ lockId: string; then: 'remove' } | { lockId: string; then: 'move'; folder: string } | null>(null);
   // Tap the photo to hide the controls for a full-screen view.
   const [chrome, setChrome] = useState(true);
   const memoryId = memory?.id;
@@ -67,8 +69,8 @@ export default function Player() {
       cancelled = true;
     };
   }, [memoryId, contentKey]);
-  // Which slide shows when the audio can't play (otherwise the music decides).
-  const [manualSlide, setManualSlide] = useState(0);
+  // Which photo shows. Like a carousel: you change it by swiping; the music just keeps going.
+  const [slideIndex, setSlideIndex] = useState(0);
 
   // Copy each track out of the photo into the cache, then hand them to the mix player.
   useEffect(() => {
@@ -149,16 +151,12 @@ export default function Player() {
   const hasVoice = memory.manifest.tracks.some((t) => t.role === 'voice');
   const trackLabel = music ? `${music.title ?? 'Song'}${hasVoice ? ' + voice note' : ''}` : 'Voice note';
 
-  // One photo per equal part of the music; swiping jumps the music to that photo's part.
   const slideUris = slides?.key === contentKey ? slides.uris : [memory.uri];
   const slideCount = slideUris.length;
-  const slotMs = durationMs / slideCount;
-  const audioDrives = mix.state.ready && !audioError;
-  const slide = Math.min(slideCount - 1, Math.max(0, audioDrives ? Math.floor(position / slotMs) : manualSlide));
+  const slide = Math.min(slideCount - 1, Math.max(0, slideIndex));
+  /** Swiping changes only the photo (stops at the first and last, like Instagram); the audio is untouched. */
   function goToSlide(k: number) {
-    const next = (k + slideCount) % slideCount;
-    if (audioDrives) mix.player?.seek(next * slotMs + 1);
-    else setManualSlide(next);
+    setSlideIndex(Math.min(slideCount - 1, Math.max(0, k)));
   }
 
   const locked = memory.lock;
@@ -181,18 +179,25 @@ export default function Player() {
   function confirmRemoveLock() {
     showDialog('Remove the lock?', 'This memory goes back to your gallery and file manager, unencrypted.', [
       { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Remove lock',
-        onPress: async () => {
-          try {
-            await removeLock(locked!.lockId);
-            await refreshLibrary();
-          } catch (e) {
-            showDialog('Couldn’t remove the lock', e instanceof Error ? e.message : String(e));
-          }
-        },
-      },
+      // Always asks for the PIN, pattern or password first, even while unlocked.
+      { text: 'Remove lock', onPress: () => setConfirming({ lockId: locked!.lockId, then: 'remove' }) },
     ]);
+  }
+
+  async function afterConfirm() {
+    const c = confirming;
+    setConfirming(null);
+    if (!c) return;
+    try {
+      if (c.then === 'remove') {
+        await removeLock(c.lockId);
+      } else {
+        await lockMemory(memory!, c.lockId, c.folder);
+      }
+      await refreshLibrary();
+    } catch (e) {
+      showDialog(c.then === 'remove' ? 'Couldn’t remove the lock' : 'Couldn’t move the memory', e instanceof Error ? e.message : String(e));
+    }
   }
 
   function share() {
@@ -232,7 +237,12 @@ export default function Player() {
     try {
       const target = lockForCollection(library?.locks ?? [], folder);
       if (target) {
-        if (!isUnlocked(target.lockId)) throw new Error(`Unlock “${folder}” first, then move the memory into it.`);
+        if (memory!.lock) throw new Error('Remove this memory’s lock first, then move it.');
+        if (!isUnlocked(target.lockId)) {
+          // Moving into a locked collection: unlock it right here, then move.
+          setConfirming({ lockId: target.lockId, then: 'move', folder });
+          return;
+        }
         await lockMemory(memory!, target.lockId, folder);
       } else {
         await moveMemory(memory!, folder);
@@ -430,8 +440,16 @@ export default function Player() {
         onLocked={async (lockId) => {
           mix.player?.pause();
           await lockMemory(memory, lockId);
-          await refreshLibrary();
+          // The memory is locked now; it's no longer viewable without the secret.
+          router.back();
         }}
+      />
+      <UnlockSheet
+        visible={confirming !== null}
+        lockId={confirming?.lockId ?? null}
+        title={confirming?.then === 'move' ? `Unlock “${confirming.folder}”` : 'Confirm to remove the lock'}
+        onClose={() => setConfirming(null)}
+        onUnlocked={afterConfirm}
       />
     </View>
   );

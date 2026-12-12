@@ -11,6 +11,7 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import * as Crypto from 'expo-crypto';
 import { AESEncryptionKey, AESSealedData, aesDecryptAsync, aesEncryptAsync } from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
+import { MeloStore } from '../../modules/melo-store';
 
 /**
  * PBKDF2 rounds for new locks. Lower than desktop guidance (600k) because it runs in
@@ -39,6 +40,34 @@ async function decrypt(key: Uint8Array, iv: Uint8Array, ciphertext: Uint8Array, 
   return aesDecryptAsync(sealed, await importKey(key), { output: 'bytes', ...(aad ? { additionalData: aad } : {}) });
 }
 
+let nativeKdf: Promise<boolean> | null = null;
+
+/**
+ * Uses the native PBKDF2 only after checking, once per launch, that it gives exactly the
+ * same result as the JavaScript one; otherwise existing locks could no longer be opened.
+ */
+function nativeKdfWorks(): Promise<boolean> {
+  nativeKdf ??= (async () => {
+    const native = MeloStore?.pbkdf2Sha256;
+    if (!native) return false;
+    try {
+      const secret = new TextEncoder().encode('melo-check-ü');
+      const salt = Uint8Array.from({ length: 16 }, (_, i) => i * 7);
+      const [a, b] = await Promise.all([
+        native(secret, salt, 1000, 32),
+        pbkdf2Async(sha256, secret, salt, { c: 1000, dkLen: 32 }),
+      ]);
+      const same = a.length === b.length && a.every((x, i) => x === b[i]);
+      if (!same) console.warn('Native PBKDF2 differs from JavaScript; using JavaScript');
+      return same;
+    } catch (e) {
+      console.warn('Native PBKDF2 unavailable', e);
+      return false;
+    }
+  })();
+  return nativeKdf;
+}
+
 let deviceKey: Promise<Uint8Array> | null = null;
 
 /** The phone's own vault key, created on first use and never leaving secure storage. */
@@ -61,6 +90,11 @@ export const phoneCrypto: CryptoAdapter = {
   async deriveKey(secret, salt, params) {
     if (params.algorithm !== 'pbkdf2-sha256') {
       throw new Error('This lock was made by a newer version of Melo Moment. Update the app to open it.');
+    }
+    if (await nativeKdfWorks()) {
+      // Strings become UTF-8 bytes, exactly as the JavaScript version does it.
+      const bytes = typeof secret === 'string' ? new TextEncoder().encode(secret) : secret;
+      return MeloStore!.pbkdf2Sha256!(bytes, salt, params.iterations, 32);
     }
     return pbkdf2Async(sha256, secret, salt, { c: params.iterations, dkLen: 32, asyncTick: 20 });
   },

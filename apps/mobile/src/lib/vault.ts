@@ -141,9 +141,23 @@ export const isUnlocked = (lockId: string) => keys.has(lockId);
  */
 const settingUp = new Set<string>();
 
-/** The lock set-up finished (memories are inside) or was abandoned. */
+/**
+ * The lock set-up finished: the memories are inside. The lock is closed straight away
+ * (key forgotten, decrypted copies removed), so opening it needs the secret.
+ */
 export function finishSetup(lockId: string): void {
   settingUp.delete(lockId);
+  relock(lockId);
+}
+
+/** Closes one lock: forgets its key and removes its decrypted copies. */
+export function relock(lockId: string): void {
+  keys.delete(lockId);
+  const summary = listVault().find((l) => l.lockId === lockId);
+  for (const item of summary?.items ?? []) {
+    const tmp = new File(unlockedDir(), `${item.memoryId}.jpg`);
+    if (tmp.exists) tmp.delete();
+  }
 }
 
 /** Forget every unlocked key and delete decrypted copies. Called when the app leaves the foreground. */

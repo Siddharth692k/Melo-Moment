@@ -64,21 +64,22 @@ export default function CollectionScreen() {
     await refreshLibrary();
   }
 
+  // Removing a lock always asks for its PIN, pattern or password, even while it's open.
+  const [removing, setRemoving] = useState(false);
   function confirmRemoveLock() {
     showDialog(`Remove the lock on “${folder}”?`, 'Its memories go back to your gallery and file manager, unencrypted.', [
       { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Remove lock',
-        onPress: async () => {
-          try {
-            await removeLock(lockId!);
-            await refreshLibrary();
-          } catch (e) {
-            showDialog('Couldn’t remove the lock', e instanceof Error ? e.message : String(e));
-          }
-        },
-      },
+      { text: 'Remove lock', onPress: () => setRemoving(true) },
     ]);
+  }
+  async function removeAfterConfirm() {
+    setRemoving(false);
+    try {
+      await removeLock(lockId!);
+      await refreshLibrary();
+    } catch (e) {
+      showDialog('Couldn’t remove the lock', e instanceof Error ? e.message : String(e));
+    }
   }
   const allFolders = library?.collections.map((c) => c.folder) ?? [];
 
@@ -176,11 +177,23 @@ export default function CollectionScreen() {
           {collection?.name ?? folder}
         </Text>
         {lockId ? (
-          isOpen && <IconButton icon="unlock" label="Remove lock" onPress={confirmRemoveLock} />
+          // Asks for the secret itself, so it's offered whether or not the collection is open.
+          <IconButton icon="unlock" label="Remove lock" onPress={confirmRemoveLock} />
         ) : (
           <>
             <IconButton icon="lock" label="Lock collection" onPress={() => setLocking(true)} />
-            <IconButton icon="edit" label="Rename collection" onPress={() => setRenaming(true)} />
+            <IconButton
+              icon="edit"
+              label="Rename collection"
+              onPress={() =>
+                lockedHere.length + ownLocked.length > 0
+                  ? showDialog(
+                      'This collection has locked memories',
+                      'Remove their locks first (open each one, then Remove lock), or move them to another collection. Then you can rename it.',
+                    )
+                  : setRenaming(true)
+              }
+            />
             <IconButton icon="trash" label="Delete collection" onPress={confirmDelete} />
           </>
         )}
@@ -273,6 +286,7 @@ export default function CollectionScreen() {
           await refreshLibrary();
         }}
       />
+      <UnlockSheet visible={removing} lockId={lockId ?? null} title="Confirm to remove the lock" onClose={() => setRemoving(false)} onUnlocked={removeAfterConfirm} />
       <UnlockSheet
         visible={unlockingItem !== null}
         lockId={unlockingItem?.lockId ?? null}
