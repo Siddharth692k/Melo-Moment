@@ -134,9 +134,21 @@ const keys = new Map<string, Uint8Array>();
 
 export const isUnlocked = (lockId: string) => keys.has(lockId);
 
+/**
+ * Locks being set up (created, recovery code on screen, Lock not tapped yet). Leaving the
+ * app for a moment, e.g. a screenshot or a system pop-up, must not throw their key away,
+ * or the final Lock step fails with "Unlock it first". Nothing is locked with them yet.
+ */
+const settingUp = new Set<string>();
+
+/** The lock set-up finished (memories are inside) or was abandoned. */
+export function finishSetup(lockId: string): void {
+  settingUp.delete(lockId);
+}
+
 /** Forget every unlocked key and delete decrypted copies. Called when the app leaves the foreground. */
 export function lockEverything(): void {
-  keys.clear();
+  for (const id of [...keys.keys()]) if (!settingUp.has(id)) keys.delete(id);
   const d = new Directory(Paths.cache, 'unlocked');
   if (d.exists) d.delete();
 }
@@ -159,6 +171,7 @@ export async function createLockFor(target: LockTarget, kind: LockKind, input: S
   const { lock, lockKey, recoveryCode } = await createLock(phoneCrypto, { lockId, kind, secret, target });
   writeJson(lockFile(lockId), lock);
   keys.set(lockId, lockKey);
+  settingUp.add(lockId);
   return { lockId, recoveryCode };
 }
 
@@ -346,6 +359,7 @@ export function discardLock(lockId: string): void {
   const d = lockDir(lockId);
   if (d.exists && d.list().every((e) => e instanceof File && !e.name.endsWith('.mvlt'))) d.delete();
   keys.delete(lockId);
+  settingUp.delete(lockId);
 }
 
 /** The kind of a lock (pattern, PIN or password), for the unlock screen. */
