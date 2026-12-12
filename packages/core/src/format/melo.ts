@@ -18,12 +18,13 @@ import {
   writeU32LE,
   writeU64LE,
 } from '../bytes';
-import { findJpegEnd } from './jpeg';
+import { findJpegEnd, isJpeg } from './jpeg';
 import {
   MANIFEST_VERSION,
   parseManifest,
   type Manifest,
   type ManifestDraft,
+  type ExtraPhoto,
   type Track,
 } from '../manifest/schema';
 import { mixDurationMs } from '../timeline/timeline';
@@ -72,6 +73,8 @@ export interface MeloPhoto {
   manifest: Manifest;
   /** Audio bytes of a track by id. */
   trackData(id: string): Uint8Array;
+  /** JPEG bytes of an extra photo by id (slides after the cover). */
+  photoData(id: string): Uint8Array;
 }
 
 /** Reads a Melo photo. Returns null if the file is a plain JPEG without a Melo trailer. */
@@ -108,6 +111,11 @@ export function readMelo(bytes: Uint8Array): MeloPhoto | null {
       throw new MeloFormatError(`The audio part of this photo is damaged (track ${t.id} is cut off).`);
     }
   }
+  for (const p of manifest.photos) {
+    if (p.offset + p.length > audioRegionLength) {
+      throw new MeloFormatError(`The extra photos in this memory are damaged (photo ${p.id} is cut off).`);
+    }
+  }
   const image = bytes.subarray(0, trailerStart);
   return {
     image,
@@ -116,6 +124,11 @@ export function readMelo(bytes: Uint8Array): MeloPhoto | null {
       const t = manifest.tracks.find((x) => x.id === id);
       if (!t) throw new MeloFormatError(`No track with id ${id}`);
       return bytes.subarray(trailerStart + t.offset, trailerStart + t.offset + t.length);
+    },
+    photoData(id: string) {
+      const p = manifest.photos.find((x) => x.id === id);
+      if (!p) throw new MeloFormatError(`No photo with id ${id}`);
+      return bytes.subarray(trailerStart + p.offset, trailerStart + p.offset + p.length);
     },
   };
 }
@@ -126,6 +139,8 @@ export interface WriteMeloInput {
   manifest: ManifestDraft;
   /** Audio bytes for every track in manifest.tracks, keyed by track id. */
   audio: Readonly<Record<string, Uint8Array>>;
+  /** JPEG bytes for every extra photo in manifest.photos, keyed by photo id. */
+  photos?: Readonly<Record<string, Uint8Array>>;
 }
 
 /**
@@ -150,12 +165,29 @@ export function writeMelo(input: WriteMeloInput): { bytes: Uint8Array; manifest:
     offset += data.length;
   }
 
+  // Extra photos follow the audio, each stored as-is (no re-encoding).
+  const photos: ExtraPhoto[] = [];
+  const photoIds = new Set<string>();
+  for (const draft of input.manifest.photos ?? []) {
+    if (photoIds.has(draft.id)) throw new MeloFormatError(`Two photos share the id ${draft.id}`);
+    photoIds.add(draft.id);
+    const given = input.photos?.[draft.id];
+    if (!given) throw new MeloFormatError(`Missing image for photo ${draft.id}`);
+    if (!isJpeg(given)) throw new MeloFormatError(`Photo ${draft.id} isn’t a JPEG.`);
+    // A photo taken from another memory may carry its own trailer: keep only the image.
+    const data = given.subarray(0, findJpegEnd(given));
+    photos.push({ ...draft, offset, length: data.length });
+    blobs.push(data);
+    offset += data.length;
+  }
+
   const manifest = parseManifest({
     ...input.manifest,
     format: 'melo-moment',
     version: MANIFEST_VERSION,
     durationMs: mixDurationMs(tracks),
     tracks,
+    photos,
   });
   const manifestBytes = utf8Encode(JSON.stringify(manifest));
 
@@ -184,13 +216,16 @@ export function stripMelo(bytes: Uint8Array): Uint8Array {
 export function updateMelo(bytes: Uint8Array, change: (m: ManifestDraft) => ManifestDraft): { bytes: Uint8Array; manifest: Manifest } {
   const photo = readMelo(bytes);
   if (!photo) throw new MeloFormatError('This photo has no audio yet.');
-  const { format: _f, version: _v, durationMs: _d, tracks, ...rest } = photo.manifest;
+  const { format: _f, version: _v, durationMs: _d, tracks, photos, ...rest } = photo.manifest;
   const draft: ManifestDraft = {
     ...rest,
     tracks: tracks.map(({ offset: _o, length: _l, ...t }) => t),
+    photos: photos.map(({ id, mime }) => ({ id, mime })),
   };
   const next = change(draft);
   const audio: Record<string, Uint8Array> = {};
   for (const t of next.tracks) audio[t.id] = photo.trackData(t.id);
-  return writeMelo({ image: photo.image, manifest: next, audio });
+  const images: Record<string, Uint8Array> = {};
+  for (const p of next.photos ?? []) images[p.id] = photo.photoData(p.id);
+  return writeMelo({ image: photo.image, manifest: next, audio, photos: images });
 }

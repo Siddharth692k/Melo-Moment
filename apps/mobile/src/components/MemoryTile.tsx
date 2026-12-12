@@ -30,7 +30,7 @@ export function MemoryTile({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${title}, ${formatMemoryDate(memory)}${favorite ? ', favourite' : ''}. Play memory`}
+      accessibilityLabel={`${title}, ${formatMemoryDate(memory)}${memory.manifest.photos.length ? `, ${memory.manifest.photos.length + 1} photos` : ''}${favorite ? ', favourite' : ''}. Play memory`}
       accessibilityHint={onLongPress ? 'Long press for more options' : undefined}
       onPress={() => router.push({ pathname: '/memory/[id]', params: { id: memory.id } })}
       onLongPress={onLongPress}
@@ -50,6 +50,13 @@ export function MemoryTile({
         {memory.lock && (
           <View style={[styles.badge, styles.lockBadge]} accessibilityLabel="Unlocked until you leave the app">
             <Icon name="unlock" size={15} color="#FFFFFF" />
+          </View>
+        )}
+        {memory.manifest.photos.length > 0 && (
+          <View style={[styles.badge, styles.count]} accessibilityLabel={`${memory.manifest.photos.length + 1} photos`}>
+            <Text variant="caption" style={{ color: '#FFFFFF', fontSize: 12, lineHeight: 16 }}>
+              {memory.manifest.photos.length + 1}
+            </Text>
           </View>
         )}
         {favorite && (
@@ -82,4 +89,5 @@ const styles = StyleSheet.create({
   },
   heart: { left: undefined, right: space.sm },
   lockBadge: { bottom: undefined, top: space.sm },
+  count: { left: undefined, bottom: undefined, top: space.sm, right: space.sm, width: undefined, minWidth: 26, paddingHorizontal: 7 },
 });

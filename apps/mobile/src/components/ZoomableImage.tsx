@@ -10,6 +10,7 @@ import {
   useTapGesture,
 } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 
 const MAX_SCALE = 5;
 const DOUBLE_TAP_SCALE = 2.5;
@@ -19,13 +20,18 @@ interface Props {
   accessibilityLabel: string;
   /** Single tap (after ruling out a double tap): show or hide the controls. */
   onTap?(): void;
+  /** A sideways swipe while not zoomed: +1 = next photo, -1 = previous. */
+  onSwipe?(direction: 1 | -1): void;
 }
+
+/** How far (in points) a sideways swipe must go to change the photo. */
+const SWIPE_DISTANCE = 60;
 
 /**
  * A full-screen photo you can pinch to zoom, drag when zoomed, and double-tap to zoom
  * in at that spot (or back out). Gestures run on the UI thread.
  */
-export function ZoomableImage({ uri, accessibilityLabel, onTap }: Props) {
+export function ZoomableImage({ uri, accessibilityLabel, onTap, onSwipe }: Props) {
   const { width, height } = useWindowDimensions();
   const scale = useSharedValue(1);
   const savedScale = useSharedValue(1);
@@ -33,6 +39,10 @@ export function ZoomableImage({ uri, accessibilityLabel, onTap }: Props) {
   const ty = useSharedValue(0);
   const savedTx = useSharedValue(0);
   const savedTy = useSharedValue(0);
+  const swipeX = useSharedValue(0);
+  const swipeY = useSharedValue(0);
+  const canSwipe = onSwipe !== undefined;
+  const swipe = (direction: 1 | -1) => onSwipe?.(direction);
 
   // How far the zoomed photo may move before an edge comes into view.
   const bound = (s: number, size: number) => {
@@ -63,6 +73,8 @@ export function ZoomableImage({ uri, accessibilityLabel, onTap }: Props) {
     maxPointers: 2,
     onUpdate: (e) => {
       const s = scale.get();
+      swipeX.set(e.translationX);
+      swipeY.set(e.translationY);
       if (s <= 1) return; // nothing to move when not zoomed
       tx.set(clamp(savedTx.get() + e.translationX, bound(s, width)));
       ty.set(clamp(savedTy.get() + e.translationY, bound(s, height)));
@@ -70,6 +82,14 @@ export function ZoomableImage({ uri, accessibilityLabel, onTap }: Props) {
     onDeactivate: () => {
       savedTx.set(tx.get());
       savedTy.set(ty.get());
+      // Not zoomed: a clear sideways swipe changes the photo.
+      const dx = swipeX.get();
+      const dy = swipeY.get();
+      swipeX.set(0);
+      swipeY.set(0);
+      if (canSwipe && scale.get() <= 1 && Math.abs(dx) > SWIPE_DISTANCE && Math.abs(dx) > Math.abs(dy) * 1.5) {
+        scheduleOnRN(swipe, dx < 0 ? 1 : -1);
+      }
     },
   });
 
@@ -119,6 +139,7 @@ export function ZoomableImage({ uri, accessibilityLabel, onTap }: Props) {
           source={{ uri }}
           style={StyleSheet.absoluteFill}
           contentFit="contain"
+          transition={250}
           accessibilityLabel={accessibilityLabel}
           accessibilityHint="Pinch or double-tap to zoom"
         />

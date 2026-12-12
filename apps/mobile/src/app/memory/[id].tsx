@@ -22,7 +22,7 @@ import { SunMark } from '@/components/SunMark';
 import { ZoomableImage } from '@/components/ZoomableImage';
 import { IconButton, PrimaryButton, Text } from '@/components/ui';
 import { formatDuration, formatMemoryDate } from '@/lib/format';
-import { deleteMemory, extractTrack, moveMemory, saveOpenedMemory } from '@/lib/library';
+import { deleteMemory, extractPhoto, extractTrack, moveMemory, photoIds, saveOpenedMemory } from '@/lib/library';
 import { findMemory, forgetOpened, memoryIn, refreshLibrary, toggleFavorite, useLibrary } from '@/lib/library-store';
 import { deleteLockedItem, isUnlocked, lockForCollection, lockMemory, removeLock } from '@/lib/vault';
 import { useMixPlayer, type MixTrack } from '@/lib/mix-player';
@@ -50,8 +50,25 @@ export default function Player() {
   const memoryId = memory?.id;
   // Changes when the memory's file is rewritten (edited), so its audio is copied out again.
   const contentKey = memory
-    ? `${memory.id}:${memory.trailerStart}:${memory.manifest.tracks.map((t) => `${t.offset}/${t.length}`).join(',')}`
+    ? `${memory.id}:${memory.trailerStart}:${memory.manifest.tracks.map((t) => `${t.offset}/${t.length}`).join(',')}:${memory.manifest.photos.map((p) => `${p.offset}/${p.length}`).join(',')}`
     : '';
+
+  // Slides: the cover and any extra photos, copied out of the file when needed.
+  const [slides, setSlides] = useState<{ key: string; uris: string[] } | null>(null);
+  useEffect(() => {
+    const m = memoryId ? findMemory(memoryId) : undefined;
+    if (!m) return;
+    let cancelled = false;
+    Promise.all(photoIds(m).map((pid) => extractPhoto(m, pid))).then(
+      (uris) => !cancelled && setSlides({ key: contentKey, uris }),
+      (e) => console.warn('Could not open the extra photos', e),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [memoryId, contentKey]);
+  // Which slide shows when the audio can't play (otherwise the music decides).
+  const [manualSlide, setManualSlide] = useState(0);
 
   // Copy each track out of the photo into the cache, then hand them to the mix player.
   useEffect(() => {
@@ -131,6 +148,18 @@ export default function Player() {
   const music = memory.manifest.tracks.find((t) => t.role === 'music');
   const hasVoice = memory.manifest.tracks.some((t) => t.role === 'voice');
   const trackLabel = music ? `${music.title ?? 'Song'}${hasVoice ? ' + voice note' : ''}` : 'Voice note';
+
+  // One photo per equal part of the music; swiping jumps the music to that photo's part.
+  const slideUris = slides?.key === contentKey ? slides.uris : [memory.uri];
+  const slideCount = slideUris.length;
+  const slotMs = durationMs / slideCount;
+  const audioDrives = mix.state.ready && !audioError;
+  const slide = Math.min(slideCount - 1, Math.max(0, audioDrives ? Math.floor(position / slotMs) : manualSlide));
+  function goToSlide(k: number) {
+    const next = (k + slideCount) % slideCount;
+    if (audioDrives) mix.player?.seek(next * slotMs + 1);
+    else setManualSlide(next);
+  }
 
   const locked = memory.lock;
 
@@ -239,10 +268,19 @@ export default function Player() {
     <View style={[styles.fill, { backgroundColor: '#000' }]}>
       <StatusBar style="light" hidden={!chrome} />
       <ZoomableImage
-        uri={memory.uri}
-        accessibilityLabel={memory.caption || 'Photo'}
+        key={slide}
+        uri={slideUris[slide]!}
+        accessibilityLabel={`${memory.caption || 'Photo'}${slideCount > 1 ? `, photo ${slide + 1} of ${slideCount}` : ''}`}
         onTap={() => setChrome((v) => !v)}
+        onSwipe={slideCount > 1 ? (d) => goToSlide(slide + d) : undefined}
       />
+      {slideCount > 1 && chrome && (
+        <View pointerEvents="none" style={[styles.dots, { top: insets.top + space.sm + 56 }]}>
+          {slideUris.map((u, i) => (
+            <View key={`${u}-${i}`} style={[styles.dot, { backgroundColor: i === slide ? '#fff' : '#ffffff59', width: i === slide ? 16 : 6 }]} />
+          ))}
+        </View>
+      )}
 
       {chrome && (
         <View style={[styles.topBar, { paddingTop: insets.top + space.sm }]}>
@@ -400,6 +438,8 @@ export default function Player() {
 }
 
 const styles = StyleSheet.create({
+  dots: { position: 'absolute', left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', gap: 5 },
+  dot: { height: 6, borderRadius: 3 },
   fill: { flex: 1 },
   missing: {
     alignItems: 'center',

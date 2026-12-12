@@ -131,6 +131,25 @@ export interface NewMemoryInput {
   caption: string;
   /** Collection folder, "" for Unsorted. */
   folder: string;
+  /** More photos after the first, shown as slides. */
+  morePhotos?: { uri: string }[];
+}
+
+/** Most photos one memory can hold (the cover included). */
+export const MAX_PHOTOS = 20;
+
+/** Reads the extra photos as JPEGs and gives them the ids the file format uses (p2, p3…). */
+async function readMorePhotos(input: { uri: string }[] = []) {
+  if (input.length + 1 > MAX_PHOTOS) throw new Error(`A memory can hold up to ${MAX_PHOTOS} photos.`);
+  const bytes: Record<string, Uint8Array> = {};
+  const list = await Promise.all(
+    input.map(async ({ uri }, i) => {
+      const id = `p${i + 2}`;
+      bytes[id] = await photoAsJpeg(uri);
+      return { id, mime: 'image/jpeg' as const };
+    }),
+  );
+  return { bytes, list };
 }
 
 /** Returns JPEG bytes for the picked photo. Other formats (PNG, HEIC, WebP) are converted. */
@@ -148,12 +167,14 @@ export async function buildNewMemory(input: NewMemoryInput): Promise<{ bytes: Ui
   if (input.tracks.length === 0) throw new Error('Add a song or a voice note first.');
   const image = await photoAsJpeg(input.photo.uri);
   const { audio, tracks } = await readTracks(input.tracks);
+  const more = await readMorePhotos(input.morePhotos);
   const now = new Date();
 
   const id = uuidV4(random);
   const { bytes } = writeMelo({
     image,
     audio,
+    photos: more.bytes,
     manifest: {
       id,
       createdAt: now.toISOString(),
@@ -163,6 +184,7 @@ export async function buildNewMemory(input: NewMemoryInput): Promise<{ bytes: Ui
       collection: input.folder ? { id: input.folder, name: input.folder } : null,
       app: { name: 'Melo Moment', version: APP_VERSION, platform: Platform.OS },
       tracks,
+      photos: more.list,
     },
   });
 
@@ -208,11 +230,13 @@ export async function updateMemory(memory: Memory, input: EditMemoryInput): Prom
     ? await photoAsJpeg(input.photo.uri)
     : await storeFor(memory.file).readRange(memory.file, 0, memory.trailerStart);
   const { audio, tracks } = await readTracks(input.tracks);
-  const { format: _f, version: _v, durationMs: _d, tracks: _t, ...kept } = memory.manifest;
+  const more = await readMorePhotos(input.morePhotos);
+  const { format: _f, version: _v, durationMs: _d, tracks: _t, photos: _p, ...kept } = memory.manifest;
 
   const { bytes } = writeMelo({
     image,
     audio,
+    photos: more.bytes,
     manifest: {
       ...kept,
       caption: input.caption.trim(),
@@ -220,6 +244,7 @@ export async function updateMemory(memory: Memory, input: EditMemoryInput): Prom
       collection: input.folder ? { id: input.folder, name: input.folder } : null,
       app: { name: 'Melo Moment', version: APP_VERSION, platform: Platform.OS },
       tracks,
+      photos: more.list,
     },
   });
 
@@ -266,9 +291,37 @@ export async function extractTrack(memory: Memory, trackId: string): Promise<str
   return out.uri;
 }
 
+const photoCacheFor = (memory: Memory, photoId: string) => new File(playbackCacheDir(), `${memory.id}-${photoId}.jpg`);
+
+/** All photos of a memory in slide order: the cover first, then the extra photos. */
+export function photoIds(memory: Memory): string[] {
+  return ['cover', ...memory.manifest.photos.map((p) => p.id)];
+}
+
+/**
+ * Returns a displayable address for one photo of a memory. The cover is the file itself;
+ * an extra photo is copied out of the file into the cache (only that byte range is read).
+ */
+export async function extractPhoto(memory: Memory, photoId: string): Promise<string> {
+  if (photoId === 'cover') return memory.uri;
+  const p = memory.manifest.photos.find((x) => x.id === photoId);
+  if (!p) throw new Error('This memory has no such photo.');
+  const out = photoCacheFor(memory, p.id);
+  if (out.exists && out.size === p.length) return out.uri;
+  const data = await storeFor(memory.file).readRange(memory.file, memory.trailerStart + p.offset, p.length);
+  if (out.exists) out.delete();
+  out.create();
+  out.writeSync(data);
+  return out.uri;
+}
+
 function clearPlaybackCache(memory: Memory): void {
   for (const t of memory.manifest.tracks) {
     const cached = cacheFileFor(memory, t.id, t.mime);
+    if (cached.exists) cached.delete();
+  }
+  for (const p of memory.manifest.photos) {
+    const cached = photoCacheFor(memory, p.id);
     if (cached.exists) cached.delete();
   }
 }

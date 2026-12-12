@@ -45,6 +45,19 @@ export const trackSchema = trackObject
     path: ['trimEndMs'],
   });
 
+/**
+ * An extra photo in a multi-photo memory (shown as slides). The first photo is always the
+ * JPEG itself, so every other app still sees a normal photo; these follow it, in order.
+ */
+const photoObject = z.object({
+  id: z.string().min(1),
+  mime: z.literal('image/jpeg'),
+  /** Byte offset of this photo, relative to the start of the Melo trailer. */
+  offset: z.number().int().nonnegative(),
+  length: z.number().int().positive(),
+});
+export const photoSchema = photoObject.passthrough();
+
 export const collectionRefSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
@@ -61,6 +74,8 @@ const manifestObject = z.object({
     collection: collectionRefSchema.nullable().default(null),
     durationMs: ms,
     tracks: z.array(trackSchema),
+    /** Extra photos after the cover (empty for single-photo memories and older files). */
+    photos: z.array(photoObject).default([]),
     app: z
       .object({
         name: z.string(),
@@ -70,7 +85,9 @@ const manifestObject = z.object({
       .passthrough(),
   });
 
-export const manifestSchema = manifestObject.extend({ tracks: z.array(trackSchema) }).passthrough();
+export const manifestSchema = manifestObject
+  .extend({ tracks: z.array(trackSchema), photos: z.array(photoSchema).default([]) })
+  .passthrough();
 
 export type TrackRole = z.infer<typeof trackRoleSchema>;
 export type TrackSource = z.infer<typeof trackSourceSchema>;
@@ -78,14 +95,17 @@ export type TrackSource = z.infer<typeof trackSourceSchema>;
 // Unknown fields are still kept at runtime.
 export type Track = z.infer<typeof trackObject>;
 export type CollectionRef = z.infer<typeof collectionRefSchema>;
+export type ExtraPhoto = z.infer<typeof photoObject>;
 export type Manifest = z.infer<typeof manifestObject>;
 
 /** A track as the editor describes it, before byte positions are known. */
 export type TrackDraft = Omit<Track, 'offset' | 'length'>;
 
 /** A manifest as the editor describes it; the writer fills in byte positions and duration. */
-export type ManifestDraft = Omit<Manifest, 'tracks' | 'durationMs' | 'format' | 'version'> & {
+export type ManifestDraft = Omit<Manifest, 'tracks' | 'photos' | 'durationMs' | 'format' | 'version'> & {
   tracks: TrackDraft[];
+  /** Extra photos after the cover, in slide order. */
+  photos?: { id: string; mime: 'image/jpeg' }[];
 };
 
 export class ManifestError extends Error {

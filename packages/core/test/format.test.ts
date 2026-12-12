@@ -138,4 +138,36 @@ describe('Melo photo', () => {
     d.tracks[0]!.trimEndMs = 1000; // before trimStart
     expect(() => writeMelo({ image: fakeJpeg(), manifest: d, audio: { t1: music, t2: voice } })).toThrow(/trimEndMs/);
   });
+
+  it('stores extra photos (slides) after the cover and reads each back', () => {
+    const jpeg = fakeJpeg();
+    const second = fakeJpeg({ dateTaken: '2024:05:03 07:15:02' });
+    const third = concatBytes([fakeJpeg(), Uint8Array.from([])]);
+    const d = { ...draft(), photos: [{ id: 'p2', mime: 'image/jpeg' as const }, { id: 'p3', mime: 'image/jpeg' as const }] };
+    const { bytes, manifest } = writeMelo({ image: jpeg, manifest: d, audio: { t1: music, t2: voice }, photos: { p2: second, p3: third } });
+
+    expect(bytesEqual(bytes.subarray(0, jpeg.length), jpeg)).toBe(true); // the cover is still the JPEG
+    expect(manifest.photos.map((p) => p.id)).toEqual(['p2', 'p3']);
+    const photo = readMelo(bytes)!;
+    expect(bytesEqual(photo.photoData('p2'), second)).toBe(true);
+    expect(bytesEqual(photo.photoData('p3'), third)).toBe(true);
+    expect(bytesEqual(photo.trackData('t1'), music)).toBe(true);
+
+    // Editing keeps the photos.
+    const updated = readMelo(updateMelo(bytes, (m) => ({ ...m, caption: 'x' })).bytes)!;
+    expect(bytesEqual(updated.photoData('p3'), third)).toBe(true);
+  });
+
+  it('older files without photos read as single-photo memories', () => {
+    const { bytes } = writeMelo({ image: fakeJpeg(), manifest: draft(), audio: { t1: music, t2: voice } });
+    expect(readMelo(bytes)!.manifest.photos).toEqual([]);
+  });
+
+  it('rejects extra photos that are not JPEGs or are missing', () => {
+    const d = { ...draft(), photos: [{ id: 'p2', mime: 'image/jpeg' as const }] };
+    expect(() => writeMelo({ image: fakeJpeg(), manifest: d, audio: { t1: music, t2: voice } })).toThrow(/Missing image/);
+    expect(() =>
+      writeMelo({ image: fakeJpeg(), manifest: d, audio: { t1: music, t2: voice }, photos: { p2: Uint8Array.from([1, 2, 3]) } }),
+    ).toThrow(/isn’t a JPEG/);
+  });
 });

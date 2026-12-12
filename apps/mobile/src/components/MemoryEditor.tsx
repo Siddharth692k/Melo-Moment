@@ -15,7 +15,7 @@ import { RangeSlider, Slider } from './Slider';
 import { ChoiceRow, IconButton, PrimaryButton, Text, card } from './ui';
 import { audioMime, probeDurationMs, titleFromFileName } from '@/lib/audio';
 import { formatDuration } from '@/lib/format';
-import type { NewTrack } from '@/lib/library';
+import { MAX_PHOTOS, type NewTrack } from '@/lib/library';
 import { refreshLibrary } from '@/lib/library-store';
 import { useMixPlayer, type MixTrack } from '@/lib/mix-player';
 import { listRecordings, type Recording } from '@/lib/recordings';
@@ -95,6 +95,8 @@ function buildTracks(song: SongChoice | null, voice: VoiceChoice | null): (MixTr
 /** What the editor starts with: empty for a new memory, filled in when editing. */
 export interface EditorInitial {
   photo: PickedPhoto | null;
+  /** More photos after the first (slides). */
+  morePhotos?: PickedPhoto[];
   song: SongChoice | null;
   voice: VoiceChoice | null;
   caption: string;
@@ -105,6 +107,8 @@ export interface EditorResult {
   photo: PickedPhoto;
   /** False when the photo is still the one the editor started with. */
   photoChanged: boolean;
+  /** More photos after the first, in slide order. */
+  morePhotos: { uri: string }[];
   tracks: NewTrack[];
   caption: string;
   folder: string;
@@ -120,7 +124,7 @@ interface EditorProps {
 
 /** A comparable snapshot of the editor's choices, to know whether anything changed. */
 function signature(e: EditorInitial): string {
-  return JSON.stringify([e.photo?.uri ?? null, e.song, e.voice && { ...e.voice, recording: e.voice.recording.id }, e.caption.trim(), e.folder]);
+  return JSON.stringify([e.photo?.uri ?? null, (e.morePhotos ?? []).map((p) => p.uri), e.song, e.voice && { ...e.voice, recording: e.voice.recording.id }, e.caption.trim(), e.folder]);
 }
 
 /** The memory editor, used for new memories and for editing saved ones. */
@@ -129,7 +133,11 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   const [folder, setFolder] = useState(initial.folder);
-  const [photo, setPhoto] = useState<PickedPhoto | null>(initial.photo);
+  // All photos in slide order; the first is the cover (what other apps show).
+  const [photos, setPhotos] = useState<PickedPhoto[]>(() => (initial.photo ? [initial.photo, ...(initial.morePhotos ?? [])] : []));
+  const [current, setCurrent] = useState(0);
+  const photo = photos[0] ?? null;
+  const shown = photos[Math.min(current, photos.length - 1)] ?? null;
   const [song, setSong] = useState<SongChoice | null>(initial.song);
   const [voice, setVoice] = useState<VoiceChoice | null>(initial.voice);
   const [caption, setCaption] = useState(initial.caption);
@@ -148,7 +156,7 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
   // Leaving with unsaved changes asks first (Back, the close button, the back gesture).
   // After "Discard": the leave action waits here until the guard is off, then runs.
   const [leaving, setLeaving] = useState<Parameters<typeof navigation.dispatch>[0] | null>(null);
-  const dirty = !saved && !leaving && signature({ photo, song, voice, caption, folder }) !== initialSig;
+  const dirty = !saved && !leaving && signature({ photo, morePhotos: photos.slice(1), song, voice, caption, folder }) !== initialSig;
   useEffect(() => {
     if (leaving) navigation.dispatch(leaving);
   }, [leaving, navigation]);
@@ -171,18 +179,52 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
     );
   });
 
-  async function choosePhoto() {
+  /** Picks photos from the gallery and adds them after the ones already chosen. */
+  async function addPhotos() {
     setError(null);
+    const room = MAX_PHOTOS - photos.length;
+    if (room <= 0) {
+      showDialog('That’s the most photos', `A memory can hold up to ${MAX_PHOTOS} photos.`);
+      return;
+    }
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
       quality: 1,
       exif: false,
+      allowsMultipleSelection: true,
+      orderedSelection: true,
+      selectionLimit: room,
       // iOS: ask for a JPEG-compatible version of HEIC photos.
       preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
     });
-    if (result.canceled || !result.assets[0]) return;
-    const a = result.assets[0];
-    setPhoto({ uri: a.uri, mimeType: a.mimeType, width: a.width, height: a.height, name: a.fileName ?? 'Photo' });
+    if (result.canceled || result.assets.length === 0) return;
+    const picked = result.assets
+      .slice(0, room)
+      .map((a) => ({ uri: a.uri, mimeType: a.mimeType, width: a.width, height: a.height, name: a.fileName ?? 'Photo' }));
+    setCurrent(photos.length === 0 ? 0 : photos.length);
+    setPhotos((list) => [...list, ...picked].slice(0, MAX_PHOTOS));
+  }
+
+  function removePhoto(i: number) {
+    setPhotos((list) => list.filter((_, k) => k !== i));
+    setCurrent((c) => Math.max(0, c >= i ? c - 1 : c));
+  }
+
+  /** Moves a photo one place earlier (-1) or later (+1). */
+  function movePhoto(i: number, by: -1 | 1) {
+    const j = i + by;
+    if (j < 0 || j >= photos.length) return;
+    setPhotos((list) => {
+      const next = [...list];
+      [next[i], next[j]] = [next[j], next[i]];
+      return next;
+    });
+    setCurrent(j);
+  }
+
+  function makeCover(i: number) {
+    setPhotos((list) => [list[i], ...list.filter((_, k) => k !== i)]);
+    setCurrent(0);
   }
 
   async function chooseSong() {
@@ -245,6 +287,7 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
       const next = await onSave({
         photo,
         photoChanged: photo.uri !== initial.photo?.uri,
+        morePhotos: photos.slice(1).map((p) => ({ uri: p.uri })),
         tracks: tracks.map(({ id: _id, ...t }) => t),
         caption,
         folder,
@@ -274,22 +317,67 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
         contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + space.xxl }]}
         keyboardShouldPersistTaps="handled"
       >
-        {photo ? (
+        {shown ? (
           <View style={{ gap: space.sm }}>
             <Pressable accessibilityRole="imagebutton" accessibilityLabel="Chosen photo. View full screen" onPress={() => setViewing(true)}>
               <Image
-                source={{ uri: photo.uri }}
+                source={{ uri: shown.uri }}
                 style={{ width: '100%', aspectRatio: Math.min(Math.max(aspect, 0.66), 1.8), borderRadius: radius.photo }}
                 contentFit="cover"
                 // The real shape, also for photos that came from a saved memory.
                 onLoad={(e) => e.source.width > 0 && setAspect(e.source.width / e.source.height)}
               />
+              {photos.length > 1 && (
+                <View style={[styles.counter, { backgroundColor: '#0008' }]}>
+                  <Text variant="caption" style={{ color: '#fff' }}>
+                    {current === 0 ? 'Cover · ' : ''}
+                    {current + 1} / {photos.length}
+                  </Text>
+                </View>
+              )}
             </Pressable>
-            <PhotoViewer uri={photo.uri} visible={viewing} onClose={() => setViewing(false)} />
-            <ChoiceRow icon="photo" title="Change photo" detail={photo.name} accent={colors.accentText} onPress={choosePhoto} />
+            <PhotoViewer uri={shown.uri} visible={viewing} onClose={() => setViewing(false)} />
+
+            {/* All photos: tap to select; the selected one can be moved, made the cover, or removed. */}
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }}>
+              {photos.map((p, i) => (
+                <Pressable
+                  key={`${p.uri}-${i}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Photo ${i + 1}${i === 0 ? ', cover' : ''}`}
+                  accessibilityState={{ selected: i === current }}
+                  onPress={() => setCurrent(i)}
+                  style={[styles.thumb, { borderColor: i === current ? colors.primary : 'transparent' }]}
+                >
+                  <Image source={{ uri: p.uri }} style={styles.thumbImage} contentFit="cover" />
+                </Pressable>
+              ))}
+              {photos.length < MAX_PHOTOS && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Add photos"
+                  onPress={addPhotos}
+                  style={[styles.thumb, styles.addThumb, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                >
+                  <Icon name="plus" size={22} color={colors.accentText} />
+                </Pressable>
+              )}
+            </ScrollView>
+            {photos.length > 1 ? (
+              <View style={styles.photoActions}>
+                <PhotoAction label="Earlier" icon="back" disabled={current === 0} onPress={() => movePhoto(current, -1)} />
+                <PhotoAction label="Later" icon="chevron" disabled={current === photos.length - 1} onPress={() => movePhoto(current, 1)} />
+                <PhotoAction label="Make cover" icon="photo" disabled={current === 0} onPress={() => makeCover(current)} />
+                <PhotoAction label="Remove" icon="trash" onPress={() => removePhoto(current)} />
+              </View>
+            ) : (
+              <Text variant="caption" muted>
+                Add more photos to make a slideshow; they change along with the music.
+              </Text>
+            )}
           </View>
         ) : (
-          <ChoiceRow icon="photo" title="Choose a photo" detail="From your gallery" accent={colors.accentText} onPress={choosePhoto} />
+          <ChoiceRow icon="photo" title="Choose photos" detail="From your gallery · one or more" accent={colors.accentText} onPress={addPhotos} />
         )}
 
         {/* Song */}
@@ -517,7 +605,33 @@ function SavedRecordings({ visible, onClose, onPick }: { visible: boolean; onClo
   );
 }
 
+function PhotoAction({ label, icon, disabled, onPress }: { label: string; icon: 'back' | 'chevron' | 'photo' | 'trash'; disabled?: boolean; onPress(): void }) {
+  const { colors } = useTheme();
+  const tint = icon === 'trash' ? colors.alert : colors.text;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [styles.photoAction, { backgroundColor: colors.surface, opacity: disabled ? 0.4 : pressed ? 0.7 : 1 }]}
+    >
+      <Icon name={icon} size={16} color={tint} />
+      <Text variant="caption" style={{ color: tint }}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
+  counter: { position: 'absolute', right: space.sm, bottom: space.sm, paddingHorizontal: space.sm, paddingVertical: 2, borderRadius: 999 },
+  thumb: { width: 64, height: 64, borderRadius: 12, borderWidth: 2, overflow: 'hidden' },
+  thumbImage: { width: '100%', height: '100%' },
+  addThumb: { alignItems: 'center', justifyContent: 'center', borderStyle: 'dashed' },
+  photoActions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  photoAction: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: space.md, paddingVertical: space.sm, borderRadius: 999 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.sm, paddingBottom: space.sm },
   body: { paddingHorizontal: space.lg, gap: space.lg },
   editor: { flexDirection: 'column', alignItems: 'stretch', gap: space.xs },

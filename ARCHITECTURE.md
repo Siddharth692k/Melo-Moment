@@ -153,9 +153,14 @@ The footer sits at a **fixed position at the end** of the file, so the app can r
       "fadeInMs": 0, "fadeOutMs": 0
     }
   ],
+  "photos": [                               // extra photos after the cover (slides); [] or absent = one photo
+    { "id": "p2", "mime": "image/jpeg", "offset": 5654880, "length": 2810000 }
+  ],
   "app": { "name": "Melo Moment", "version": "1.0.0", "platform": "android" }
 }
 ```
+
+- **Several photos (slides).** The first photo is always the JPEG itself, so galleries show it (the *cover*). Up to 19 more JPEGs are stored after the audio, byte for byte, listed in `photos` in slide order. Older files without `photos` read as one-photo memories, and older app versions keep the field when re-saving (unknown fields are kept). In the player each photo gets an equal part of the music; swiping jumps the music to that photo's part.
 
 - **Originals plus settings, not a pre-mixed file.** The track audio is stored as you gave it, with trim and mix as settings, so every memory **stays editable**. Mixing happens live during playback and is only "baked" when exporting to MP4.
 - v1 stores the whole source file (plus trim settings). **Later:** cut MP3/AAC at frame boundaries to store only the trimmed part, which makes files smaller.
@@ -438,6 +443,7 @@ The brand (logo, colours, type, icons, splash) is described in `packages/design/
 5. Recording, trim and mix ✅ (built; song + trim + preview tested on a phone, recording and two-track save not yet)
 6. Caption ✅, edit memory ✅, favourites ✅, zoomable full-screen photo ✅, recordings library (picker ✅, manage screen ⬜), On this day (in-app ✅, notifications ⬜)
 7. **Smaller APK**: ARM64-only sideload build, code shrinking (R8), compressed native libraries ✅ (104 MB → 19.8 MB, runs on a phone)
+7a. **Several photos per memory** (slides that change with the music; add, reorder, make cover, remove in the editor) ✅ (built; phone test pending)
 8. **Share / Save to Drive**: system share sheet for a memory (the file is sent byte for byte, audio included) ✅ (built, installed; not yet tried on the phone)
 9. Locking: pattern / PIN / password, vault, recovery code ✅ (built; phone test pending). Biometrics and backup export ⬜
 10. **Google Drive backup** (opt-in, §14)

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { MemoryEditor, type EditorInitial } from '@/components/MemoryEditor';
 import { IconButton, Text } from '@/components/ui';
-import { extractTrack, updateMemory, type Memory } from '@/lib/library';
+import { extractPhoto, extractTrack, updateMemory, type Memory } from '@/lib/library';
 import { findMemory, useLibrary } from '@/lib/library-store';
 import { useTheme } from '@/theme/theme';
 
@@ -14,6 +14,9 @@ async function initialFrom(m: Memory): Promise<EditorInitial> {
   const voice = m.manifest.tracks.find((t) => t.role === 'voice');
   return {
     photo: { uri: m.uri, width: 0, height: 0, name: 'Current photo' },
+    morePhotos: await Promise.all(
+      m.manifest.photos.map(async (p, i) => ({ uri: await extractPhoto(m, p.id), width: 0, height: 0, name: `Photo ${i + 2}` })),
+    ),
     caption: m.caption,
     folder: m.folder,
     song: music
