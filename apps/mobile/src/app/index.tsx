@@ -28,7 +28,7 @@ export default function Home() {
         ...library.memories.map((m) => ({ key: m.id, memory: m })),
         ...library.unlocked.map((m) => ({ key: `u-${m.id}`, memory: m })),
         ...library.locks
-          .filter((l) => l.target.type === 'memory' && !library.unlocked.some((m) => m.lock?.lockId === l.lockId))
+          .filter((l) => l.target.type === 'memory' && l.items.length > 0 && !library.unlocked.some((m) => m.lock?.lockId === l.lockId))
           .map((l) => ({ key: `l-${l.lockId}`, lockId: l.lockId, memoryId: l.target.id })),
       ]
     : [];

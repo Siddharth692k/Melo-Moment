@@ -320,13 +320,13 @@ export function deleteLockedItem(item: LockedItem): void {
 }
 
 /**
- * Removes single-memory locks that hold nothing (left behind by older versions or an
- * interrupted lock). Only call when no lock set-up can be in progress, i.e. at start-up.
+ * Removes single-memory locks that hold nothing (their memory was deleted, or left behind
+ * by older versions or an interrupted lock). Locks still being set up are left alone.
  */
 export function removeEmptyMemoryLocks(): number {
   let removed = 0;
   for (const l of listVault()) {
-    if (l.target.type === 'memory' && l.items.length === 0) {
+    if (l.target.type === 'memory' && l.items.length === 0 && !settingUp.has(l.lockId)) {
       const d = new Directory(vaultDir(), l.lockId);
       if (d.exists) d.delete();
       keys.delete(l.lockId);

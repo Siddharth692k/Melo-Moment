@@ -51,7 +51,9 @@ export function refreshLibrary(): Promise<void> {
           migrated = true;
           const n = await migrateToPublicLibrary();
           if (n) console.log(`Moved ${n} memories to Pictures/Melo Moment`);
-          // Start-up is the one moment no lock set-up can be in progress.
+        }
+        // A deleted locked memory must not leave an empty "Locked memory" tile behind.
+        if (IS_SUPPORTED) {
           const empty = removeEmptyMemoryLocks();
           if (empty) console.log(`Removed ${empty} empty locks`);
         }
