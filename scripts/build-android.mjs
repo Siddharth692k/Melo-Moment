@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // One-command Android builds for Melo Moment.
 //
-//   npm run build:apk     → dist/MeloMoment-<version>-<code>-arm64.apk  (install directly on a phone)
+//   npm run build:apk     → dist/MeloMoment_DDMMYYYY_vNN.apk            (install directly on a phone;
+//                            vNN counts that day's builds: v01, v02…; other processor types add _<abi>)
 //   npm run build:play    → dist/MeloMoment-<version>-<code>.aab        (upload to Google Play)
 //
 // Options (after `--`):
@@ -17,7 +18,7 @@
 //        → copy the result to dist/ with a clear name.
 
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -118,6 +119,26 @@ const gradle = isWin
 if (gradle.status !== 0) fail(`Gradle ${task} failed (see above). RUNNING.md › Troubleshooting has common fixes.`);
 
 // ---- 5. Copy to dist/ -------------------------------------------------------
+
+/**
+ * MeloMoment_DDMMYYYY_vNN.apk: the build date and that day's build number (v01, v02…).
+ * Builds for other processor types get a suffix: MeloMoment_13122026_v02_universal.apk.
+ */
+function apkName() {
+  const d = new Date();
+  const date = `${String(d.getDate()).padStart(2, '0')}${String(d.getMonth() + 1).padStart(2, '0')}${d.getFullYear()}`;
+  const prefix = `MeloMoment_${date}_v`;
+  const dir = join(root, 'dist');
+  const taken = existsSync(dir)
+    ? readdirSync(dir)
+        .filter((f) => f.startsWith(prefix) && f.endsWith('.apk'))
+        .map((f) => Number.parseInt(f.slice(prefix.length, prefix.length + 2), 10))
+        .filter((n) => Number.isFinite(n))
+    : [];
+  const n = String((taken.length ? Math.max(...taken) : 0) + 1).padStart(2, '0');
+  const suffix = abiLabel === 'arm64' ? '' : `_${abiLabel}`;
+  return `${prefix}${n}${suffix}.apk`;
+}
 const built =
   kind === 'apk'
     ? join(androidDir, 'app', 'build', 'outputs', 'apk', 'release', 'app-release.apk')
@@ -126,7 +147,7 @@ if (!existsSync(built)) fail(`Build finished but ${relative(root, built)} is mis
 
 const dist = join(root, 'dist');
 mkdirSync(dist, { recursive: true });
-const out = join(dist, kind === 'apk' ? `MeloMoment-${version}-${versionCode}-${abiLabel}.apk` : `MeloMoment-${version}-${versionCode}.aab`);
+const out = join(dist, kind === 'apk' ? apkName() : `MeloMoment-${version}-${versionCode}.aab`);
 copyFileSync(built, out);
 const mb = (statSync(out).size / 1024 / 1024).toFixed(1);
 

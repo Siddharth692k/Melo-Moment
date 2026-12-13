@@ -166,7 +166,7 @@ Two commands, from the repository root, in a normal PowerShell window:
 
 | You want | Command | Result |
 |---|---|---|
-| An **APK** to install on phones | `npm run build:apk` | `dist/MeloMoment-<version>-<versionCode>-arm64.apk` |
+| An **APK** to install on phones | `npm run build:apk` | `dist/MeloMoment_DDMMYYYY_vNN.apk` (e.g. `MeloMoment_13122026_v01.apk`; vNN counts that day's builds) |
 | A **Google Play** release (App Bundle) | `npm run build:play` | `dist/MeloMoment-<version>-<versionCode>.aab` |
 
 Add `-- --clean` (e.g. `npm run build:apk -- --clean`) to regenerate the Android project from scratch first. Do that after changing `app.json` plugins or permissions. The first release build takes 5–25 minutes.
@@ -186,7 +186,7 @@ Each command checks Node, Java and the Android SDK, applies `app.json`, builds w
 ```powershell
 npm run build:apk
 ```
-Install it with `adb install -r "dist\MeloMoment-0.1.0-1-arm64.apk"`, or copy the file to the phone and open it. Without an upload key (below), the APK is signed with the **debug key**: fine for your own phones and testers, not for Google Play.
+Install it with `adb install -r "dist\MeloMoment_13122026_v01.apk"`, or copy the file to the phone and open it. Without an upload key (below), the APK is signed with the **debug key**: fine for your own phones and testers, not for Google Play.
 
 ### Google Play (App Bundle)
 **One-time: create your upload key.** In `apps\mobile`:

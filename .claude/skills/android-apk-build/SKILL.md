@@ -5,7 +5,7 @@ description: Build an installable Android APK of Melo Moment (sideload onto phon
 
 # Android APK build
 
-Produces `dist/MeloMoment-<version>-<versionCode>-arm64.apk`, a release build with the JavaScript bundled in, so it runs without the development server.
+Produces `dist/MeloMoment_DDMMYYYY_vNN.apk` (build date, then that day's build number v01, v02…; other processor types add `_<abi>`), a release build with the JavaScript bundled in, so it runs without the development server.
 
 By default the APK is for **64-bit ARM phones** only, with R8 shrinking and compressed native libraries (`expo-build-properties` in `app.json`). Pick another target when needed:
 - `npm run build:apk -- --abi armeabi-v7a`: old 32-bit phones (`-armv7.apk`)
@@ -23,7 +23,7 @@ Ask which one if the user mentions an emulator or a very old phone.
 3. Report the path, size, version and **which key signed it** (the script prints this).
 
 ## Installing it
-- **Over USB:** `adb install -r "dist/MeloMoment-<version>-<versionCode>-arm64.apk"`. With several devices, add `-s <serial>` from `adb devices`. Xiaomi phones need **Install via USB** turned on in Developer options and the on-phone prompt accepted; a closed prompt gives `INSTALL_FAILED_USER_RESTRICTED`.
+- **Over USB:** `adb install -r "dist/MeloMoment_DDMMYYYY_vNN.apk"` (the newest file in `dist/`). With several devices, add `-s <serial>` from `adb devices`. Xiaomi phones need **Install via USB** turned on in Developer options and the on-phone prompt accepted; a closed prompt gives `INSTALL_FAILED_USER_RESTRICTED`.
 - **Without a cable:** send the file to the phone and open it. Android asks to allow installing from that app once.
 - Installing over a **development build** works (same package `com.melomoment.app`, same debug key). Installing over a build signed with a *different* key fails with `INSTALL_FAILED_UPDATE_INCOMPATIBLE`: uninstall first, which **deletes the app's private data** (recordings, settings, the locked vault). Memories in `Pictures/Melo Moment` stay. Warn the user before uninstalling.
 
