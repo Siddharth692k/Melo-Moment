@@ -23,6 +23,9 @@ import {
   unlock as unlockLockFile,
   unlockWaitMs,
   unlockWithRecoveryCode,
+  changeSecret,
+  newRecoveryCode,
+  VaultError,
   WrongSecretError,
   type LockFile,
   type LockKind,
@@ -199,6 +202,43 @@ async function writeItem(lockId: string, meta: { memoryId: string; folder: strin
   f.writeSync(enc);
   const check = await decryptItem(phoneCrypto, key, new File(f.uri).bytesSync());
   if (!bytesEqual(check.plaintext, bytes)) throw new Error('The locked copy could not be verified.');
+  // An open copy of the old version must not be shown again.
+  const tmp = new File(unlockedDir(), `${meta.memoryId}.jpg`);
+  if (tmp.exists) tmp.delete();
+}
+
+/** Saves an edited version of a locked memory (its lock must be open). Stays in the same lock. */
+export async function replaceLockedItem(item: LockedItem, bytes: Uint8Array): Promise<void> {
+  await writeItem(item.lockId, { memoryId: item.memoryId, folder: item.folder, fileName: item.fileName }, bytes);
+}
+
+/**
+ * Moves a locked memory to another collection (its lock must be open).
+ * - Into a locked collection: it joins that collection's lock (which must be open too).
+ * - A memory locked on its own: keeps its own lock, filed under the new collection.
+ * - Out of a locked collection into a normal one: its lock is removed and it goes back
+ *   to the gallery. Returns 'unlocked' then, so the caller can say so.
+ */
+export async function moveLockedItem(item: LockedItem, folder: string): Promise<'locked' | 'unlocked'> {
+  if (item.folder === folder) return 'locked';
+  const locks = listVault();
+  const own = locks.find((l) => l.lockId === item.lockId);
+  const target = lockForCollection(locks, folder);
+  const { plaintext } = await decryptItem(phoneCrypto, keyFor(item.lockId), new File(item.uri).bytesSync());
+  const meta = { memoryId: item.memoryId, folder, fileName: item.fileName };
+  if (target && target.lockId !== item.lockId) {
+    await writeItem(target.lockId, meta, plaintext);
+    deleteLockedItem(item);
+    return 'locked';
+  }
+  if (own?.target.type === 'memory') {
+    await writeItem(item.lockId, meta, plaintext);
+    return 'locked';
+  }
+  const stored = await backend.create(folder, item.fileName, plaintext);
+  if ((await storeFor(stored).size(stored)) !== plaintext.length) throw new Error(`Couldn’t move ${item.fileName}.`);
+  deleteLockedItem(item);
+  return 'unlocked';
 }
 
 /**
@@ -270,6 +310,8 @@ async function finishUnlock(lockId: string, attempt: () => Promise<Uint8Array>):
     return { ok: true };
   } catch (e) {
     if (e instanceof WrongSecretError) return failed(lockId, e.message, 'wrong');
+    // E.g. a lock restored from a backup made on another phone: not a wrong try.
+    if (e instanceof VaultError) return { ok: false, reason: 'rules', message: e.message, waitMs: 0 };
     throw e;
   }
 }
@@ -298,6 +340,36 @@ export async function unlockWithCode(lockId: string, code: string): Promise<Unlo
     return { ok: false, reason: 'rules', message: e instanceof Error ? e.message : String(e), waitMs: 0 };
   }
   return finishUnlock(lockId, () => unlockWithRecoveryCode(phoneCrypto, lock, code));
+}
+
+// ---- Recovery code and secret (lock must be open) ------------------------------------
+
+/** How often to ask "do you still have your recovery code?". */
+const RECOVERY_CHECK_MS = 90 * 24 * 60 * 60 * 1000;
+
+/** True when it's time to check the recovery code is still at hand. */
+export function recoveryCheckDue(lockId: string): boolean {
+  const lock = readLock(lockId) as LockFile & { recoveryCheckedAt?: string };
+  const since = Date.parse(lock.recoveryCheckedAt ?? lock.createdAt);
+  return Number.isFinite(since) && Date.now() - since > RECOVERY_CHECK_MS;
+}
+
+export function markRecoveryChecked(lockId: string): void {
+  writeJson(lockFile(lockId), { ...readLock(lockId), recoveryCheckedAt: new Date().toISOString() });
+}
+
+/** Replaces the recovery code; the old one stops working. Returns the new code (show it once). */
+export async function makeNewRecoveryCode(lockId: string): Promise<string> {
+  const { lock, recoveryCode } = await newRecoveryCode(phoneCrypto, readLock(lockId), keyFor(lockId));
+  writeJson(lockFile(lockId), { ...lock, recoveryCheckedAt: new Date().toISOString() });
+  return recoveryCode;
+}
+
+/** Sets a new PIN, pattern or password (e.g. after opening with the recovery code). Instant. */
+export async function changeSecretFor(lockId: string, kind: LockKind, input: SecretInput): Promise<void> {
+  const secret = normalizeSecret(kind, input as never);
+  const next = await changeSecret(phoneCrypto, readLock(lockId), keyFor(lockId), kind, secret);
+  writeJson(lockFile(lockId), next);
 }
 
 // ---- Using unlocked memories ---------------------------------------------------

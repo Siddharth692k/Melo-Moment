@@ -214,6 +214,20 @@ export async function changeSecret(
   return { ...lock, kind, kdf: w.kdf, secretWrap: w.wrap, deviceBound };
 }
 
+/**
+ * Makes a new recovery code for an open lock and returns the updated lock file; the old
+ * code stops working. Show the new code once; it is never stored.
+ */
+export async function newRecoveryCode(
+  crypto: CryptoAdapter,
+  lock: LockFile,
+  lockKey: Uint8Array,
+): Promise<{ lock: LockFile; recoveryCode: string }> {
+  const recoveryCode = generateRecoveryCode(crypto);
+  const w = await wrapWithSecret(crypto, lockKey, normalizeRecoveryCode(recoveryCode), crypto.defaultKdf(), false);
+  return { lock: { ...lock, recoveryKdf: w.kdf, recoveryWrap: w.wrap }, recoveryCode };
+}
+
 /** Re-binds a lock to this device after restoring a backup with the recovery code. */
 export async function rebindLock(
   crypto: CryptoAdapter,
@@ -264,7 +278,13 @@ async function unwrapWithSecret(
   let data = fromBase64(wrap.data);
   if (deviceBound) {
     if (!crypto.device) throw new VaultError('This lock belongs to another device. Use the recovery code.');
-    data = await crypto.device.open(data);
+    try {
+      data = await crypto.device.open(data);
+    } catch {
+      // The phone's own key can't open it: this lock was made on another phone (restored
+      // from a backup) or the phone's secure storage was reset.
+      throw new VaultError('This lock was made on another phone. Use your recovery code.');
+    }
   }
   try {
     return await crypto.aesGcmDecrypt(key, fromBase64(wrap.iv), data);

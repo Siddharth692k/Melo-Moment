@@ -303,25 +303,28 @@ There is no server, so **nobody can reset a forgotten lock**, not even us. To pr
 - The vault lives in the private app area, so **uninstalling the app deletes locked memories**. The app warns about this and offers **"Export locked backup"**: a `.melovault` file protected by the password or recovery code, which can be restored on any device.
 - The vault is excluded from automatic OS backups (the hardware key wouldn't move to a new phone anyway). The `.melovault` export is the way to move it.
 
-### 6.6 What the phone app does today (v0.3)
+### 6.6 What the phone app does today (v0.4)
 - **Built:**
   - Lock a single memory (player › 🔒) or a whole collection (collection › 🔒) with a pattern, PIN or password.
-  - The recovery code is shown once, and you confirm you've saved it.
+  - The recovery code is shown once, and you confirm you've saved it. A new lock closes as soon as locking finishes.
   - Unlock with the secret or the recovery code, with wait times after 5 wrong tries.
-  - Remove a lock: memories go back to their collection, each checked before its locked copy is deleted.
-  - New memories saved into, or moved into, an unlocked locked collection go straight to the vault.
+  - After unlocking with the recovery code: set a new PIN, pattern or password (forgotten, or restored on another phone).
+  - Every 90 days, after unlocking: "Do you still have your recovery code?", with **Make a new one** (the old code stops working).
+  - Remove a lock: always asks for the secret; memories go back to their collection, each checked before its locked copy is deleted.
+  - Locked memories show as lock tiles in All memories and in their collection; tapping one unlocks and opens it. A memory that relocked while open shows an Unlock screen.
+  - Edit a locked memory (saved back into its lock) and move it: into a locked collection (joins that lock, asks to unlock it first), to another collection (keeps its own lock), or out of a locked collection (back to the gallery, after asking).
+  - New memories saved into a locked collection go straight to the vault; if it's closed, the app asks to unlock it first.
+  - Renaming or deleting a collection that holds locked memories is blocked until they're unlocked or moved.
+  - **Backup** (Settings › Backup): one `.melobackup` file with the vault (still encrypted) and saved recordings, shared to Drive/Files; **Restore** adds missing locks and recordings and never overwrites. Format in `packages/core/src/vault/backup.ts`.
   - Everything locks again when the app goes to the background.
 - **Crypto on the phone** (`apps/mobile/src/lib/crypto-adapter.ts`):
   - AES-256-GCM from `expo-crypto` (native).
-  - PBKDF2-SHA256 from `@noble/hashes` at 120,000 rounds (stored per lock, so it can be raised later).
-  - A random device key in `expo-secure-store` (Android Keystore / iOS Keychain, "this device only").
+  - PBKDF2-SHA256 at 120,000 rounds, computed natively in Kotlin (`modules/melo-store`), checked against RFC 7914 vectors and, at each launch, against the JavaScript version (used instead on any mismatch, and on iOS).
+  - A random device key in `expo-secure-store` (Android Keystore / iOS Keychain, "this device only"). A lock from another phone reports "use your recovery code" instead of counting a wrong try.
 - **Playing an unlocked memory:** it's decrypted into the app's private cache (other apps can't read it) and deleted when the app locks again. This is so the image and audio players can open it as a file.
 - **Not yet:**
   - fingerprint / face unlock
   - app lock
-  - changing the PIN, pattern or password
-  - `.melovault` backup export
-  - editing or moving a memory while it's locked (remove the lock first)
   - renaming a locked collection
 
 ### 6.7 On this day and locked memories
@@ -443,6 +446,8 @@ The brand (logo, colours, type, icons, splash) is described in `packages/design/
 5. Recording, trim and mix ✅ (built; song + trim + preview tested on a phone, recording and two-track save not yet)
 6. Caption ✅, edit memory ✅, favourites ✅, zoomable full-screen photo ✅, recordings library (picker ✅, manage screen ⬜), On this day (in-app ✅, notifications ⬜)
 7. **Smaller APK**: ARM64-only sideload build, code shrinking (R8), compressed native libraries ✅ (104 MB → 19.8 MB, runs on a phone)
+7b. **Cache clean-up**: session leftovers removed at start-up, playback copies capped at 100 MB, Settings › Storage with Clear cache ✅
+7c. **Photos without sound**: plain JPEGs in the library folder (e.g. edited in a gallery app) are listed on Home with "add sound" ✅
 7a. **Several photos per memory** (slides that change with the music; add, reorder, make cover, remove in the editor) ✅ (built; phone test pending)
 8. **Share / Save to Drive**: system share sheet for a memory (the file is sent byte for byte, audio included) ✅ (built, installed; not yet tried on the phone)
 9. Locking: pattern / PIN / password, vault, recovery code ✅ (built; phone test pending). Biometrics and backup export ⬜

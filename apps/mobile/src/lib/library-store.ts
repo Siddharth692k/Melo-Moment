@@ -1,8 +1,10 @@
 import { File } from 'expo-file-system';
 import { useSyncExternalStore } from 'react';
+import { cleanCacheAtStart } from './cache';
 import { buildCollections, type Collection } from './collections';
 import { loadFavorites, saveFavorites } from './favorites';
-import { IS_SUPPORTED, listMemories, migrateToPublicLibrary, type Memory } from './library';
+import { IS_SUPPORTED, listLibrary, migrateToPublicLibrary, type Memory } from './library';
+import type { StoredFile } from './backend';
 import { backend } from './backend';
 import { isUnlocked, listVault, lockEverything, openItem, removeEmptyMemoryLocks, type LockSummary } from './vault';
 
@@ -21,6 +23,8 @@ export interface LibraryState {
   openLocks: string[];
   /** Memories opened from other apps and not (yet) in the library. Kept until the app restarts. */
   opened: Memory[];
+  /** Plain photos in the library folder (no sound), e.g. a memory edited in a gallery app. */
+  plain: StoredFile[];
 }
 
 let state: LibraryState | null = null;
@@ -49,6 +53,11 @@ export function refreshLibrary(): Promise<void> {
       try {
         if (IS_SUPPORTED && !migrated) {
           migrated = true;
+          try {
+            cleanCacheAtStart();
+          } catch (e) {
+            console.warn('Cache clean-up failed', e);
+          }
           const n = await migrateToPublicLibrary();
           if (n) console.log(`Moved ${n} memories to Pictures/Melo Moment`);
         }
@@ -57,7 +66,8 @@ export function refreshLibrary(): Promise<void> {
           const empty = removeEmptyMemoryLocks();
           if (empty) console.log(`Removed ${empty} empty locks`);
         }
-        let memories = await listMemories();
+        const listed = await listLibrary();
+        let memories = listed.memories;
         const locks = IS_SUPPORTED ? listVault() : [];
         const unlocked: Memory[] = [];
         for (const lock of locks) {
@@ -104,10 +114,11 @@ export function refreshLibrary(): Promise<void> {
           unlocked,
           openLocks,
           opened: state?.opened ?? [],
+          plain: listed.plain,
         };
       } catch (e) {
         console.warn('Could not read the library:', e);
-        state = state ?? { memories: [], collections: [], favorites: [], locks: [], unlocked: [], openLocks: [], opened: [] };
+        state = state ?? { memories: [], collections: [], favorites: [], locks: [], unlocked: [], openLocks: [], opened: [], plain: [] };
       }
       emit();
     } while (again);
@@ -166,7 +177,8 @@ export function stillLocked(s: LibraryState | null, folder?: string): LockedEntr
 }
 
 export function favoriteMemories(s: LibraryState): Memory[] {
-  const byId = new Map(s.memories.map((m) => [m.id, m]));
+  // Locked favourites show only while their lock is open.
+  const byId = new Map([...s.memories, ...s.unlocked].map((m) => [m.id, m]));
   return s.favorites.map((id) => byId.get(id)).filter((m): m is Memory => !!m);
 }
 

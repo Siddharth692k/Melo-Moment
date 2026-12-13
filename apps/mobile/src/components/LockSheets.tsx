@@ -5,7 +5,19 @@ import { ActivityIndicator, KeyboardAvoidingView, Modal, Pressable, ScrollView, 
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { refreshLibrary } from '@/lib/library-store';
-import { createLockFor, discardLock, finishSetup, lockKindOf, unlockWith, unlockWithCode, type LockTarget } from '@/lib/vault';
+import {
+  changeSecretFor,
+  createLockFor,
+  discardLock,
+  finishSetup,
+  lockKindOf,
+  makeNewRecoveryCode,
+  markRecoveryChecked,
+  recoveryCheckDue,
+  unlockWith,
+  unlockWithCode,
+  type LockTarget,
+} from '@/lib/vault';
 import { useTheme } from '@/theme/theme';
 import { Icon } from './Icon';
 import { SecretEntry, type SecretValue } from './SecretEntry';
@@ -184,22 +196,7 @@ function SetupFlow({ target, onClose, onLocked }: { target: LockTarget; onClose(
         If you forget your PIN, pattern or password, this code is the only way to open these memories.
         Nobody else can reset it, not even us. Write it down and keep it somewhere safe.
       </Text>
-      <View style={[styles.code, { backgroundColor: colors.surface, borderColor: colors.border }]} accessible accessibilityLabel={`Recovery code: ${s.code.split('').join(' ')}`}>
-        <Text style={{ fontFamily: fonts.semiBold, fontSize: 22, lineHeight: 32, letterSpacing: 1.5, textAlign: 'center' }} selectable>
-          {s.code}
-        </Text>
-      </View>
-      <Pressable
-        accessibilityRole="checkbox"
-        accessibilityState={{ checked: saved }}
-        onPress={() => setSaved((v) => !v)}
-        style={styles.check}
-      >
-        <View style={[styles.box, { borderColor: colors.accentText, backgroundColor: saved ? colors.primary : 'transparent' }]}>
-          {saved && <Icon name="check" size={16} color={colors.onPrimary} />}
-        </View>
-        <Text style={{ flex: 1 }}>I’ve written down my recovery code</Text>
-      </Pressable>
+      <RecoveryCodeCard code={s.code} saved={saved} onToggle={() => setSaved((v) => !v)} />
       {error && <Text color={colors.alert}>{error}</Text>}
       <PrimaryButton
         label="Lock"
@@ -222,6 +219,182 @@ function SetupFlow({ target, onClose, onLocked }: { target: LockTarget; onClose(
           }
         }}
       />
+    </View>
+  );
+}
+
+/** The recovery code in large type, and "I've written it down". */
+function RecoveryCodeCard({ code, saved, onToggle }: { code: string; saved: boolean; onToggle(): void }) {
+  const { colors } = useTheme();
+  return (
+    <>
+      <View style={[styles.code, { backgroundColor: colors.surface, borderColor: colors.border }]} accessible accessibilityLabel={`Recovery code: ${code.split('').join(' ')}`}>
+        <Text style={{ fontFamily: fonts.semiBold, fontSize: 22, lineHeight: 32, letterSpacing: 1.5, textAlign: 'center' }} selectable>
+          {code}
+        </Text>
+      </View>
+      <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: saved }} onPress={onToggle} style={styles.check}>
+        <View style={[styles.box, { borderColor: colors.accentText, backgroundColor: saved ? colors.primary : 'transparent' }]}>
+          {saved && <Icon name="check" size={16} color={colors.onPrimary} />}
+        </View>
+        <Text style={{ flex: 1 }}>I’ve written down my recovery code</Text>
+      </Pressable>
+    </>
+  );
+}
+
+type AfterStep =
+  | { step: 'ask' }
+  | { step: 'kind' }
+  | { step: 'enter'; kind: LockKind }
+  | { step: 'confirm'; kind: LockKind; first: SecretValue }
+  | { step: 'code'; code: string }
+  | { step: 'working' };
+
+/**
+ * After unlocking:
+ * - with the recovery code: offer a new PIN, pattern or password (forgotten, or a lock
+ *   restored from a backup made on another phone);
+ * - every 90 days: check the recovery code is still at hand, or make a new one.
+ */
+function AfterUnlock({ lockId, reason, onDone }: { lockId: string; reason: 'code' | 'check'; onDone(): void }) {
+  const { colors } = useTheme();
+  const [s, setS] = useState<AfterStep>({ step: 'ask' });
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+
+  async function newCode() {
+    setS({ step: 'working' });
+    try {
+      setS({ step: 'code', code: await makeNewRecoveryCode(lockId) });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      setS({ step: 'ask' });
+    }
+  }
+
+  if (s.step === 'working') {
+    return (
+      <View style={[styles.centered, { gap: space.md }]}>
+        <ActivityIndicator color={colors.accentText} />
+      </View>
+    );
+  }
+
+  if (s.step === 'code') {
+    return (
+      <View style={{ gap: space.lg }}>
+        <Text variant="title">Your new recovery code</Text>
+        <Text muted>The old code no longer works. Write this one down and keep it somewhere safe.</Text>
+        <RecoveryCodeCard code={s.code} saved={saved} onToggle={() => setSaved((v) => !v)} />
+        <PrimaryButton label="Done" icon="check" disabled={!saved} onPress={onDone} />
+      </View>
+    );
+  }
+
+  if (s.step === 'kind') {
+    return (
+      <View style={{ gap: space.md }}>
+        <Text variant="title">New way to unlock</Text>
+        {KINDS.map((k) => (
+          <Pressable
+            key={k.kind}
+            accessibilityRole="button"
+            onPress={() => setS({ step: 'enter', kind: k.kind })}
+            style={({ pressed }) => [styles.choice, { backgroundColor: colors.surface, borderColor: colors.border, opacity: pressed ? 0.7 : 1 }]}
+          >
+            <View style={{ flex: 1 }}>
+              <Text variant="label">{k.label}</Text>
+              <Text variant="caption" muted>
+                {k.detail}
+              </Text>
+            </View>
+            <Icon name="chevron" size={20} color={colors.textMuted} />
+          </Pressable>
+        ))}
+      </View>
+    );
+  }
+
+  if (s.step === 'enter' || s.step === 'confirm') {
+    const k = KINDS.find((x) => x.kind === s.kind)!;
+    const kindLabel = k.kind === 'pin' ? 'PIN' : k.label.toLowerCase();
+    return (
+      <View style={styles.centered}>
+        <LockBadge />
+        <View style={styles.heading}>
+          <Text variant="heading" style={styles.centerText}>
+            {s.step === 'enter' ? `Choose a new ${kindLabel}` : `Enter your ${kindLabel} again`}
+          </Text>
+          <Text muted style={styles.centerText}>
+            {s.step === 'enter' ? k.detail : 'To make sure it’s right'}
+          </Text>
+        </View>
+        <SecretEntry
+          key={s.step}
+          kind={s.kind}
+          error={!!error}
+          submitLabel={s.step === 'enter' ? 'Next' : 'Confirm'}
+          onSubmit={async (v) => {
+            setError(null);
+            if (s.step === 'enter') {
+              const rule = ruleProblem(s.kind, v);
+              if (rule) return setError(rule);
+              return setS({ step: 'confirm', kind: s.kind, first: v });
+            }
+            if (!same(v, s.first)) {
+              setError('That doesn’t match. Start again.');
+              return setS({ step: 'enter', kind: s.kind });
+            }
+            setS({ step: 'working' });
+            try {
+              await changeSecretFor(lockId, s.kind, v);
+              onDone();
+            } catch (e) {
+              setError(e instanceof Error ? e.message : String(e));
+              setS({ step: 'enter', kind: s.kind });
+            }
+          }}
+        />
+        <Message text={error} />
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.centered}>
+      <LockBadge />
+      <View style={styles.heading}>
+        <Text variant="heading" style={styles.centerText}>
+          {reason === 'code' ? 'Set a new PIN, pattern or password?' : 'Do you still have your recovery code?'}
+        </Text>
+        <Text muted style={styles.centerText}>
+          {reason === 'code'
+            ? 'If you forgot it, or this lock came from a backup made on another phone, choose a new one now.'
+            : 'It’s the only way in if you forget your PIN, pattern or password. If you’ve lost it, make a new one now.'}
+        </Text>
+      </View>
+      <View style={{ alignSelf: 'stretch', gap: space.md }}>
+        {reason === 'code' ? (
+          <>
+            <PrimaryButton label="Set a new one" icon="lock" onPress={() => setS({ step: 'kind' })} />
+            <PrimaryButton label="Not now" variant="secondary" onPress={onDone} />
+          </>
+        ) : (
+          <>
+            <PrimaryButton
+              label="Yes, I have it"
+              icon="check"
+              onPress={() => {
+                markRecoveryChecked(lockId);
+                onDone();
+              }}
+            />
+            <PrimaryButton label="Make a new one" variant="secondary" onPress={newCode} />
+          </>
+        )}
+      </View>
+      <Message text={error} />
     </View>
   );
 }
@@ -272,10 +445,17 @@ function UnlockFlow({ lockId, onUnlocked }: { lockId: string; onUnlocked(): void
     return () => clearInterval(t);
   }, [waiting]);
 
+  // Opened with the recovery code, or time to check the code: one more step before opening.
+  const [after, setAfter] = useState<'code' | 'check' | null>(null);
+
   async function run(p: Promise<Awaited<ReturnType<typeof unlockWith>>>) {
     setBusy(true);
     const r = await p.finally(() => setBusy(false));
-    if (r.ok) return onUnlocked();
+    if (r.ok) {
+      if (mode === 'code') return setAfter('code');
+      if (recoveryCheckDue(lockId)) return setAfter('check');
+      return onUnlocked();
+    }
     setMessage(r.message);
     setAttempt((a) => a + 1);
     if (r.waitMs > 0) {
@@ -283,6 +463,8 @@ function UnlockFlow({ lockId, onUnlocked }: { lockId: string; onUnlocked(): void
       setWaitUntil(Date.now() + r.waitMs);
     }
   }
+
+  if (after) return <AfterUnlock lockId={lockId} reason={after} onDone={onUnlocked} />;
 
   const label = kind === 'pin' ? 'Enter your PIN' : kind === 'pattern' ? 'Draw your pattern' : 'Enter your password';
   const status = waiting ? `Too many tries. Try again in ${Math.ceil((waitUntil - now) / 1000)} s.` : message;

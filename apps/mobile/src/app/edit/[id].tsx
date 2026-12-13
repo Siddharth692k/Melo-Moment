@@ -4,8 +4,9 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { MemoryEditor, type EditorInitial } from '@/components/MemoryEditor';
 import { IconButton, Text } from '@/components/ui';
-import { extractPhoto, extractTrack, updateMemory, type Memory } from '@/lib/library';
-import { findMemory, useLibrary } from '@/lib/library-store';
+import { buildUpdatedMemory, clearPlaybackCache, extractPhoto, extractTrack, updateMemory, type Memory } from '@/lib/library';
+import { moveLockedItem, replaceLockedItem } from '@/lib/vault';
+import { findMemory, memoryIn, useLibrary } from '@/lib/library-store';
 import { useTheme } from '@/theme/theme';
 
 /** Builds the editor's starting state from a saved memory (its tracks are copied out of the photo). */
@@ -54,7 +55,7 @@ export default function EditMemory() {
   const { colors } = useTheme();
   const library = useLibrary();
   const ready = library !== null;
-  const missing = ready && !library.memories.some((m) => m.id === id);
+  const missing = ready && !memoryIn(library, id);
   const [loaded, setLoaded] = useState<{ memory: Memory; initial: EditorInitial } | { error: string } | null>(null);
   const state = missing ? { error: 'This memory isn’t here any more.' } : loaded;
 
@@ -98,7 +99,16 @@ export default function EditMemory() {
       initial={state.initial}
       onSave={async (result) => {
         // Use the memory as it is now (it may have moved since the editor opened).
-        await updateMemory(findMemory(id) ?? state.memory, result);
+        const current = findMemory(id) ?? state.memory;
+        if (current.lock) {
+          // A locked memory is saved back into its lock, never into the gallery.
+          const bytes = await buildUpdatedMemory(current, { ...result, folder: current.folder });
+          clearPlaybackCache(current);
+          await replaceLockedItem(current.lock.item, bytes);
+          if (result.folder !== current.folder) await moveLockedItem(current.lock.item, result.folder);
+        } else {
+          await updateMemory(current, result);
+        }
         return () => router.back();
       }}
     />

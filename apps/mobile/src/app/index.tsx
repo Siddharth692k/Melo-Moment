@@ -13,7 +13,9 @@ import { NameDialog } from '@/components/NameDialog';
 import { SunMark } from '@/components/SunMark';
 import { IconButton, PrimaryButton, Text } from '@/components/ui';
 import { createCollection, type Collection } from '@/lib/collections';
-import { IS_SUPPORTED, type Memory } from '@/lib/library';
+import type { StoredFile } from '@/lib/backend';
+import { IS_SUPPORTED, copyToCache, type Memory } from '@/lib/library';
+import { showDialog } from '@/components/Dialog';
 import { favoriteMemories, refreshLibrary, stillLocked, useLibrary } from '@/lib/library-store';
 import { useTheme } from '@/theme/theme';
 
@@ -41,7 +43,12 @@ export default function Home() {
   const { width } = useWindowDimensions();
   const columns = width >= 700 ? 3 : 2;
   const tile = (width - SIDE * 2 - GAP * (columns - 1)) / columns;
-  const today = useMemo(() => (memories ? onThisDay(memories, new Date()) : []), [memories]);
+  // Unlocked memories count too; they drop out again when they relock.
+  const unlockedNow = library?.unlocked ?? null;
+  const today = useMemo(
+    () => (memories ? onThisDay([...memories, ...(unlockedNow ?? [])], new Date()) : []),
+    [memories, unlockedNow],
+  );
   const [naming, setNaming] = useState(false);
 
   async function newCollection(name: string) {
@@ -100,6 +107,7 @@ export default function Home() {
             {header}
             {today.length > 0 && <OnThisDay groups={today} />}
             <Collections collections={collections} favorites={favorites} onNew={() => setNaming(true)} />
+            {library && library.plain.length > 0 && <WithoutSound photos={library.plain} />}
             <Text variant="title" style={{ paddingHorizontal: SIDE }}>
               All memories
             </Text>
@@ -159,6 +167,48 @@ interface Cell {
   memory?: Memory;
   lockId?: string;
   memoryId?: string;
+}
+
+/**
+ * Plain photos in the Melo Moment folder: usually memories edited in a gallery app, which
+ * saves a new photo without the sound. Tapping one starts a memory with it; once saved,
+ * the plain copy is removed.
+ */
+function WithoutSound({ photos }: { photos: StoredFile[] }) {
+  const { colors } = useTheme();
+  return (
+    <View style={{ gap: space.sm }}>
+      <View style={{ paddingHorizontal: SIDE, gap: 2 }}>
+        <Text variant="title">Photos without sound</Text>
+        <Text variant="caption" muted>
+          In your Melo Moment folder, but with no song. Editing a memory in a gallery app does this. Tap one to add sound.
+        </Text>
+      </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.md, paddingHorizontal: SIDE }}>
+        {photos.map((p) => (
+          <Pressable
+            key={p.uri}
+            accessibilityRole="button"
+            accessibilityLabel={`${p.name}, no sound. Add sound`}
+            onPress={async () => {
+              try {
+                const photo = await copyToCache(p);
+                router.push({ pathname: '/create', params: { photo, replace: p.uri, replaceName: p.name, folder: p.folder } });
+              } catch (e) {
+                showDialog('Couldn’t open the photo', e instanceof Error ? e.message : String(e));
+              }
+            }}
+            style={({ pressed }) => ({ width: 96, gap: 4, opacity: pressed ? 0.8 : 1 })}
+          >
+            <Image source={{ uri: p.uri }} style={{ width: 96, height: 96, borderRadius: radius.photo, backgroundColor: colors.border }} contentFit="cover" />
+            <Text variant="caption" muted numberOfLines={1}>
+              {p.folder || 'Unsorted'}
+            </Text>
+          </Pressable>
+        ))}
+      </ScrollView>
+    </View>
+  );
 }
 
 function Collections({ collections, favorites, onNew }: { collections: Collection[]; favorites: Memory[]; onNew(): void }) {

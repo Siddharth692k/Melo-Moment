@@ -31,15 +31,20 @@ export function PrimaryButton({
   disabled,
   busy,
   icon,
+  variant = 'primary',
 }: {
   label: string;
   onPress(): void;
   disabled?: boolean;
   busy?: boolean;
   icon?: IconName;
+  /** secondary: the quieter choice next to a primary button (outlined, no fill colour). */
+  variant?: 'primary' | 'secondary';
 }) {
   const { colors } = useTheme();
   const inactive = disabled || busy;
+  const fill = variant === 'primary' ? colors.primary : colors.surface;
+  const ink = variant === 'primary' ? colors.onPrimary : colors.text;
   return (
     <Pressable
       accessibilityRole="button"
@@ -49,13 +54,19 @@ export function PrimaryButton({
       onPress={onPress}
       style={({ pressed }) => [styles.primaryWrap, { opacity: inactive ? 0.45 : pressed ? 0.85 : 1 }]}
     >
-      <View style={[styles.primary, { backgroundColor: colors.primary }]}>
+      <View
+        style={[
+          styles.primary,
+          { backgroundColor: fill },
+          variant === 'secondary' && { borderWidth: 1, borderColor: colors.border },
+        ]}
+      >
         {busy ? (
-          <ActivityIndicator color={colors.onPrimary} />
+          <ActivityIndicator color={ink} />
         ) : (
           <>
-            {icon && <Icon name={icon} size={20} color={colors.onPrimary} />}
-            <RNText style={[type.label, { fontFamily: fonts.semiBold, color: colors.onPrimary }]}>{label}</RNText>
+            {icon && <Icon name={icon} size={20} color={ink} />}
+            <RNText style={[type.label, { fontFamily: fonts.semiBold, color: ink }]}>{label}</RNText>
           </>
         )}
       </View>

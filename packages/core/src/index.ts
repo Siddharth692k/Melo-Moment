@@ -6,6 +6,7 @@ export * from './timeline/timeline';
 export * from './collections/collections';
 export * from './vault/crypto';
 export * from './vault/vault';
+export * from './vault/backup';
 export { createWebCryptoAdapter } from './vault/webcrypto';
 export * from './exif/exif';
 export * from './memories/memories';

@@ -14,6 +14,13 @@ import {
   unlock,
   unlockWaitMs,
   unlockWithRecoveryCode,
+  newRecoveryCode,
+  VaultError,
+  encodeBackupHeader,
+  decodeBackupHeader,
+  backupHeaderLength,
+  isSafeBackupPath,
+  BackupError,
   type CryptoAdapter,
 } from '../src';
 
@@ -112,5 +119,43 @@ describe('locks and vault items', () => {
 
     const otherKey = crypto.randomBytes(32);
     await expect(decryptItem(crypto, otherKey, file)).rejects.toThrow(/different lock/);
+  });
+});
+
+describe('recovery codes and backups', () => {
+  const target = { type: 'memory' as const, id: 'm1' };
+
+  it('a new recovery code opens the lock and the old one stops working', async () => {
+    const crypto = fast();
+    const { lock, lockKey, recoveryCode } = await createLock(crypto, { lockId: 'L1', kind: 'pin', secret: 'pin:2468', target });
+    const next = await newRecoveryCode(crypto, lock, lockKey);
+    expect(next.recoveryCode).not.toBe(recoveryCode);
+    expect(bytesEqual(await unlockWithRecoveryCode(crypto, next.lock, next.recoveryCode), lockKey)).toBe(true);
+    await expect(unlockWithRecoveryCode(crypto, next.lock, recoveryCode)).rejects.toBeInstanceOf(WrongSecretError);
+    expect(bytesEqual(await unlock(crypto, next.lock, 'pin:2468'), lockKey)).toBe(true);
+  });
+
+  it('a lock from another phone says to use the recovery code', async () => {
+    const phone = fast({ device: device(0x5a) });
+    const other = fast({
+      device: { seal: async (d: Uint8Array) => d, open: async () => Promise.reject(new Error('bad tag')) },
+    });
+    const { lock } = await createLock(phone, { lockId: 'L1', kind: 'pin', secret: 'pin:2468', target });
+    await expect(unlock(other, lock, 'pin:2468')).rejects.toBeInstanceOf(VaultError);
+  });
+
+  it('backup headers round-trip and reject unsafe paths', () => {
+    const entries = [
+      { path: 'vault/abc-123/lock.json', length: 10 },
+      { path: 'vault/abc-123/m1.mvlt', length: 2000 },
+      { path: 'recordings/Voice 1.m4a', length: 5 },
+    ];
+    const header = encodeBackupHeader(entries, new Date('2026-12-13T00:00:00Z'));
+    expect(backupHeaderLength(header.subarray(0, 12))).toBe(header.length);
+    expect(decodeBackupHeader(header).entries).toEqual(entries);
+    expect(isSafeBackupPath('vault/../../x')).toBe(false);
+    expect(isSafeBackupPath('settings.json')).toBe(false);
+    expect(() => encodeBackupHeader([{ path: '../evil', length: 1 }])).toThrow(BackupError);
+    expect(() => backupHeaderLength(new Uint8Array(12))).toThrow(BackupError);
   });
 });

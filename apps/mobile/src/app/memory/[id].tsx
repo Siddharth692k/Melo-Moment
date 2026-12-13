@@ -23,8 +23,8 @@ import { ZoomableImage } from '@/components/ZoomableImage';
 import { IconButton, PrimaryButton, Text } from '@/components/ui';
 import { formatDuration, formatMemoryDate } from '@/lib/format';
 import { deleteMemory, extractPhoto, extractTrack, moveMemory, photoIds, saveOpenedMemory } from '@/lib/library';
-import { findMemory, forgetOpened, memoryIn, refreshLibrary, toggleFavorite, useLibrary } from '@/lib/library-store';
-import { deleteLockedItem, isUnlocked, lockForCollection, lockMemory, removeLock } from '@/lib/vault';
+import { findMemory, forgetOpened, memoryIn, refreshLibrary, stillLocked, toggleFavorite, useLibrary } from '@/lib/library-store';
+import { deleteLockedItem, isUnlocked, lockForCollection, lockMemory, moveLockedItem, removeLock } from '@/lib/vault';
 import { useMixPlayer, type MixTrack } from '@/lib/mix-player';
 import { loadSettings, saveSettings } from '@/lib/settings';
 import { shareMemory } from '@/lib/share';
@@ -45,6 +45,7 @@ export default function Player() {
   const [moving, setMoving] = useState(false);
   const [locking, setLocking] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [reopening, setReopening] = useState(false);
   // Asking for a lock's secret before removing it, or before moving into a locked collection.
   const [confirming, setConfirming] = useState<{ lockId: string; then: 'remove' } | { lockId: string; then: 'move'; folder: string } | null>(null);
   // Tap the photo to hide the controls for a full-screen view.
@@ -130,6 +131,36 @@ export default function Player() {
     transform: [{ rotate: `${turn.get()}deg` }],
   }));
 
+  // Still locked (e.g. it relocked when you left the app): offer to unlock it here.
+  const lockedEntry = !memory ? stillLocked(library).find((e) => e.memoryId === id) : undefined;
+  if (!memory && lockedEntry) {
+    return (
+      <View style={[styles.fill, styles.missing, { backgroundColor: c.background }]}>
+        <Icon name="lock" size={48} color={c.primary} />
+        <Text color={c.text} variant="title">
+          This memory is locked
+        </Text>
+        <Text color={c.textMuted} style={{ textAlign: 'center' }}>
+          It locked again when you left the app.
+        </Text>
+        <View style={{ alignSelf: 'stretch', paddingHorizontal: space.xl }}>
+          <PrimaryButton label="Unlock" icon="unlock" onPress={() => setReopening(true)} />
+        </View>
+        <IconButton icon="back" label="Back" onPress={() => router.back()} color={c.text} />
+        <UnlockSheet
+          visible={reopening}
+          lockId={lockedEntry.lockId}
+          title="Locked memory"
+          onClose={() => setReopening(false)}
+          onUnlocked={async () => {
+            setReopening(false);
+            await refreshLibrary();
+          }}
+        />
+      </View>
+    );
+  }
+
   if (!memory) {
     return (
       <View style={[styles.fill, styles.missing, { backgroundColor: c.background }]}>
@@ -191,6 +222,8 @@ export default function Player() {
     try {
       if (c.then === 'remove') {
         await removeLock(c.lockId);
+      } else if (memory!.lock) {
+        await moveLockedItem(memory!.lock.item, c.folder);
       } else {
         await lockMemory(memory!, c.lockId, c.folder);
       }
@@ -237,13 +270,34 @@ export default function Player() {
     try {
       const target = lockForCollection(library?.locks ?? [], folder);
       if (target) {
-        if (memory!.lock) throw new Error('Remove this memory’s lock first, then move it.');
         if (!isUnlocked(target.lockId)) {
           // Moving into a locked collection: unlock it right here, then move.
           setConfirming({ lockId: target.lockId, then: 'move', folder });
           return;
         }
-        await lockMemory(memory!, target.lockId, folder);
+        if (memory!.lock) await moveLockedItem(memory!.lock.item, folder);
+        else await lockMemory(memory!, target.lockId, folder);
+      } else if (memory!.lock) {
+        const own = library?.locks.find((l) => l.lockId === memory!.lock!.lockId)?.target.type === 'memory';
+        if (!own) {
+          // Leaving a locked collection for a normal one takes the lock off.
+          showDialog(`Move out of the locked collection?`, `It goes back to your gallery in “${folder || 'Unsorted'}”, without a lock.`, [
+            { text: 'Cancel', style: 'cancel' },
+            {
+              text: 'Move',
+              onPress: async () => {
+                try {
+                  await moveLockedItem(memory!.lock!.item, folder);
+                  await refreshLibrary();
+                } catch (e) {
+                  showDialog('Couldn’t move the memory', e instanceof Error ? e.message : String(e));
+                }
+              },
+            },
+          ]);
+          return;
+        }
+        await moveLockedItem(memory!.lock.item, folder);
       } else {
         await moveMemory(memory!, folder);
       }
@@ -306,15 +360,22 @@ export default function Player() {
                 background="#0006"
               />
               {locked ? (
-                ownLock && (
+                <>
                   <IconButton
-                    icon="unlock"
-                    label="Remove lock"
-                    onPress={confirmRemoveLock}
+                    icon="edit"
+                    label="Edit memory"
+                    onPress={() => {
+                      mix.player?.pause();
+                      router.push({ pathname: '/edit/[id]', params: { id: memory.id } });
+                    }}
                     color="#fff"
                     background="#0006"
                   />
-                )
+                  <IconButton icon="folder" label="Move to a collection" onPress={() => setMoving(true)} color="#fff" background="#0006" />
+                  {ownLock && (
+                    <IconButton icon="unlock" label="Remove lock" onPress={confirmRemoveLock} color="#fff" background="#0006" />
+                  )}
+                </>
               ) : (
                 <>
                   <IconButton

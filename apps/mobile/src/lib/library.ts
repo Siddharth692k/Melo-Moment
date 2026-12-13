@@ -18,7 +18,7 @@ import {
   type MemorySummary,
 } from '@melo/core';
 import * as Crypto from 'expo-crypto';
-import { File } from 'expo-file-system';
+import { File, Paths } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { Platform } from 'react-native';
 import { audioExtension } from './audio';
@@ -91,19 +91,43 @@ export async function readMemory(file: StoredFile): Promise<Memory | null> {
 }
 
 /** All memories in the library, newest first (by the photo's own date). */
+/** Copies a library photo into the cache so the editor can read it (content:// can't be read as a file). */
+export async function copyToCache(f: StoredFile): Promise<string> {
+  const store = storeFor(f);
+  const bytes = await store.readRange(f, 0, await store.size(f));
+  const out = new File(Paths.cache, `plain-${Date.now()}.jpg`);
+  out.create();
+  out.writeSync(bytes);
+  return out.uri;
+}
+
 export async function listMemories(): Promise<Memory[]> {
-  if (!IS_SUPPORTED) return [];
+  return (await listLibrary()).memories;
+}
+
+/**
+ * Everything in the library folder: Melo memories, and plain photos (no sound). Plain
+ * photos there are usually memories that lost their sound, e.g. edited in a gallery app,
+ * which saves a new plain JPEG.
+ */
+export async function listLibrary(): Promise<{ memories: Memory[]; plain: StoredFile[] }> {
+  if (!IS_SUPPORTED) return { memories: [], plain: [] };
   const files = await backend.list();
   const read = await Promise.all(files.map(readMemory));
   const seen = new Set<string>();
   const out: Memory[] = [];
-  for (const m of read) {
-    if (!m || seen.has(m.id)) continue; // a copied file keeps its id: show it once
+  const plain: StoredFile[] = [];
+  read.forEach((m, i) => {
+    if (!m) {
+      if (/\.jpe?g$/i.test(files[i]!.name)) plain.push(files[i]!);
+      return;
+    }
+    if (seen.has(m.id)) return; // a copied file keeps its id: show it once
     seen.add(m.id);
     out.push(m);
-  }
+  });
   const when = (m: Memory) => m.takenAt?.slice(0, 19) ?? m.createdAt;
-  return out.sort((a, b) => when(b).localeCompare(when(a)));
+  return { memories: out.sort((a, b) => when(b).localeCompare(when(a))), plain };
 }
 
 // ---- Creating --------------------------------------------------------------
@@ -219,11 +243,8 @@ export interface EditMemoryInput extends NewMemoryInput {
   photoChanged: boolean;
 }
 
-/**
- * Saves changes to an existing memory in place: same file, same id, same creation date,
- * so favourites and "On this day" keep working. Unknown manifest fields are kept.
- */
-export async function updateMemory(memory: Memory, input: EditMemoryInput): Promise<Memory> {
+/** Builds the edited file (same id and creation date) without saving it anywhere. */
+export async function buildUpdatedMemory(memory: Memory, input: EditMemoryInput): Promise<Uint8Array> {
   if (input.tracks.length === 0) throw new Error('Add a song or a voice note first.');
   // Read everything before rewriting: the tracks may come from this memory's own cache.
   const image = input.photoChanged
@@ -248,6 +269,15 @@ export async function updateMemory(memory: Memory, input: EditMemoryInput): Prom
     },
   });
 
+  return bytes;
+}
+
+/**
+ * Saves changes to an existing memory in place: same file, same id, same creation date,
+ * so favourites and "On this day" keep working. Unknown manifest fields are kept.
+ */
+export async function updateMemory(memory: Memory, input: EditMemoryInput): Promise<Memory> {
+  const bytes = await buildUpdatedMemory(memory, input);
   clearPlaybackCache(memory);
   await backend.overwrite(memory.file, bytes);
   const file = input.folder !== memory.folder ? await backend.move(memory.file, input.folder) : memory.file;
@@ -315,7 +345,7 @@ export async function extractPhoto(memory: Memory, photoId: string): Promise<str
   return out.uri;
 }
 
-function clearPlaybackCache(memory: Memory): void {
+export function clearPlaybackCache(memory: Memory): void {
   for (const t of memory.manifest.tracks) {
     const cached = cacheFileFor(memory, t.id, t.mime);
     if (cached.exists) cached.delete();
