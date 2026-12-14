@@ -148,11 +148,12 @@ export const filesBackend: Backend = {
 
 // ---- MediaStore (Android 10+) ----------------------------------------------
 
-const ROOT = `Pictures/${LIBRARY_FOLDER}/`;
+export const MEDIA_ROOT = `Pictures/${LIBRARY_FOLDER}/`;
+const ROOT = MEDIA_ROOT;
 const relativePathOf = (folder: string) => (folder ? `${ROOT}${folder}/` : ROOT);
 
 /** "Pictures/Melo Moment/Goa 2024/" → "Goa 2024"; null if deeper than one level. */
-function folderFromRelativePath(rel: string): string | null {
+export function folderFromRelativePath(rel: string): string | null {
   const p = normalizeRelPath(rel);
   const root = normalizeRelPath(ROOT);
   if (p.toLowerCase() === root.toLowerCase()) return '';
@@ -161,7 +162,7 @@ function folderFromRelativePath(rel: string): string | null {
   return rest.includes('/') ? null : rest;
 }
 
-function mediaStore() {
+export function mediaStore() {
   if (!MeloStore) throw new Error('MediaStore is not available in this build.');
   return MeloStore;
 }
@@ -174,6 +175,9 @@ export const mediaStoreBackend: Backend = {
     const entries = await mediaStore().list(ROOT);
     const out: StoredFile[] = [];
     for (const e of entries) {
+      // Files from an earlier install can be listed (with photo permission) but not changed;
+      // they're brought back by "Find memories from before reinstalling" (recover.ts).
+      if (e.owned === false) continue;
       const folder = folderFromRelativePath(e.relativePath);
       if (folder !== null && isJpegName(e.name)) out.push({ uri: e.uri, name: e.name, folder });
     }

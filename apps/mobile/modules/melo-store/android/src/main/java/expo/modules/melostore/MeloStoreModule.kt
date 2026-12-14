@@ -1,11 +1,14 @@
 package expo.modules.melostore
 
+import android.app.Activity
+import android.app.RecoverableSecurityException
 import android.content.ContentResolver
 import android.content.ContentValues
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import expo.modules.kotlin.Promise
 import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.modules.Module
@@ -23,7 +26,12 @@ import javax.crypto.spec.SecretKeySpec
  * Without photo permission MediaStore only returns files this app created, which is
  * exactly the library (ARCHITECTURE.md §4, risk R7 for reinstalls).
  */
+private const val DELETE_REQUEST = 6051
+
 class MeloStoreModule : Module() {
+  /** Waiting for Android's "Allow Melo Moment to delete these items?" answer. */
+  private var pendingDelete: Promise? = null
+
   private val resolver: ContentResolver
     get() = appContext.reactContext?.contentResolver ?: throw Exceptions.ReactContextLost()
 
@@ -53,6 +61,7 @@ class MeloStoreModule : Module() {
         MediaStore.MediaColumns.DISPLAY_NAME,
         MediaStore.MediaColumns.RELATIVE_PATH,
         MediaStore.MediaColumns.DATE_MODIFIED,
+        MediaStore.MediaColumns.OWNER_PACKAGE_NAME,
       )
       resolver.query(
         images,
@@ -65,6 +74,8 @@ class MeloStoreModule : Module() {
         val nameCol = c.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME)
         val pathCol = c.getColumnIndexOrThrow(MediaStore.MediaColumns.RELATIVE_PATH)
         val modCol = c.getColumnIndexOrThrow(MediaStore.MediaColumns.DATE_MODIFIED)
+        val ownerCol = c.getColumnIndexOrThrow(MediaStore.MediaColumns.OWNER_PACKAGE_NAME)
+        val me = appContext.reactContext?.packageName
         while (c.moveToNext()) {
           val uri = Uri.withAppendedPath(images, c.getLong(idCol).toString())
           out.add(
@@ -73,6 +84,9 @@ class MeloStoreModule : Module() {
               "name" to (c.getString(nameCol) ?: ""),
               "relativePath" to (c.getString(pathCol) ?: ""),
               "modified" to c.getLong(modCol).toDouble(),
+              // False for files another app (or an earlier install of this app) created:
+              // they're only visible with photo permission, and can't be changed without asking.
+              "owned" to (c.getString(ownerCol) == me),
             )
           )
         }
@@ -144,6 +158,54 @@ class MeloStoreModule : Module() {
 
     AsyncFunction("remove") { uri: String ->
       resolver.delete(Uri.parse(uri), null, null) > 0
+    }
+
+    /** Renames a file this app owns (its folder doesn't change). */
+    AsyncFunction("rename") { uri: String, name: String ->
+      val n = resolver.update(
+        Uri.parse(uri),
+        ContentValues().apply { put(MediaStore.MediaColumns.DISPLAY_NAME, name) },
+        null,
+        null,
+      )
+      if (n != 1) throw MeloStoreException("Could not rename $uri")
+      Unit
+    }
+
+    /**
+     * Deletes files this app doesn't own, after Android's own confirmation dialog
+     * ("Allow Melo Moment to delete these items?"). Resolves true when the user allowed it.
+     * Android 11+; on Android 10 each file is asked about separately.
+     */
+    AsyncFunction("deleteWithConsent") { uris: List<String>, promise: Promise ->
+      requireQ()
+      if (pendingDelete != null) throw MeloStoreException("Already waiting for an answer.")
+      val parsed = uris.map { Uri.parse(it) }
+      val activity = appContext.throwingActivity
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        val request = MediaStore.createDeleteRequest(resolver, parsed)
+        pendingDelete = promise
+        activity.startIntentSenderForResult(request.intentSender, DELETE_REQUEST, null, 0, 0, 0)
+      } else {
+        // Android 10: delete what we may; ask for the first one that needs consent.
+        for (u in parsed) {
+          try {
+            resolver.delete(u, null, null)
+          } catch (e: RecoverableSecurityException) {
+            pendingDelete = promise
+            activity.startIntentSenderForResult(e.userAction.actionIntent.intentSender, DELETE_REQUEST, null, 0, 0, 0)
+            return@AsyncFunction
+          }
+        }
+        promise.resolve(true)
+      }
+    }.runOnQueue(expo.modules.kotlin.functions.Queues.MAIN)
+
+    OnActivityResult { _, payload ->
+      if (payload.requestCode != DELETE_REQUEST) return@OnActivityResult
+      val p = pendingDelete ?: return@OnActivityResult
+      pendingDelete = null
+      p.resolve(payload.resultCode == Activity.RESULT_OK)
     }
 
     /**

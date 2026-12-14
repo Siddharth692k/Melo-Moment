@@ -3,7 +3,7 @@ import { radius, space } from '@melo/design';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { FlatList, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '@/components/Icon';
 import { LockedTile } from '@/components/LockedTile';
@@ -13,6 +13,7 @@ import { NameDialog } from '@/components/NameDialog';
 import { SunMark } from '@/components/SunMark';
 import { IconButton, PrimaryButton, Text } from '@/components/ui';
 import { createCollection, type Collection } from '@/lib/collections';
+import { recoverWithDialogs } from '@/lib/recover';
 import type { StoredFile } from '@/lib/backend';
 import { IS_SUPPORTED, copyToCache, type Memory } from '@/lib/library';
 import { showDialog } from '@/components/Dialog';
@@ -109,6 +110,7 @@ export default function Home() {
             {today.length > 0 && <OnThisDay groups={today} />}
             <Collections collections={collections} favorites={favorites} onNew={() => setNaming(true)} />
             {library && library.plain.length > 0 && <WithoutSound photos={library.plain} />}
+            {library && maybeAfterReinstall(library.collections) && <AfterReinstall />}
             <Text variant="title" style={{ paddingHorizontal: SIDE }}>
               All memories
             </Text>
@@ -168,6 +170,47 @@ interface Cell {
   memory?: Memory;
   lockId?: string;
   memoryId?: string;
+}
+
+/** Collections (folders on the phone) that show no memories: likely right after a reinstall. */
+function maybeAfterReinstall(collections: Collection[]): boolean {
+  return Platform.OS === 'android' && collections.some((c) => !c.lockId && c.count === 0);
+}
+
+/** "Memories missing?": finds the ones from before reinstalling and brings them back. */
+function AfterReinstall() {
+  const { colors } = useTheme();
+  const [busy, setBusy] = useState(false);
+  const [hidden, setHidden] = useState(false);
+  if (hidden) return null;
+  return (
+    <View style={[styles.notice, { backgroundColor: colors.surface, borderColor: colors.border, marginHorizontal: SIDE }]}>
+      <Text variant="label">Memories missing?</Text>
+      <Text variant="caption" muted>
+        After reinstalling Melo Moment, Android hides the memories you made before from the app (they’re still in your
+        gallery). Melo Moment can bring them back.
+      </Text>
+      <View style={{ flexDirection: 'row', gap: space.lg, alignItems: 'center' }}>
+        <Text
+          variant="label"
+          color={colors.accentText}
+          accessibilityRole="button"
+          style={{ paddingVertical: space.xs }}
+          onPress={async () => {
+            if (busy) return;
+            setBusy(true);
+            await recoverWithDialogs(showDialog, refreshLibrary);
+            setBusy(false);
+          }}
+        >
+          {busy ? 'Looking…' : 'Find them'}
+        </Text>
+        <Text variant="label" muted accessibilityRole="button" style={{ paddingVertical: space.xs }} onPress={() => setHidden(true)}>
+          Not now
+        </Text>
+      </View>
+    </View>
+  );
 }
 
 /**
@@ -315,6 +358,7 @@ function OnThisDay({ groups }: { groups: ReturnType<typeof onThisDay<Memory>> })
 }
 
 const styles = StyleSheet.create({
+  notice: { borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth, padding: space.lg, gap: space.xs },
   fill: { flex: 1 },
   header: {
     flexDirection: 'row',

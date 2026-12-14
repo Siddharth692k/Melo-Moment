@@ -22,6 +22,7 @@ import { listMemories, readMemory, storeFor, type Memory } from './library';
 import { refreshLibrary } from './library-store';
 import { loadSettings } from './settings';
 import { privateDir } from './storage-paths';
+import { findOrphans } from './recover';
 import { listVault } from './vault';
 
 const ROOT = 'Melo Moment';
@@ -294,6 +295,12 @@ export async function restoreFromDrive(): Promise<DriveRestoreResult> {
       ...(await listMemories()).map((m) => m.id),
       ...listVault().flatMap((l) => l.items.map((i) => i.memoryId)),
     ]);
+    // Memories still in the gallery from before a reinstall (visible with photo permission):
+    // don't download them again; "Find memories from before reinstalling" brings them back.
+    for (const o of await findOrphans().catch(() => [])) {
+      const m = await readMemory({ uri: o.uri, name: o.name, folder: '' }).catch(() => null);
+      if (m) have.add(m.id);
+    }
     let added = 0;
     let n = 0;
     for (const { file, folder, parent } of found) {

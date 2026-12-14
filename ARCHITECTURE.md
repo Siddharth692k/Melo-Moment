@@ -228,6 +228,9 @@ PRIVATE APP AREA  (hidden from other apps)
 
 ---
 
+### Reinstalling (Android)
+Without photo permission an app only sees the MediaStore files it created. Uninstalling erases that ownership (`owner_package_name` becomes empty), so a reinstalled Melo Moment can't see its earlier memories, although they're still in Pictures › Melo Moment. **Find memories from before reinstalling** (Home notice when collections look empty, and Settings › Storage) asks for photo permission, lists the unowned files, copies each one (same bytes, so ids, favourites and locks still match), removes the old copies after Android's own delete confirmation, and gives the copies their original names (`src/lib/recover.ts`; native `deleteWithConsent`, `rename`). If the user declines, the copies are removed and nothing changes. Google Drive restore skips memories still on the phone this way, so nothing is downloaded twice.
+
 ## 5. Collections
 
 - A **collection** is a named group of memories. On disk it is **one folder** inside `Melo Moment/`. Memories not in any collection are "Unsorted" and sit at the top level.

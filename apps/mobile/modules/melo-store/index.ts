@@ -7,6 +7,8 @@ export interface MediaStoreEntry {
   relativePath: string;
   /** Seconds since 1970. */
   modified: number;
+  /** False for files from an earlier install (or another app): visible only with photo permission. */
+  owned?: boolean;
 }
 
 interface MeloStoreNative {
@@ -20,6 +22,9 @@ interface MeloStoreNative {
   remove(uri: string): Promise<boolean>;
   /** Best effort; false if Android doesn't allow it. */
   removeEmptyFolder(relativePath: string): Promise<boolean>;
+  rename?(uri: string, name: string): Promise<void>;
+  /** Deletes files this app doesn't own, after Android's confirmation dialog. True if allowed. */
+  deleteWithConsent?(uris: string[]): Promise<boolean>;
   /** Native PBKDF2-HMAC-SHA256 (much faster than JavaScript). */
   pbkdf2Sha256?(secret: Uint8Array, salt: Uint8Array, iterations: number, length: number): Promise<Uint8Array>;
 }

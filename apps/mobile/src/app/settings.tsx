@@ -20,6 +20,7 @@ import { AppLockConfirmSheet, AppLockSetupSheet } from '@/components/LockSheets'
 import { appLockStatus, removeAppLock, setAppLockEnabled, type AppLockStatus } from '@/lib/app-lock';
 import { biometricsAvailable, confirmWithBiometrics, forgetAllLockKeys } from '@/lib/biometrics';
 import { applyRotation } from '@/lib/rotation';
+import { askPhotoAccess, recoverWithDialogs } from '@/lib/recover';
 import { readable } from '@/theme/layout';
 import { useTheme } from '@/theme/theme';
 
@@ -34,7 +35,7 @@ export default function Settings() {
   const insets = useSafeAreaInsets();
   const library = useLibrary();
   const [use, setUse] = useState<(StorageUse & { memories: number }) | null>(null);
-  const [busy, setBusy] = useState<'clear' | 'backup' | 'restore' | null>(null);
+  const [busy, setBusy] = useState<'clear' | 'backup' | 'restore' | 'recover' | null>(null);
   const [version, setVersion] = useState(0);
   const memoriesKey = library?.memories.map((m) => m.file.uri).join('|') ?? '';
 
@@ -250,6 +251,17 @@ export default function Settings() {
               ))}
             </View>
             <PrimaryButton label="Clear cache" variant="secondary" busy={busy === 'clear'} onPress={onClearCache} />
+            <PrimaryButton
+              label="Find memories from before reinstalling"
+              variant="secondary"
+              busy={busy === 'recover'}
+              onPress={async () => {
+                setBusy('recover');
+                await recoverWithDialogs(showDialog, refreshLibrary);
+                setBusy(null);
+                setVersion((v) => v + 1);
+              }}
+            />
             <Text variant="caption" muted>
               Clearing the cache never deletes memories, locked memories or recordings. Open locked memories lock again.
             </Text>
@@ -515,6 +527,9 @@ function DriveSection() {
 
   async function restore() {
     try {
+      // With photo permission, memories still in the gallery from before a reinstall are
+      // recognised, so they aren't downloaded twice.
+      await askPhotoAccess().catch(() => false);
       const r = await restoreFromDrive();
       showDialog(
         'Restored from Google Drive',
