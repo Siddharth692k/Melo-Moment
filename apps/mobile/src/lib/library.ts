@@ -314,8 +314,18 @@ function mediaDirFor(memory: Memory): Directory {
   return d;
 }
 
+/**
+ * A short tag for this version of the memory's file. Each edit gets new cache file names,
+ * so a player never opens a path whose contents changed under it (Android's audio player
+ * can keep the old file loaded for a path, which left the player silent after an edit).
+ */
+function versionTag(memory: Memory): string {
+  const when = (memory.manifest.updatedAt ?? memory.manifest.createdAt).replace(/\D/g, '').slice(-14);
+  return `${when}${memory.trailerStart.toString(36)}`;
+}
+
 const cacheFileFor = (memory: Memory, trackId: string, mime: string) =>
-  new File(mediaDirFor(memory), `${memory.id}-${trackId}.${audioExtension(mime)}`);
+  new File(mediaDirFor(memory), `${memory.id}-${versionTag(memory)}-${trackId}.${audioExtension(mime)}`);
 
 /**
  * Copies one track's audio out of the Melo photo into the cache so the audio player
@@ -333,7 +343,8 @@ export async function extractTrack(memory: Memory, trackId: string): Promise<str
   return out.uri;
 }
 
-const photoCacheFor = (memory: Memory, photoId: string) => new File(mediaDirFor(memory), `${memory.id}-${photoId}.jpg`);
+const photoCacheFor = (memory: Memory, photoId: string) =>
+  new File(mediaDirFor(memory), `${memory.id}-${versionTag(memory)}-${photoId}.jpg`);
 
 /** All photos of a memory in slide order: the cover first, then the extra photos. */
 export function photoIds(memory: Memory): string[] {
@@ -357,14 +368,17 @@ export async function extractPhoto(memory: Memory, photoId: string): Promise<str
   return out.uri;
 }
 
+/** Removes every copy made for playing this memory (all versions). */
 export function clearPlaybackCache(memory: Memory): void {
-  for (const t of memory.manifest.tracks) {
-    const cached = cacheFileFor(memory, t.id, t.mime);
-    if (cached.exists) cached.delete();
-  }
-  for (const p of memory.manifest.photos) {
-    const cached = photoCacheFor(memory, p.id);
-    if (cached.exists) cached.delete();
+  const dir = mediaDirFor(memory);
+  for (const f of dir.list()) {
+    if (f instanceof File && f.name.startsWith(`${memory.id}-`)) {
+      try {
+        f.delete();
+      } catch (e) {
+        console.warn(`Couldn’t remove ${f.name}`, e);
+      }
+    }
   }
 }
 

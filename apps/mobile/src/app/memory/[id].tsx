@@ -42,6 +42,8 @@ export default function Player() {
   const side = centredInset(useWindowDimensions().width);
   const [sources, setSources] = useState<{
     memoryId: string;
+    /** The version (contentKey) these copies belong to. */
+    key: string;
     uris: Record<string, string>;
   } | null>(null);
   const [audioError, setAudioError] = useState(false);
@@ -85,7 +87,7 @@ export default function Player() {
     if (!m) return;
     let cancelled = false;
     Promise.all(m.manifest.tracks.map(async (t) => [t.id, await extractTrack(m, t.id)] as const)).then(
-      (pairs) => !cancelled && setSources({ memoryId: m.id, uris: Object.fromEntries(pairs) }),
+      (pairs) => !cancelled && setSources({ memoryId: m.id, key: contentKey, uris: Object.fromEntries(pairs) }),
       (e) => {
         console.warn(e);
         if (!cancelled) setAudioError(true);
@@ -98,23 +100,25 @@ export default function Player() {
   }, [memoryId, contentKey]);
 
   const tracks = useMemo<MixTrack[] | null>(() => {
-    if (!memory || !sources || sources.memoryId !== memory.id) return null;
+    // Only the copies of this version: after an edit the old ones are never played.
+    if (!memory || !sources || sources.memoryId !== memory.id || sources.key !== contentKey) return null;
     return memory.manifest.tracks.map((t) => ({
       ...t,
       uri: sources.uris[t.id]!,
     }));
-  }, [memory, sources]);
+  }, [memory, sources, contentKey]);
   const mix = useMixPlayer(tracks, sources ? `${contentKey}|${Object.values(sources.uris).join('|')}` : '');
   const playing = mix.state.playing;
 
-  // Start playing as soon as the audio is ready, once.
-  const started = useRef(false);
+  // Start playing as soon as the audio is ready: once per version of the memory, so it
+  // plays again after coming back from editing it.
+  const started = useRef<string | null>(null);
   useEffect(() => {
-    if (mix.state.ready && !started.current) {
-      started.current = true;
+    if (mix.state.ready && started.current !== contentKey) {
+      started.current = contentKey;
       mix.player?.play();
     }
-  }, [mix.state.ready, mix.player]);
+  }, [mix.state.ready, mix.player, contentKey]);
 
   // The sun turns like a record while playing.
   const turn = useSharedValue(0);
