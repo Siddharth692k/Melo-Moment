@@ -260,6 +260,9 @@ package name and signing key.
    Current state (project `melo-moment`): **In production** (published 15 Dec 2026). Home page
    `https://melo-moment.pages.dev/`, privacy policy `https://melo-moment.pages.dev/privacy`,
    authorised domain `melo-moment.pages.dev`. No logo uploaded (a logo would need Google review).
+   Android clients: **Melo Moment Android (release)**, SHA-1 of `keys/melo-release.jks`
+   `70:57:27:73:33:22:4D:A3:BC:90:5F:6A:3D:92:7E:DA:5D:1D:4C:4D` (the APKs shared on GitHub), and
+   **Melo Moment Android** with the debug key (test builds; delete it once only release APKs are used).
 6. **Clients** → **Create client** → type **Android**:
    - Package name: `com.melomoment.app`
    - SHA-1: the signing key of the APK you install. For `npm run build:apk` without an upload key
