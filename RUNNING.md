@@ -249,10 +249,13 @@ package name and signing key.
    - Audience **External**. Contact email: yours.
 4. **Data access** → **Add or remove scopes** → tick `.../auth/drive.file` → **Update** → **Save**.
 5. **Audience** → either
-   - **Publish app** (recommended): `drive.file` is a non-sensitive scope, so no Google review is
-     needed, and sign-ins don't expire; or
-   - stay in **Testing** and add your Gmail under **Test users** (Google then signs you out of
-     Drive backup every 7 days).
+   - stay in **Testing** and add your Gmail under **Test users** (Google then asks you to
+     reconnect Drive backup about every 7 days); or
+   - **Publish app**: `drive.file` is a non-sensitive scope, so no Google review is needed and
+     sign-ins don't expire. Google first wants **Branding** completed: an app home page and a
+     privacy policy page (public web links) on an authorised domain.
+
+   Current state (project `melo-moment`): **Testing**, with the owner's account as test user.
 6. **Clients** → **Create client** → type **Android**:
    - Package name: `com.melomoment.app`
    - SHA-1: the signing key of the APK you install. For `npm run build:apk` without an upload key
