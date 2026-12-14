@@ -13,7 +13,7 @@ import { clearCache, storageUse, type StorageUse } from '@/lib/cache';
 import { formatBytes } from '@/lib/format';
 import { IS_SUPPORTED } from '@/lib/library';
 import { refreshLibrary, relockAll, useLibrary } from '@/lib/library-store';
-import type { Appearance } from '@/lib/settings';
+import { AUTO_LOCK_CHOICES, loadSettings, saveSettings, type Appearance, type AutoLockMinutes } from '@/lib/settings';
 import { useTheme } from '@/theme/theme';
 
 const OPTIONS: { value: Appearance; label: string; detail: string }[] = [
@@ -94,6 +94,12 @@ export default function Settings() {
     }
   }
 
+  const [autoLock, setAutoLock] = useState<AutoLockMinutes>(() => loadSettings().autoLockMinutes);
+  function chooseAutoLock(m: AutoLockMinutes) {
+    setAutoLock(m);
+    saveSettings({ ...loadSettings(), autoLockMinutes: m });
+  }
+
   const summary = IS_SUPPORTED ? backupSummary() : { locks: 0, recordings: 0, bytes: 0 };
 
   return (
@@ -139,6 +145,43 @@ export default function Settings() {
             })}
           </View>
         </View>
+
+        {IS_SUPPORTED && (
+          <View style={{ gap: space.sm }}>
+            <Text variant="label" muted>
+              Lock open memories again
+            </Text>
+            <View accessibilityRole="radiogroup" style={[styles.group, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              {AUTO_LOCK_CHOICES.map((m, i) => {
+                const selected = autoLock === m;
+                const label = m === 0 ? 'Only when I leave the app' : `After ${m} ${m === 1 ? 'minute' : 'minutes'} without use`;
+                return (
+                  <Pressable
+                    key={m}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: selected }}
+                    accessibilityLabel={label}
+                    onPress={() => chooseAutoLock(m)}
+                    style={({ pressed }) => [
+                      styles.option,
+                      i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+                      { opacity: pressed ? 0.7 : 1 },
+                    ]}
+                  >
+                    <Text variant="label" style={{ flex: 1 }}>
+                      {label}
+                    </Text>
+                    {selected && <Icon name="check" size={22} color={colors.accentText} />}
+                  </Pressable>
+                );
+              })}
+            </View>
+            <Text variant="caption" muted>
+              Leaving the app always locks them. Sharing, deleting or taking a memory out of its lock always asks for your PIN,
+              pattern or password.
+            </Text>
+          </View>
+        )}
 
         {IS_SUPPORTED && (
           <View style={{ gap: space.sm }}>

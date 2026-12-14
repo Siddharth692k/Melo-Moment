@@ -10,7 +10,9 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AnimatedSplash } from '@/components/AnimatedSplash';
 import { DialogHost } from '@/components/Dialog';
-import { refreshLibrary, relockAll } from '@/lib/library-store';
+import { noteActivity, idleMs } from '@/lib/activity';
+import { hasOpenLocks, refreshLibrary, relockAll } from '@/lib/library-store';
+import { loadSettings } from '@/lib/settings';
 import { AppThemeProvider, useTheme } from '@/theme/theme';
 
 SplashScreen.preventAutoHideAsync();
@@ -31,9 +33,17 @@ export default function RootLayout() {
       // Leaving the app locks every locked memory again (ARCHITECTURE.md §6.3).
       else if (s === 'background') relockAll();
     });
+    // Auto-lock: open locked memories close after the idle time chosen in Settings.
+    const timer = setInterval(() => {
+      const minutes = loadSettings().autoLockMinutes;
+      if (minutes > 0 && hasOpenLocks() && idleMs() > minutes * 60_000) relockAll();
+    }, 15_000);
     // Memories should play even when the phone is on silent.
     setAudioModeAsync({ playsInSilentMode: true }).catch(() => {});
-    return () => sub.remove();
+    return () => {
+      sub.remove();
+      clearInterval(timer);
+    };
   }, []);
 
   if (!fontsLoaded && !fontError) return null; // the native splash stays up meanwhile
@@ -63,7 +73,8 @@ function App() {
     >
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
       {/* The animated splash's first frame equals the native splash, so hiding it on layout is seamless. */}
-      <View style={{ flex: 1 }} onLayout={() => SplashScreen.hide()}>
+      {/* Any touch in the app counts as activity for auto-lock. */}
+      <View style={{ flex: 1 }} onLayout={() => SplashScreen.hide()} onTouchStart={noteActivity}>
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
           <Stack.Screen name="index" />
           <Stack.Screen name="create" options={{ presentation: 'modal' }} />

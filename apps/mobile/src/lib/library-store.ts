@@ -205,6 +205,11 @@ export function forgetOpened(id: string): void {
 }
 
 /** Locks everything (app left the foreground) and refreshes so locked memories disappear. */
+/** True while any lock is open in this session. */
+export function hasOpenLocks(): boolean {
+  return (state?.openLocks.length ?? 0) > 0;
+}
+
 export function relockAll(): void {
   lockEverything();
   if (state && state.openLocks.length) refreshLibrary();

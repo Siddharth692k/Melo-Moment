@@ -2,6 +2,7 @@
 // plays its trimmed part, and gets its volume from the shared timeline maths
 // (fades, and the song lowered while a voice note plays). Same rules as the MP4 export.
 
+import { noteActivity } from './activity';
 import { gainAt, mixDurationMs, sourcePositionMs, trackEndMs, type TimelineTrack } from '@melo/core';
 import { createAudioPlayer, type AudioPlayer } from 'expo-audio';
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
@@ -191,6 +192,7 @@ export class MixPlayer {
       }
     }
     this.set({ positionMs: t });
+    noteActivity(); // watching a memory play isn't being idle (auto-lock)
   }
 
   private set(patch: Partial<MixState>): void {

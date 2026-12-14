@@ -35,6 +35,7 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { backend, type StoredFile } from './backend';
 import { phoneCrypto } from './crypto-adapter';
 import { readMemory, storeFor, type Memory } from './library';
+import { noteActivity } from './activity';
 import { privateDir } from './storage-paths';
 
 export type LockTarget = LockFile['target'];
@@ -309,6 +310,7 @@ async function finishUnlock(lockId: string, attempt: () => Promise<Uint8Array>):
   if (wait > 0) return { ok: false, reason: 'wrong', message: 'Too many tries. Wait a moment.', waitMs: wait };
   try {
     keys.set(lockId, await attempt());
+    noteActivity(); // the auto-lock timer starts from the unlock
     writeJson(attemptsFile(lockId), { failed: 0, lastAt: 0 });
     return { ok: true };
   } catch (e) {

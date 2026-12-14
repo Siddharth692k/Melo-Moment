@@ -46,6 +46,9 @@ export default function Player() {
   const [locking, setLocking] = useState(false);
   const [saving, setSaving] = useState(false);
   const [reopening, setReopening] = useState(false);
+  // Risky actions on a locked memory (share, delete, take it out of its lock) ask for the
+  // PIN, pattern or password again, even while it's open.
+  const [guard, setGuard] = useState<{ lockId: string; title: string; run(): Promise<void> | void } | null>(null);
   // Asking for a lock's secret before removing it, or before moving into a locked collection.
   const [confirming, setConfirming] = useState<{ lockId: string; then: 'remove' } | { lockId: string; then: 'move'; folder: string } | null>(null);
   // Tap the photo to hide the controls for a full-screen view.
@@ -242,7 +245,7 @@ export default function Player() {
         'The copy you share isn’t locked: anyone who gets it can see the photo and hear its sound.',
         [
           { text: 'Cancel', style: 'cancel' },
-          { text: 'Share', onPress: go },
+          { text: 'Share', onPress: () => setGuard({ lockId: locked.lockId, title: 'Confirm to share', run: go }) },
         ],
       );
     } else if (!loadSettings().shareTipSeen) {
@@ -285,14 +288,19 @@ export default function Player() {
             { text: 'Cancel', style: 'cancel' },
             {
               text: 'Move',
-              onPress: async () => {
-                try {
-                  await moveLockedItem(memory!.lock!.item, folder);
-                  await refreshLibrary();
-                } catch (e) {
-                  showDialog('Couldn’t move the memory', e instanceof Error ? e.message : String(e));
-                }
-              },
+              onPress: () =>
+                setGuard({
+                  lockId: memory!.lock!.lockId,
+                  title: 'Confirm to remove its lock',
+                  run: async () => {
+                    try {
+                      await moveLockedItem(memory!.lock!.item, folder);
+                      await refreshLibrary();
+                    } catch (e) {
+                      showDialog('Couldn’t move the memory', e instanceof Error ? e.message : String(e));
+                    }
+                  },
+                }),
             },
           ]);
           return;
@@ -313,16 +321,20 @@ export default function Player() {
       {
         text: 'Delete',
         style: 'destructive',
-        onPress: async () => {
-          mix.player?.pause();
-          try {
-            if (locked) deleteLockedItem(locked.item);
-            else await deleteMemory(memory!);
-            await refreshLibrary();
-            router.back();
-          } catch (e) {
-            showDialog('Couldn’t delete the memory', e instanceof Error ? e.message : String(e));
-          }
+        onPress: () => {
+          const run = async () => {
+            mix.player?.pause();
+            try {
+              if (locked) deleteLockedItem(locked.item);
+              else await deleteMemory(memory!);
+              await refreshLibrary();
+              router.back();
+            } catch (e) {
+              showDialog('Couldn’t delete the memory', e instanceof Error ? e.message : String(e));
+            }
+          };
+          if (locked) setGuard({ lockId: locked.lockId, title: 'Confirm to delete', run });
+          else run();
         },
       },
     ]);
@@ -503,6 +515,17 @@ export default function Player() {
           await lockMemory(memory, lockId);
           // The memory is locked now; it's no longer viewable without the secret.
           router.back();
+        }}
+      />
+      <UnlockSheet
+        visible={guard !== null}
+        lockId={guard?.lockId ?? null}
+        title={guard?.title ?? ''}
+        onClose={() => setGuard(null)}
+        onUnlocked={() => {
+          const g = guard;
+          setGuard(null);
+          void g?.run();
         }}
       />
       <UnlockSheet

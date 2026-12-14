@@ -316,7 +316,8 @@ There is no server, so **nobody can reset a forgotten lock**, not even us. To pr
   - New memories saved into a locked collection go straight to the vault; if it's closed, the app asks to unlock it first.
   - Renaming or deleting a collection that holds locked memories is blocked until they're unlocked or moved.
   - **Backup** (Settings › Backup): one `.melobackup` file with the vault (still encrypted) and saved recordings, shared to Drive/Files; **Restore** adds missing locks and recordings and never overwrites. Format in `packages/core/src/vault/backup.ts`.
-  - Everything locks again when the app goes to the background.
+  - Everything locks again when the app goes to the background, and after a few idle minutes (Settings: 1, 5 (default) or 15 minutes, or only when leaving the app). Touches and playing count as activity.
+  - Unlock once to view and edit. Actions that weaken protection or can't be undone ask for the secret again even while open: remove lock, share, delete, and moving out of a locked collection.
 - **Crypto on the phone** (`apps/mobile/src/lib/crypto-adapter.ts`):
   - AES-256-GCM from `expo-crypto` (native).
   - PBKDF2-SHA256 at 120,000 rounds, computed natively in Kotlin (`modules/melo-store`), checked against RFC 7914 vectors and, at each launch, against the JavaScript version (used instead on any mismatch, and on iOS).

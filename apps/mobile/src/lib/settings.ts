@@ -8,9 +8,14 @@ export interface Settings {
   appearance: Appearance;
   /** The "how to keep the song when sharing" tip has been shown. */
   shareTipSeen: boolean;
+  /** Open locked memories lock again after this many idle minutes (0 = only when leaving the app). */
+  autoLockMinutes: AutoLockMinutes;
 }
 
-const DEFAULTS: Settings = { appearance: 'system', shareTipSeen: false };
+export type AutoLockMinutes = 0 | 1 | 5 | 15;
+export const AUTO_LOCK_CHOICES: AutoLockMinutes[] = [1, 5, 15, 0];
+
+const DEFAULTS: Settings = { appearance: 'system', shareTipSeen: false, autoLockMinutes: 5 };
 
 function settingsFile(): File {
   return new File(privateDir(), 'settings.json');
@@ -25,6 +30,9 @@ export function loadSettings(): Settings {
     return {
       appearance: raw.appearance === 'light' || raw.appearance === 'dark' ? raw.appearance : 'system',
       shareTipSeen: raw.shareTipSeen === true,
+      autoLockMinutes: AUTO_LOCK_CHOICES.includes(raw.autoLockMinutes as AutoLockMinutes)
+        ? (raw.autoLockMinutes as AutoLockMinutes)
+        : DEFAULTS.autoLockMinutes,
     };
   } catch {
     return DEFAULTS;
