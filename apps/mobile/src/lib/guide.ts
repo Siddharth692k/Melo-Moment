@@ -68,6 +68,7 @@ export const GUIDE: GuideStep[] = [
       'Locked memories disappear from your gallery and are encrypted on this phone.',
       'They lock again when you leave the app, or after a few idle minutes (change this in Settings).',
       'Sharing, deleting or removing a lock always asks for your PIN again.',
+      'With fingerprint unlock on (Settings › Security), a memory you opened once with its PIN opens with your fingerprint.',
     ],
   },
   {
@@ -84,9 +85,11 @@ export const GUIDE: GuideStep[] = [
   {
     icon: 'settings',
     title: 'Settings and backup',
-    summary: 'Back up locked memories, free up space, and come back to this guide any time from Settings.',
+    summary: 'App lock, fingerprint, Google Drive backup, storage and screen rotation, and this guide any time.',
     how: [
       'Back up: saves locked memories and recordings to one file you can keep on Drive. Uninstalling the app deletes them otherwise.',
+      'Security: an app lock (PIN, pattern or password) to open Melo Moment, and fingerprint unlock.',
+      'Google Drive backup: keep a copy of every memory in your own Drive, and restore it on a new phone.',
       'Storage: see how much space the app uses, and clear the cache.',
       'How to use: this guide, whenever you need it.',
     ],

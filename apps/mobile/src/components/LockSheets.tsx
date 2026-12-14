@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { checkAppLock, setAppLock } from '@/lib/app-lock';
+import { biometricsAvailable, biometricsOn, confirmWithBiometrics } from '@/lib/biometrics';
 import { refreshLibrary } from '@/lib/library-store';
 import {
   changeSecretFor,
@@ -14,6 +16,8 @@ import {
   makeNewRecoveryCode,
   markRecoveryChecked,
   recoveryCheckDue,
+  canUseBiometrics,
+  unlockWithBiometrics,
   unlockWith,
   unlockWithCode,
   type LockTarget,
@@ -449,6 +453,26 @@ function UnlockFlow({ lockId, onUnlocked }: { lockId: string; onUnlocked(): void
   // Opened with the recovery code, or time to check the code: one more step before opening.
   const [after, setAfter] = useState<'code' | 'check' | null>(null);
 
+  // Fingerprint: offered (and asked for straight away) when this lock was opened with its
+  // secret before and the setting is on.
+  const [fingerprint, setFingerprint] = useState(false);
+  async function tryFingerprint() {
+    if (await unlockWithBiometrics(lockId)) onUnlocked();
+  }
+  useEffect(() => {
+    let cancelled = false;
+    canUseBiometrics(lockId).then((ok) => {
+      if (cancelled || !ok) return;
+      setFingerprint(true);
+      void tryFingerprint();
+    });
+    return () => {
+      cancelled = true;
+    };
+    // Once, when the sheet opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lockId]);
+
   async function run(p: Promise<Awaited<ReturnType<typeof unlockWith>>>) {
     setBusy(true);
     const r = await p.finally(() => setBusy(false));
@@ -504,6 +528,15 @@ function UnlockFlow({ lockId, onUnlocked }: { lockId: string; onUnlocked(): void
       )}
       {busy ? <ActivityIndicator color={colors.accentText} style={{ height: 22 }} /> : <Message text={status} />}
 
+      {fingerprint && (
+        <Pressable accessibilityRole="button" onPress={tryFingerprint} style={styles.fingerprint}>
+          <Icon name="fingerprint" size={22} color={colors.accentText} />
+          <Text variant="label" color={colors.accentText}>
+            Use fingerprint
+          </Text>
+        </Pressable>
+      )}
+
       <Pressable
         accessibilityRole="button"
         onPress={() => {
@@ -541,6 +574,7 @@ function Message({ text }: { text: string | null }) {
 }
 
 const styles = StyleSheet.create({
+  fingerprint: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 44 },
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.xl },
   heading: { alignItems: 'center', gap: space.xs },
   centerText: { textAlign: 'center' },
@@ -553,3 +587,172 @@ const styles = StyleSheet.create({
   box: { width: 24, height: 24, borderRadius: 6, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   codeInput: { borderWidth: 1, borderRadius: radius.card, paddingHorizontal: space.lg, paddingVertical: space.md, textAlign: 'center' },
 });
+
+// ---- App lock -------------------------------------------------------------------------
+
+type NewSecretStep = { step: 'kind' } | { step: 'enter'; kind: LockKind } | { step: 'confirm'; kind: LockKind; first: SecretValue };
+
+/** Choose pattern / PIN / password and enter it twice. Calls onChosen with the result. */
+function NewSecretFlow({ intro, onChosen }: { intro: string; onChosen(kind: LockKind, value: SecretValue): Promise<void> }) {
+  const { colors } = useTheme();
+  const [s, setS] = useState<NewSecretStep>({ step: 'kind' });
+  const [error, setError] = useState<string | null>(null);
+
+  if (s.step === 'kind') {
+    return (
+      <View style={{ gap: space.md }}>
+        <Text muted>{intro}</Text>
+        {KINDS.map((k) => (
+          <Pressable
+            key={k.kind}
+            accessibilityRole="button"
+            onPress={() => setS({ step: 'enter', kind: k.kind })}
+            style={({ pressed }) => [styles.choice, { backgroundColor: colors.surface, borderColor: colors.border, opacity: pressed ? 0.7 : 1 }]}
+          >
+            <View style={{ flex: 1 }}>
+              <Text variant="label">{k.label}</Text>
+              <Text variant="caption" muted>
+                {k.detail}
+              </Text>
+            </View>
+            <Icon name="chevron" size={20} color={colors.textMuted} />
+          </Pressable>
+        ))}
+      </View>
+    );
+  }
+  const k = KINDS.find((x) => x.kind === s.kind)!;
+  const kindLabel = k.kind === 'pin' ? 'PIN' : k.label.toLowerCase();
+  return (
+    <View style={styles.centered}>
+      <LockBadge />
+      <View style={styles.heading}>
+        <Text variant="heading" style={styles.centerText}>
+          {s.step === 'enter' ? `Choose a ${kindLabel}` : `Enter your ${kindLabel} again`}
+        </Text>
+        <Text muted style={styles.centerText}>
+          {s.step === 'enter' ? k.detail : 'To make sure it’s right'}
+        </Text>
+      </View>
+      <SecretEntry
+        key={s.step}
+        kind={s.kind}
+        error={!!error}
+        submitLabel={s.step === 'enter' ? 'Next' : 'Confirm'}
+        onSubmit={async (v) => {
+          setError(null);
+          if (s.step === 'enter') {
+            const rule = ruleProblem(s.kind, v);
+            if (rule) return setError(rule);
+            return setS({ step: 'confirm', kind: s.kind, first: v });
+          }
+          if (!same(v, s.first)) {
+            setError('That doesn’t match. Start again.');
+            return setS({ step: 'enter', kind: s.kind });
+          }
+          try {
+            await onChosen(s.kind, v);
+          } catch (e) {
+            setError(e instanceof Error ? e.message : String(e));
+            setS({ step: 'enter', kind: s.kind });
+          }
+        }}
+      />
+      <Message text={error} />
+    </View>
+  );
+}
+
+/** Settings › App lock › Set: choose the app's PIN, pattern or password. */
+export function AppLockSetupSheet({ visible, onClose, onDone }: { visible: boolean; onClose(): void; onDone(): void }) {
+  return (
+    <Sheet visible={visible} onClose={onClose} title="App lock">
+      {visible && (
+        <NewSecretFlow
+          intro="Choose how to open Melo Moment. If you forget it and have no fingerprint set up, only clearing the app’s data resets it, which deletes locked memories and recordings, so pick something you’ll remember."
+          onChosen={async (kind, value) => {
+            await setAppLock(kind, value as never);
+            onDone();
+          }}
+        />
+      )}
+    </Sheet>
+  );
+}
+
+/**
+ * Asks for the app lock (secret, or fingerprint when that's on). Used by the lock screen
+ * and to confirm turning the app lock off, changing it or removing it.
+ */
+export function AppLockPrompt({ kind, onPassed, autoFingerprint = true }: { kind: LockKind; onPassed(): void; autoFingerprint?: boolean }) {
+  const { colors } = useTheme();
+  const [message, setMessage] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [fingerprint, setFingerprint] = useState(false);
+
+  async function tryFingerprint() {
+    if (await confirmWithBiometrics('Open Melo Moment')) onPassed();
+  }
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const ok = biometricsOn() && (await biometricsAvailable());
+      if (cancelled || !ok) return;
+      setFingerprint(true);
+      if (autoFingerprint) void tryFingerprint();
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // Once, when shown.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const label = kind === 'pin' ? 'Enter your PIN' : kind === 'pattern' ? 'Draw your pattern' : 'Enter your password';
+  return (
+    <View style={styles.centered}>
+      <LockBadge />
+      <View style={styles.heading}>
+        <Text variant="heading" style={styles.centerText}>
+          {label}
+        </Text>
+        <Text muted style={styles.centerText}>
+          Melo Moment is locked.
+        </Text>
+      </View>
+      <SecretEntry
+        key={attempt}
+        kind={kind}
+        error={!!message}
+        disabled={busy}
+        submitLabel="Unlock"
+        onSubmit={async (v) => {
+          setBusy(true);
+          const r = await checkAppLock(v as never).finally(() => setBusy(false));
+          if (r.ok) return onPassed();
+          setMessage(r.message);
+          setAttempt((a) => a + 1);
+        }}
+      />
+      {busy ? <ActivityIndicator color={colors.accentText} style={{ height: 22 }} /> : <Message text={message} />}
+      {fingerprint && (
+        <Pressable accessibilityRole="button" onPress={tryFingerprint} style={styles.fingerprint}>
+          <Icon name="fingerprint" size={22} color={colors.accentText} />
+          <Text variant="label" color={colors.accentText}>
+            Use fingerprint
+          </Text>
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+/** A sheet that asks for the app lock, then calls onPassed. */
+export function AppLockConfirmSheet({ visible, kind, title, onClose, onPassed }: { visible: boolean; kind: LockKind | null; title: string; onClose(): void; onPassed(): void }) {
+  return (
+    <Sheet visible={visible && !!kind} onClose={onClose} title={title}>
+      {visible && kind && <AppLockPrompt kind={kind} onPassed={onPassed} />}
+    </Sheet>
+  );
+}

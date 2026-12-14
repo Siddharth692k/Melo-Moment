@@ -16,12 +16,18 @@ export interface Settings {
   driveAuto: boolean;
   /** Google Drive: automatic backups only on Wi-Fi. */
   driveWifiOnly: boolean;
+  /** Open locks and the app lock with the phone's fingerprint (or face) as well. */
+  biometricUnlock: boolean;
+  /** Screen rotation: phones upright and tablets free ('device'), always free, or always upright. */
+  rotation: Rotation;
 }
+
+export type Rotation = 'device' | 'auto' | 'portrait';
 
 export type AutoLockMinutes = 0 | 1 | 5 | 15;
 export const AUTO_LOCK_CHOICES: AutoLockMinutes[] = [1, 5, 15, 0];
 
-const DEFAULTS: Settings = { appearance: 'system', shareTipSeen: false, autoLockMinutes: 5, tourSeen: false, driveAuto: true, driveWifiOnly: true };
+const DEFAULTS: Settings = { appearance: 'system', shareTipSeen: false, autoLockMinutes: 5, tourSeen: false, driveAuto: true, driveWifiOnly: true, biometricUnlock: false, rotation: 'device' };
 
 function settingsFile(): File {
   return new File(privateDir(), 'settings.json');
@@ -42,6 +48,8 @@ export function loadSettings(): Settings {
       tourSeen: raw.tourSeen === true,
       driveAuto: raw.driveAuto !== false,
       driveWifiOnly: raw.driveWifiOnly !== false,
+      biometricUnlock: raw.biometricUnlock === true,
+      rotation: raw.rotation === 'auto' || raw.rotation === 'portrait' ? raw.rotation : 'device',
     };
   } catch {
     return DEFAULTS;

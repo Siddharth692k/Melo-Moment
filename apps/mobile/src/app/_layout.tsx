@@ -5,26 +5,26 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider, router } from 'expo-rout
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { Dimensions, AppState, View } from 'react-native';
+import { AppState, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AnimatedSplash } from '@/components/AnimatedSplash';
 import { DialogHost } from '@/components/Dialog';
 import { noteActivity, idleMs } from '@/lib/activity';
 import { hasOpenLocks, refreshLibrary, relockAll } from '@/lib/library-store';
-import * as ScreenOrientation from 'expo-screen-orientation';
+import { AppLockGate } from '@/components/AppLockGate';
+import { lockAppIfOn } from '@/lib/app-lock';
 import { maybeAutoBackup } from '@/lib/drive-backup';
-import { isPhoneSize } from '@/theme/layout';
+import { applyRotation } from '@/lib/rotation';
 import { loadSettings } from '@/lib/settings';
 import { AppThemeProvider, useTheme } from '@/theme/theme';
 
 SplashScreen.preventAutoHideAsync();
 
-// Phones stay upright; tablets (and unfolded foldables) can turn to landscape.
-{
-  const { width, height } = Dimensions.get('screen');
-  if (isPhoneSize(width, height)) ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
-}
+// Screen rotation as chosen in Settings (by default phones upright, tablets free).
+applyRotation(loadSettings().rotation);
+// The app lock (if set and on) closes the app until it's unlocked.
+void lockAppIfOn();
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
@@ -36,6 +36,7 @@ export default function RootLayout() {
 
   useEffect(() => {
     refreshLibrary();
+    let leftAt = 0;
     // Pick up changes made in a file manager while the app was in the background.
     const sub = AppState.addEventListener('change', (s) => {
       if (s === 'active') {
@@ -43,7 +44,14 @@ export default function RootLayout() {
         setTimeout(() => void maybeAutoBackup(), 10_000);
       }
       // Leaving the app locks every locked memory again (ARCHITECTURE.md §6.3).
-      else if (s === 'background') relockAll();
+      else if (s === 'background') {
+        relockAll();
+        leftAt = Date.now();
+      }
+      // The app lock closes after more than 30 s away: picking a photo or a song, signing
+      // in to Google or sharing also leave the app for a moment, and shouldn't ask again.
+      if (s === 'active' && leftAt && Date.now() - leftAt > 30_000) void lockAppIfOn();
+      if (s === 'active') leftAt = 0;
     });
     // Google Drive: the daily automatic backup, a little after start-up.
     const firstBackup = setTimeout(() => void maybeAutoBackup(), 15_000);
@@ -108,6 +116,7 @@ function App() {
           <Stack.Screen name="guide" />
         </Stack>
         <DialogHost />
+        <AppLockGate />
         {!splashDone && <AnimatedSplash scheme={scheme} onDone={() => setSplashDone(true)} />}
       </View>
     </ThemeProvider>

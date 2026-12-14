@@ -15,7 +15,11 @@ import { clearCache, storageUse, type StorageUse } from '@/lib/cache';
 import { formatBytes } from '@/lib/format';
 import { IS_SUPPORTED } from '@/lib/library';
 import { refreshLibrary, relockAll, useLibrary } from '@/lib/library-store';
-import { AUTO_LOCK_CHOICES, loadSettings, saveSettings, type Appearance, type AutoLockMinutes } from '@/lib/settings';
+import { AUTO_LOCK_CHOICES, loadSettings, saveSettings, type Appearance, type AutoLockMinutes, type Rotation } from '@/lib/settings';
+import { AppLockConfirmSheet, AppLockSetupSheet } from '@/components/LockSheets';
+import { appLockStatus, removeAppLock, setAppLockEnabled, type AppLockStatus } from '@/lib/app-lock';
+import { biometricsAvailable, confirmWithBiometrics, forgetAllLockKeys } from '@/lib/biometrics';
+import { applyRotation } from '@/lib/rotation';
 import { readable } from '@/theme/layout';
 import { useTheme } from '@/theme/theme';
 
@@ -168,6 +172,10 @@ export default function Settings() {
           </Pressable>
         </View>
 
+        {IS_SUPPORTED && <SecuritySection />}
+
+        <RotationSection />
+
         {IS_SUPPORTED && (
           <View style={{ gap: space.sm }}>
             <Text variant="label" muted>
@@ -273,6 +281,171 @@ export default function Settings() {
           </Text>
         </View>
       </ScrollView>
+    </View>
+  );
+}
+
+/** Settings › Security: app lock (set, on/off, change, remove) and fingerprint unlock. */
+function SecuritySection() {
+  const { colors } = useTheme();
+  const [status, setStatus] = useState<AppLockStatus | null>(null);
+  const [setting, setSetting] = useState(false);
+  const [confirm, setConfirm] = useState<{ title: string; then(): Promise<void> | void } | null>(null);
+  const [bioAvailable, setBioAvailable] = useState(false);
+  const [bio, setBio] = useState(() => loadSettings().biometricUnlock);
+
+  const reload = () => appLockStatus().then(setStatus);
+  useEffect(() => {
+    void reload();
+    biometricsAvailable().then(setBioAvailable);
+  }, []);
+
+  async function toggleBio(on: boolean) {
+    if (on && !(await confirmWithBiometrics('Turn on fingerprint unlock'))) return;
+    saveSettings({ ...loadSettings(), biometricUnlock: on });
+    setBio(on);
+    if (!on) await forgetAllLockKeys();
+  }
+
+  const lock = status?.set ? status : null;
+  return (
+    <View style={{ gap: space.sm }}>
+      <Text variant="label" muted>
+        Security
+      </Text>
+      <View style={[styles.group, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        {lock ? (
+          <ToggleRow
+            first
+            label="App lock"
+            detail={`Ask for your ${lock.kind === 'pin' ? 'PIN' : lock.kind} to open Melo Moment`}
+            value={lock.enabled}
+            onChange={(v) =>
+              v
+                ? setAppLockEnabled(true).then(reload)
+                : setConfirm({ title: 'Turn off app lock', then: () => setAppLockEnabled(false).then(reload) })
+            }
+          />
+        ) : (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setSetting(true)}
+            style={({ pressed }) => [styles.option, { opacity: pressed ? 0.7 : 1 }]}
+          >
+            <View style={{ flex: 1 }}>
+              <Text variant="label">Set app lock</Text>
+              <Text variant="caption" muted>
+                A PIN, pattern or password to open Melo Moment
+              </Text>
+            </View>
+            <Icon name="chevron" size={20} color={colors.textMuted} />
+          </Pressable>
+        )}
+        {bioAvailable && (
+          <ToggleRow
+            label="Unlock with fingerprint"
+            detail="For the app lock and locked memories, on this phone"
+            value={bio}
+            onChange={toggleBio}
+          />
+        )}
+      </View>
+      {lock && (
+        <View style={{ flexDirection: 'row', gap: space.lg }}>
+          <Text
+            variant="label"
+            color={colors.accentText}
+            accessibilityRole="button"
+            style={{ paddingVertical: space.sm }}
+            onPress={() => setConfirm({ title: 'Change app lock', then: () => setSetting(true) })}
+          >
+            Change app lock
+          </Text>
+          <Text
+            variant="label"
+            color={colors.alert}
+            accessibilityRole="button"
+            style={{ paddingVertical: space.sm }}
+            onPress={() => setConfirm({ title: 'Remove app lock', then: () => removeAppLock().then(reload) })}
+          >
+            Remove app lock
+          </Text>
+        </View>
+      )}
+      <Text variant="caption" muted>
+        The app lock asks when you open Melo Moment and when you come back after more than 30 seconds. With fingerprint unlock,
+        a locked memory opens with your fingerprint after you’ve opened it once with its PIN.
+      </Text>
+      <AppLockSetupSheet
+        visible={setting}
+        onClose={() => setSetting(false)}
+        onDone={() => {
+          setSetting(false);
+          void reload();
+        }}
+      />
+      <AppLockConfirmSheet
+        visible={confirm !== null}
+        kind={lock?.kind ?? null}
+        title={confirm?.title ?? ''}
+        onClose={() => setConfirm(null)}
+        onPassed={() => {
+          const c = confirm;
+          setConfirm(null);
+          void c?.then();
+        }}
+      />
+    </View>
+  );
+}
+
+const ROTATIONS: { value: Rotation; label: string; detail: string }[] = [
+  { value: 'device', label: 'Automatic', detail: 'Phones stay upright; tablets turn' },
+  { value: 'auto', label: 'Always turn', detail: 'Follows how you hold the device' },
+  { value: 'portrait', label: 'Always upright', detail: 'Never turns sideways' },
+];
+
+/** Settings › Screen rotation. */
+function RotationSection() {
+  const { colors } = useTheme();
+  const [rotation, setRotation] = useState<Rotation>(() => loadSettings().rotation);
+  function choose(r: Rotation) {
+    setRotation(r);
+    saveSettings({ ...loadSettings(), rotation: r });
+    applyRotation(r);
+  }
+  return (
+    <View style={{ gap: space.sm }}>
+      <Text variant="label" muted>
+        Screen rotation
+      </Text>
+      <View accessibilityRole="radiogroup" style={[styles.group, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        {ROTATIONS.map((o, i) => {
+          const selected = rotation === o.value;
+          return (
+            <Pressable
+              key={o.value}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: selected }}
+              accessibilityLabel={`${o.label}. ${o.detail}`}
+              onPress={() => choose(o.value)}
+              style={({ pressed }) => [
+                styles.option,
+                i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+                { opacity: pressed ? 0.7 : 1 },
+              ]}
+            >
+              <View style={{ flex: 1 }}>
+                <Text variant="label">{o.label}</Text>
+                <Text variant="caption" muted>
+                  {o.detail}
+                </Text>
+              </View>
+              {selected && <Icon name="check" size={22} color={colors.accentText} />}
+            </Pressable>
+          );
+        })}
+      </View>
     </View>
   );
 }
@@ -422,7 +595,22 @@ function DriveSection() {
 }
 
 /** A setting that is on or off. */
-function ToggleRow({ label, detail, value, onChange, disabled }: { label: string; detail: string; value: boolean; onChange(v: boolean): void; disabled?: boolean }) {
+function ToggleRow({
+  label,
+  detail,
+  value,
+  onChange,
+  disabled,
+  first,
+}: {
+  label: string;
+  detail: string;
+  value: boolean;
+  onChange(v: boolean): void;
+  disabled?: boolean;
+  /** The first row of a group has no line above it. */
+  first?: boolean;
+}) {
   const { colors } = useTheme();
   return (
     <Pressable
@@ -433,7 +621,8 @@ function ToggleRow({ label, detail, value, onChange, disabled }: { label: string
       onPress={() => onChange(!value)}
       style={({ pressed }) => [
         styles.option,
-        { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, opacity: disabled ? 0.45 : pressed ? 0.7 : 1 },
+        !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+        { opacity: disabled ? 0.45 : pressed ? 0.7 : 1 },
       ]}
     >
       <View style={{ flex: 1 }}>

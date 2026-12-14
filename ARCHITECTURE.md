@@ -323,9 +323,9 @@ There is no server, so **nobody can reset a forgotten lock**, not even us. To pr
   - PBKDF2-SHA256 at 120,000 rounds, computed natively in Kotlin (`modules/melo-store`), checked against RFC 7914 vectors and, at each launch, against the JavaScript version (used instead on any mismatch, and on iOS).
   - A random device key in `expo-secure-store` (Android Keystore / iOS Keychain, "this device only"). A lock from another phone reports "use your recovery code" instead of counting a wrong try.
 - **Playing an unlocked memory:** it's decrypted into the app's private cache (other apps can't read it) and deleted when the app locks again. This is so the image and audio players can open it as a file.
+- **App lock** (Settings › Security): a PIN, pattern or password to open the app, asked at start and after more than 30 s away (shorter trips, like picking a photo, don't count). Only a PBKDF2 check value is stored, in secure storage. It can be turned off (kept), changed or removed; each asks for it first. It guards the screens; locked memories keep their own encryption.
+- **Fingerprint unlock** (Settings › Security, off by default): once a lock has been opened with its secret, its key is kept in secure storage ("this device only") and released after a biometric check (`expo-local-authentication`, no device-PIN fallback). Also opens the app lock. Turning it off deletes every kept key; removing a lock deletes its key.
 - **Not yet:**
-  - fingerprint / face unlock
-  - app lock
   - renaming a locked collection
 
 ### 6.7 On this day and locked memories

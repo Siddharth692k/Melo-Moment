@@ -36,6 +36,7 @@ import { backend, type StoredFile } from './backend';
 import { phoneCrypto } from './crypto-adapter';
 import { readMemory, storeFor, type Memory } from './library';
 import { noteActivity } from './activity';
+import { forgetLockKey, lockKeyWithBiometrics, rememberLockKey } from './biometrics';
 import { privateDir } from './storage-paths';
 
 export type LockTarget = LockFile['target'];
@@ -193,6 +194,7 @@ export async function createLockFor(target: LockTarget, kind: LockKind, input: S
   writeJson(lockFile(lockId), lock);
   keys.set(lockId, lockKey);
   settingUp.add(lockId);
+  rememberLockKey(lockId, lockKey).catch(() => {});
   return { lockId, recoveryCode };
 }
 
@@ -309,8 +311,11 @@ async function finishUnlock(lockId: string, attempt: () => Promise<Uint8Array>):
   const wait = waitRemainingMs(lockId);
   if (wait > 0) return { ok: false, reason: 'wrong', message: 'Too many tries. Wait a moment.', waitMs: wait };
   try {
-    keys.set(lockId, await attempt());
+    const key = await attempt();
+    keys.set(lockId, key);
     noteActivity(); // the auto-lock timer starts from the unlock
+    // Fingerprint unlock next time (only if that setting is on).
+    rememberLockKey(lockId, key).catch((e) => console.warn('Couldn’t keep the key for fingerprint unlock', e));
     writeJson(attemptsFile(lockId), { failed: 0, lastAt: 0 });
     return { ok: true };
   } catch (e) {
@@ -336,6 +341,18 @@ export async function unlockWith(lockId: string, input: SecretInput): Promise<Un
   }
   return finishUnlock(lockId, () => unlockLockFile(phoneCrypto, lock, secret));
 }
+
+/** Opens a lock with the fingerprint, if it was opened with its secret before. */
+export async function unlockWithBiometrics(lockId: string): Promise<boolean> {
+  const key = await lockKeyWithBiometrics(lockId);
+  if (!key) return false;
+  keys.set(lockId, key);
+  noteActivity();
+  writeJson(attemptsFile(lockId), { failed: 0, lastAt: 0 });
+  return true;
+}
+
+export { hasLockKey as canUseBiometrics } from './biometrics';
 
 export async function unlockWithCode(lockId: string, code: string): Promise<UnlockResult> {
   const lock = readLock(lockId);
@@ -407,6 +424,7 @@ export function deleteLockedItem(item: LockedItem): void {
     const d = lockDir(item.lockId);
     if (d.exists) d.delete();
     keys.delete(item.lockId);
+    forgetLockKey(item.lockId).catch(() => {});
   }
 }
 
@@ -421,6 +439,7 @@ export function removeEmptyMemoryLocks(): number {
       const d = new Directory(vaultDir(), l.lockId);
       if (d.exists) d.delete();
       keys.delete(l.lockId);
+      forgetLockKey(l.lockId).catch(() => {});
       removed++;
     }
   }
@@ -443,6 +462,7 @@ export async function removeLock(lockId: string): Promise<void> {
   const d = lockDir(lockId);
   if (d.exists) d.delete();
   keys.delete(lockId);
+  forgetLockKey(lockId).catch(() => {});
 }
 
 /** Deletes a lock that was created but never used (set-up cancelled at the recovery code). */
@@ -450,6 +470,7 @@ export function discardLock(lockId: string): void {
   const d = lockDir(lockId);
   if (d.exists && d.list().every((e) => e instanceof File && !e.name.endsWith('.mvlt'))) d.delete();
   keys.delete(lockId);
+  forgetLockKey(lockId).catch(() => {});
   settingUp.delete(lockId);
 }
 
