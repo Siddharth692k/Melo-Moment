@@ -41,6 +41,20 @@
               "mimeType": "image/jpeg"
             }
           ]
+        },
+        {
+          "action": "VIEW",
+          "category": [
+            "DEFAULT"
+          ],
+          "data": [
+            {
+              "mimeType": "application/octet-stream"
+            },
+            {
+              "mimeType": "application/x-melobackup"
+            }
+          ]
         }
       ]
     },
