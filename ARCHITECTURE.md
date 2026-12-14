@@ -447,6 +447,7 @@ The brand (logo, colours, type, icons, splash) is described in `packages/design/
 5. Recording, trim and mix ✅ (built; song + trim + preview tested on a phone, recording and two-track save not yet)
 6. Caption ✅, edit memory ✅, favourites ✅, zoomable full-screen photo ✅, recordings library (picker ✅, manage screen ⬜), On this day (in-app ✅, notifications ⬜)
 7. **Smaller APK**: ARM64-only sideload build, code shrinking (R8), compressed native libraries ✅ (104 MB → 19.8 MB, runs on a phone)
+7d. **Welcome tour and manual**: a swipeable tour on first launch, and Settings › How to use (same steps, `src/lib/guide.ts`), with the tour again ✅
 7b. **Cache clean-up**: session leftovers removed at start-up, playback copies capped at 100 MB, Settings › Storage with Clear cache ✅
 7c. **Photos without sound**: plain JPEGs in the library folder (e.g. edited in a gallery app) are listed on Home with "add sound" ✅
 7a. **Several photos per memory** (slides that change with the music; add, reorder, make cover, remove in the editor) ✅ (built; phone test pending)

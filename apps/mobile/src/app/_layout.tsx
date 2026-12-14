@@ -1,7 +1,7 @@
 import { fonts } from '@melo/design';
 import { setAudioModeAsync } from 'expo-audio';
 import { useFonts } from 'expo-font';
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider, router } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
@@ -64,6 +64,11 @@ function App() {
   const [splashDone, setSplashDone] = useState(false);
   const navTheme = scheme === 'dark' ? DarkTheme : DefaultTheme;
 
+  // First launch: show the tour once the splash has finished.
+  useEffect(() => {
+    if (splashDone && !loadSettings().tourSeen) router.push('/tour');
+  }, [splashDone]);
+
   return (
     <ThemeProvider
       value={{
@@ -84,6 +89,8 @@ function App() {
           <Stack.Screen name="favorites" />
           <Stack.Screen name="settings" />
           <Stack.Screen name="open" options={{ animation: 'fade' }} />
+          <Stack.Screen name="tour" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
+          <Stack.Screen name="guide" />
         </Stack>
         <DialogHost />
         {!splashDone && <AnimatedSplash scheme={scheme} onDone={() => setSplashDone(true)} />}

@@ -146,6 +146,25 @@ export default function Settings() {
           </View>
         </View>
 
+        <View style={{ gap: space.sm }}>
+          <Text variant="label" muted>
+            Help
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push('/guide')}
+            style={({ pressed }) => [styles.group, styles.option, { backgroundColor: colors.surface, borderColor: colors.border, opacity: pressed ? 0.7 : 1 }]}
+          >
+            <View style={{ flex: 1 }}>
+              <Text variant="label">How to use Melo Moment</Text>
+              <Text variant="caption" muted>
+                Step-by-step guide, and the welcome tour again
+              </Text>
+            </View>
+            <Icon name="chevron" size={20} color={colors.textMuted} />
+          </Pressable>
+        </View>
+
         {IS_SUPPORTED && (
           <View style={{ gap: space.sm }}>
             <Text variant="label" muted>
