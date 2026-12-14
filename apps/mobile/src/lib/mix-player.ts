@@ -103,9 +103,22 @@ export class MixPlayer {
    * Used while the user drags sliders.
    */
   update(tracks: MixTrack[]): void {
+    const timing = (list: MixTrack[]) => JSON.stringify(list.map((t) => [t.id, t.trimStartMs, t.trimEndMs, t.startAtMs]));
+    const moved = timing(tracks) !== timing(this.tracks);
     this.tracks = tracks;
     const durationMs = mixDurationMs(tracks);
-    this.set({ durationMs, positionMs: Math.min(this.state.positionMs, durationMs) });
+    // Past the new end (the clip got shorter): continue from the start.
+    const positionMs = this.state.positionMs >= durationMs ? 0 : this.state.positionMs;
+    this.set({ durationMs, positionMs });
+    if (moved && this.state.playing) {
+      // The trim or start changed while playing: tracks are started once and then left
+      // alone (no constant re-seeking, see tick), so place them again at the same point
+      // of the mix, which now maps to the new part of the audio.
+      this.startedAt = Date.now() - positionMs;
+      this.started.clear();
+      for (const p of this.players.values()) p.pause();
+      this.tick();
+    }
   }
 
   /** Jump to a position on the mix timeline. */
