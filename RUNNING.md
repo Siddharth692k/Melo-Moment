@@ -203,7 +203,9 @@ keyAlias=melo-upload
 storePassword=<your password>
 keyPassword=<your password>
 ```
-(Or leave the two password lines out and set the `MELO_UPLOAD_STORE_PASSWORD` and `MELO_UPLOAD_KEY_PASSWORD` environment variables.) Both files are git-ignored. **Back up `melo-upload.jks` and its password**; losing them means asking Google to reset your upload key.
+Leave the two password lines out (recommended): the build then asks for the password in the terminal, hidden, and never saves it. Or set the `MELO_UPLOAD_STORE_PASSWORD` and `MELO_UPLOAD_KEY_PASSWORD` environment variables.
+
+This project's sideload release key is `keys/melo-release.jks` (alias `melo-release`, PKCS12): APKs shared on GitHub are signed with it, so updates install over each other. Both files are git-ignored. **Back up `melo-upload.jks` and its password**; losing them means asking Google to reset your upload key.
 
 **Every release:** bump `android.versionCode` in `apps/mobile/app.json` (Play rejects a number it has seen before), then:
 ```powershell

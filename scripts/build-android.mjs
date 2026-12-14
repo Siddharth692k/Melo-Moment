@@ -80,10 +80,50 @@ if (kind === 'aab' && !signedWithUploadKey) {
     ].join('\n'),
   );
 }
+/** Environment for Gradle: the key password, when it's typed in at build time. */
+const signingEnv = {};
 if (signedWithUploadKey) {
   const props = readFileSync(keystoreProps, 'utf8');
   const store = /^storeFile=(.+)$/m.exec(props)?.[1]?.trim();
   if (!store || !existsSync(join(mobile, store))) fail(`keystore.properties points to a key file that doesn't exist: ${store ?? '(storeFile missing)'}`);
+  // The password isn't kept in a file: unless it's in the environment (or, if you prefer,
+  // in keystore.properties), it's asked for here, hidden, and only passed to Gradle.
+  const inFile = /^storePassword=.+$/m.test(props);
+  if (!inFile && !process.env.MELO_UPLOAD_STORE_PASSWORD) {
+    const password = await askHidden('Signing key password (hidden): ');
+    if (!password) fail('No password given.');
+    signingEnv.MELO_UPLOAD_STORE_PASSWORD = password;
+    if (!/^keyPassword=.+$/m.test(props) && !process.env.MELO_UPLOAD_KEY_PASSWORD) signingEnv.MELO_UPLOAD_KEY_PASSWORD = password;
+  }
+}
+
+/** Reads a line from the terminal without showing what's typed. */
+function askHidden(question) {
+  if (!process.stdin.isTTY) fail('The signing key password is needed. Run this in a terminal, or set MELO_UPLOAD_STORE_PASSWORD.');
+  return new Promise((resolve) => {
+    process.stdout.write(question);
+    const stdin = process.stdin;
+    stdin.setRawMode(true);
+    stdin.resume();
+    stdin.setEncoding('utf8');
+    let value = '';
+    const onData = (ch) => {
+      for (const c of ch) {
+        if (c === '\r' || c === '\n') {
+          stdin.setRawMode(false);
+          stdin.pause();
+          stdin.removeListener('data', onData);
+          process.stdout.write('\n');
+          resolve(value);
+          return;
+        }
+        if (c === '\u0003') process.exit(130); // Ctrl-C
+        if (c === '\u007f' || c === '\b') value = value.slice(0, -1);
+        else value += c;
+      }
+    };
+    stdin.on('data', onData);
+  });
 }
 
 // ---- 3. Generate android/ from app.json -----------------------------------
@@ -114,8 +154,9 @@ const gradle = isWin
       cwd: androidDir,
       stdio: 'inherit',
       windowsVerbatimArguments: true,
+      env: { ...process.env, ...signingEnv },
     })
-  : spawnSync(join(androidDir, 'gradlew'), gradleArgs, { cwd: androidDir, stdio: 'inherit' });
+  : spawnSync(join(androidDir, 'gradlew'), gradleArgs, { cwd: androidDir, stdio: 'inherit', env: { ...process.env, ...signingEnv } });
 if (gradle.status !== 0) fail(`Gradle ${task} failed (see above). RUNNING.md › Troubleshooting has common fixes.`);
 
 // ---- 5. Copy to dist/ -------------------------------------------------------
