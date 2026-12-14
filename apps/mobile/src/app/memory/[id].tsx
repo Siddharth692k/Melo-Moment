@@ -53,7 +53,7 @@ export default function Player() {
   const memoryId = memory?.id;
   // Changes when the memory's file is rewritten (edited), so its audio is copied out again.
   const contentKey = memory
-    ? `${memory.id}:${memory.trailerStart}:${memory.manifest.tracks.map((t) => `${t.offset}/${t.length}`).join(',')}:${memory.manifest.photos.map((p) => `${p.offset}/${p.length}`).join(',')}`
+    ? `${memory.id}:${memory.manifest.updatedAt ?? ''}:${memory.trailerStart}:${memory.manifest.tracks.map((t) => `${t.offset}/${t.length}`).join(',')}:${memory.manifest.photos.map((p) => `${p.offset}/${p.length}`).join(',')}`
     : '';
 
   // Slides: the cover and any extra photos, copied out of the file when needed.

@@ -157,9 +157,12 @@ export function finishSetup(lockId: string): void {
 export function relock(lockId: string): void {
   keys.delete(lockId);
   const summary = listVault().find((l) => l.lockId === lockId);
+  const media = new Directory(unlockedDir(), 'media');
   for (const item of summary?.items ?? []) {
     const tmp = new File(unlockedDir(), `${item.memoryId}.jpg`);
     if (tmp.exists) tmp.delete();
+    // Its audio and extra photos copied out for playing.
+    if (media.exists) for (const f of media.list()) if (f instanceof File && f.name.startsWith(`${item.memoryId}-`)) f.delete();
   }
 }
 

@@ -18,7 +18,7 @@ import {
   type MemorySummary,
 } from '@melo/core';
 import * as Crypto from 'expo-crypto';
-import { File, Paths } from 'expo-file-system';
+import { Directory, File, Paths } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { Platform } from 'react-native';
 import { audioExtension } from './audio';
@@ -261,6 +261,7 @@ export async function buildUpdatedMemory(memory: Memory, input: EditMemoryInput)
     manifest: {
       ...kept,
       caption: input.caption.trim(),
+      updatedAt: new Date().toISOString(),
       takenAt: input.photoChanged ? readDateTaken(image) : kept.takenAt,
       collection: input.folder ? { id: input.folder, name: input.folder } : null,
       app: { name: 'Melo Moment', version: APP_VERSION, platform: Platform.OS },
@@ -302,8 +303,19 @@ export async function moveMemory(memory: Memory, folder: string): Promise<void> 
 
 // ---- Playing and deleting --------------------------------------------------
 
+/**
+ * Where a memory's audio and extra photos are copied for playing. Those of a locked memory
+ * go with its other decrypted copies, which are deleted when it locks again.
+ */
+function mediaDirFor(memory: Memory): Directory {
+  if (!memory.lock) return playbackCacheDir();
+  const d = new Directory(Paths.cache, 'unlocked', 'media');
+  if (!d.exists) d.create({ intermediates: true, idempotent: true });
+  return d;
+}
+
 const cacheFileFor = (memory: Memory, trackId: string, mime: string) =>
-  new File(playbackCacheDir(), `${memory.id}-${trackId}.${audioExtension(mime)}`);
+  new File(mediaDirFor(memory), `${memory.id}-${trackId}.${audioExtension(mime)}`);
 
 /**
  * Copies one track's audio out of the Melo photo into the cache so the audio player
@@ -321,7 +333,7 @@ export async function extractTrack(memory: Memory, trackId: string): Promise<str
   return out.uri;
 }
 
-const photoCacheFor = (memory: Memory, photoId: string) => new File(playbackCacheDir(), `${memory.id}-${photoId}.jpg`);
+const photoCacheFor = (memory: Memory, photoId: string) => new File(mediaDirFor(memory), `${memory.id}-${photoId}.jpg`);
 
 /** All photos of a memory in slide order: the cover first, then the extra photos. */
 export function photoIds(memory: Memory): string[] {

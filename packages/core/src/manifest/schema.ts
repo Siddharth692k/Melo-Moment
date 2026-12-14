@@ -68,6 +68,8 @@ const manifestObject = z.object({
     version: z.number().int().positive(),
     id: z.string().min(1),
     createdAt: z.string().min(1),
+    /** When the memory was last edited (absent if never). */
+    updatedAt: z.string().optional(),
     /** Wall-clock time the photo was taken (from EXIF), or null. */
     takenAt: z.string().nullable(),
     caption: z.string().default(''),
