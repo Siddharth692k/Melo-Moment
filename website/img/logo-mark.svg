@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024"><defs><linearGradient id="lm-g" gradientUnits="userSpaceOnUse" x1="192" y1="192" x2="832" y2="832"><stop offset="0" stop-color="#FFC23D"/><stop offset="0.5" stop-color="#FF7A45"/><stop offset="1" stop-color="#FF3D7F"/></linearGradient></defs>
+  <mask id="lm-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+    <rect width="1024" height="1024" fill="#000"/>
+    <circle cx="512" cy="512" r="320" fill="#fff"/>
+    <circle cx="512" cy="512" r="26" fill="#000"/>
+    <rect x="182" y="590" width="660" height="22" fill="#000"/><rect x="182" y="670" width="660" height="32" fill="#000"/><rect x="182" y="760" width="660" height="44" fill="#000"/>
+  </mask>
+  <rect width="1024" height="1024" fill="url(#lm-g)" mask="url(#lm-cut)"/></svg>

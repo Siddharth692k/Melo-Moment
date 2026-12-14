@@ -114,6 +114,7 @@ function App() {
           <Stack.Screen name="open" options={{ animation: 'fade' }} />
           <Stack.Screen name="tour" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
           <Stack.Screen name="guide" />
+          <Stack.Screen name="privacy" />
         </Stack>
         <DialogHost />
         <AppLockGate />

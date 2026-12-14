@@ -170,6 +170,19 @@ export default function Settings() {
             </View>
             <Icon name="chevron" size={20} color={colors.textMuted} />
           </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push('/privacy')}
+            style={({ pressed }) => [styles.group, styles.option, { backgroundColor: colors.surface, borderColor: colors.border, opacity: pressed ? 0.7 : 1 }]}
+          >
+            <View style={{ flex: 1 }}>
+              <Text variant="label">Privacy policy</Text>
+              <Text variant="caption" muted>
+                What the app keeps, and where (in short: on your phone)
+              </Text>
+            </View>
+            <Icon name="chevron" size={20} color={colors.textMuted} />
+          </Pressable>
         </View>
 
         {IS_SUPPORTED && <SecuritySection />}

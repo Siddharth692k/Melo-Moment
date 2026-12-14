@@ -1,0 +1,70 @@
+// The privacy policy, shown in Settings › Privacy policy. The website has the same text
+// (website/privacy.html): change both together, and the date.
+
+export const PRIVACY_UPDATED = '15 December 2026';
+export const PRIVACY_URL = 'https://melo-moment.pages.dev/privacy';
+
+export interface PrivacySection {
+  title: string;
+  paragraphs: string[];
+}
+
+export const PRIVACY: PrivacySection[] = [
+  {
+    title: 'In short',
+    paragraphs: [
+      'Melo Moment keeps your photos, songs and voice notes on your phone. There is no Melo Moment account, no server, no ads, no analytics and no tracking. The developer never receives your memories or any information about you.',
+    ],
+  },
+  {
+    title: 'What stays on your phone',
+    paragraphs: [
+      'Your memories are saved as photos in Pictures › Melo Moment on your phone, with their song, voice note, caption and extra photos inside the file.',
+      'Settings, favourites, collection details and saved voice recordings are kept in the app’s private storage, which other apps can’t read.',
+      'Locked memories are encrypted on your phone. Their keys are protected by your PIN, pattern or password and by your phone’s secure hardware (Android Keystore). Nobody, including the developer, can open them without your PIN or recovery code.',
+    ],
+  },
+  {
+    title: 'Permissions the app uses',
+    paragraphs: [
+      'Photos: only the photos you pick, to make a memory.',
+      'Microphone: only while you record a voice note.',
+      'Audio files: only the songs you pick from your phone.',
+      'Fingerprint or face: only if you turn on fingerprint unlock. Android checks it; the app never sees your fingerprint, only whether the check passed.',
+      'Internet: only for Google Drive backup, if you turn it on.',
+    ],
+  },
+  {
+    title: 'Google Drive backup (optional)',
+    paragraphs: [
+      'If you connect Google Drive, you sign in with Google and allow access to the Google Drive files Melo Moment creates (the “drive.file” permission). Melo Moment can’t see any other files in your Drive.',
+      'Backups go straight from your phone to your own Google Drive, into a Melo Moment folder. They never pass through any server of the developer. Locked memories are uploaded still encrypted.',
+      'Melo Moment uses your Google account only to save and restore these backups. It doesn’t read your name, contacts or anything else from your account, and doesn’t share any of it.',
+      'You can disconnect at any time in Settings › Google Drive backup, which also removes the app’s access. Files already in your Drive stay there until you delete them. Your Drive is covered by Google’s privacy policy.',
+      'Melo Moment’s use and transfer of information received from Google APIs adheres to the Google API Services User Data Policy, including the Limited Use requirements.',
+    ],
+  },
+  {
+    title: 'Sharing',
+    paragraphs: [
+      'When you share a memory, the app hands the file to the app you choose (Drive, Gmail, WhatsApp…). The file contains the photo, its sound and its caption. What happens next is up to that app and the people you send it to.',
+    ],
+  },
+  {
+    title: 'Deleting your data',
+    paragraphs: [
+      'Delete a memory in the app, or delete its photo in your gallery or file manager. Uninstalling the app deletes its private storage, including locked memories and saved recordings; your normal memories stay in Pictures › Melo Moment. Make a backup first if you want to keep locked memories.',
+    ],
+  },
+  {
+    title: 'Children',
+    paragraphs: ['Melo Moment is not made for children under 13 and doesn’t knowingly collect information from anyone.'],
+  },
+  {
+    title: 'Changes and questions',
+    paragraphs: [
+      'If this policy changes, the new version is published here and on the Melo Moment website with a new date.',
+      'Questions? Open an issue on the Melo Moment GitHub page: github.com/Siddharth692k/Melo-Moment.',
+    ],
+  },
+];
