@@ -1,25 +1,45 @@
-// "Back up locked memories" (ARCHITECTURE.md §6.5). The vault and saved recordings live in
-// the app's private folder, which uninstalling deletes. A backup file keeps a copy you can
-// save anywhere (Drive, Files, a computer) and restore later, on this phone or another.
+// Backup file (ARCHITECTURE.md §6.5): a full copy of the library in one file you can keep
+// anywhere (WhatsApp, Drive, a USB stick, a computer) and restore later, on this phone or
+// another. It holds the memories (photos with their songs), the locked memories (still
+// encrypted, as in the vault), saved recordings, favourites, collections and settings.
 //
-// Locked memories stay encrypted inside the backup exactly as in the vault. On this phone
-// they open with the PIN / pattern / password as before; on another phone, with each lock's
-// recovery code (then you can set a new PIN there).
+// Locked memories restored after reinstalling, or on another phone, open with each lock's
+// recovery code (the PIN also needs the phone's own key, which a backup can't carry).
 
-import { backupHeaderLength, decodeBackupHeader, encodeBackupHeader, isSafeBackupPath, type BackupEntry } from '@melo/core';
+import { backupHeaderLength, backupMemoryPath, decodeBackupHeader, encodeBackupHeader, isSafeBackupPath, readMelo, type BackupEntry } from '@melo/core';
 import { Directory, File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
+import { backend } from './backend';
+import { listMemories, readMemory, storeFor } from './library';
+import { findOrphans } from './recover';
+import { loadSettings, saveSettings, type Settings } from './settings';
 import { privateDir } from './storage-paths';
+import { listVault } from './vault';
 
-function collect(): { entry: BackupEntry; file: File }[] {
-  const out: { entry: BackupEntry; file: File }[] = [];
-  const add = (path: string, file: File) => {
-    if (isSafeBackupPath(path)) out.push({ entry: { path, length: file.size }, file });
+interface Item {
+  entry: BackupEntry;
+  read(): Promise<Uint8Array>;
+}
+
+/** Everything a backup holds. Memories are left out for the Drive backup (Drive keeps them as photos). */
+async function collect(withMemories: boolean): Promise<Item[]> {
+  const out: Item[] = [];
+  const addFile = (path: string, file: File) => {
+    if (isSafeBackupPath(path)) out.push({ entry: { path, length: file.size }, read: async () => file.bytesSync() });
   };
-  // Favourites and collection details (covers, empty collections).
-  for (const name of ['favorites.json', 'collections.json']) {
+  if (withMemories) {
+    for (const m of await listMemories()) {
+      const path = m.folder ? `memories/${m.folder}/${m.file.name}` : `memories/${m.file.name}`;
+      if (!isSafeBackupPath(path)) continue;
+      const store = storeFor(m.file);
+      const size = await store.size(m.file);
+      out.push({ entry: { path, length: size }, read: () => store.readRange(m.file, 0, size) });
+    }
+  }
+  // Favourites, collection details (covers, empty collections) and settings.
+  for (const name of ['favorites.json', 'collections.json', 'settings.json']) {
     const f = new File(privateDir(), name);
-    if (f.exists) add(name, f);
+    if (f.exists) addFile(name, f);
   }
   const vault = new Directory(privateDir(), 'vault');
   if (vault.exists) {
@@ -27,51 +47,65 @@ function collect(): { entry: BackupEntry; file: File }[] {
       if (!(lock instanceof Directory)) continue;
       for (const f of lock.list()) {
         // Wrong-try counts aren't worth keeping.
-        if (f instanceof File && f.name !== 'attempts.json') add(`vault/${lock.name}/${f.name}`, f);
+        if (f instanceof File && f.name !== 'attempts.json') addFile(`vault/${lock.name}/${f.name}`, f);
       }
     }
   }
   const recordings = new Directory(privateDir(), 'recordings');
-  if (recordings.exists) for (const f of recordings.list()) if (f instanceof File) add(`recordings/${f.name}`, f);
+  if (recordings.exists) for (const f of recordings.list()) if (f instanceof File) addFile(`recordings/${f.name}`, f);
   return out;
 }
 
-/** What a backup would hold, for the Settings screen. */
-export function backupSummary(): { locks: number; recordings: number; bytes: number } {
-  const items = collect();
+export interface BackupSummary {
+  memories: number;
+  locks: number;
+  recordings: number;
+  bytes: number;
+}
+
+/** What a backup file would hold, for the Settings screen. */
+export async function backupSummary(): Promise<BackupSummary> {
+  const items = await collect(true);
   return {
+    memories: items.filter((i) => i.entry.path.startsWith('memories/')).length,
     locks: new Set(items.filter((i) => i.entry.path.startsWith('vault/')).map((i) => i.entry.path.split('/')[1])).size,
     recordings: items.filter((i) => i.entry.path.startsWith('recordings/') && !i.entry.path.endsWith('.json')).length,
     bytes: items.reduce((n, i) => n + i.entry.length, 0),
   };
 }
 
-/** Writes the backup file (one file at a time, so big vaults don't fill the memory). */
-export function writeBackupFile(out: File): void {
-  const items = collect();
+/** True when there are locked memories (the backup warns about recovery codes then). */
+export function hasLockedMemories(): boolean {
+  return listVault().some((l) => l.items.length > 0);
+}
+
+/** Writes the backup file, one item at a time, so a big library doesn't fill the memory. */
+export async function writeBackupFile(out: File, options: { memories: boolean } = { memories: true }): Promise<void> {
+  const items = await collect(options.memories);
   if (out.exists) out.delete();
   out.create();
   const h = out.open();
   try {
     h.writeBytesSync(encodeBackupHeader(items.map((i) => i.entry)));
-    for (const i of items) h.writeBytesSync(i.file.bytesSync());
+    for (const i of items) {
+      const bytes = await i.read();
+      if (bytes.length !== i.entry.length) throw new Error(`${i.entry.path} changed while backing up. Try again.`);
+      h.writeBytesSync(bytes);
+    }
   } finally {
     h.close();
   }
 }
 
-/** Makes a backup file and opens the share sheet (Drive, Files, email…). */
+/** Makes a backup file and opens the share sheet (WhatsApp, Drive, Files, email…). */
 export async function exportBackup(): Promise<void> {
   if (!(await Sharing.isAvailableAsync())) throw new Error('Sharing isn’t available on this device.');
-  if (collect().every((i) => !i.entry.path.includes('/'))) {
-    throw new Error('There’s nothing to back up yet: no locked memories or saved recordings.');
-  }
   const dir = new Directory(Paths.cache, 'share');
   if (dir.exists) dir.delete();
   dir.create({ intermediates: true, idempotent: true });
   const day = new Date().toISOString().slice(0, 10);
   const out = new File(dir, `Melo Moment backup ${day}.melobackup`);
-  writeBackupFile(out);
+  await writeBackupFile(out);
   await Sharing.shareAsync(out.uri, { mimeType: 'application/octet-stream', dialogTitle: 'Save your backup' });
 }
 
@@ -80,16 +114,34 @@ interface RecordingsIndex {
   recordings: { id: string }[];
 }
 
+export interface RestoreResult {
+  memories: number;
+  locks: number;
+  recordings: number;
+}
+
+/** Ids of the memories already on this phone (also those hidden by a reinstall, with photo permission). */
+async function memoriesHere(): Promise<Set<string>> {
+  const ids = new Set((await listMemories()).map((m) => m.id));
+  for (const l of listVault()) for (const i of l.items) ids.add(i.memoryId);
+  for (const o of await findOrphans().catch(() => [])) {
+    const m = await readMemory({ uri: o.uri, name: o.name, folder: '' }).catch(() => null);
+    if (m) ids.add(m.id);
+  }
+  return ids;
+}
+
 /**
- * Restores a backup file. Nothing already on the phone is overwritten: locks and
- * recordings that exist are kept, missing ones are added. Returns how many locks and
- * recordings were added.
+ * Restores a backup file. Nothing already on the phone is overwritten: memories, locks and
+ * recordings that exist are kept, missing ones are added (memories into their collections).
  */
-export function restoreBackup(uri: string): { locks: number; recordings: number } {
+export async function restoreBackup(uri: string, onProgress?: (text: string) => void): Promise<RestoreResult> {
   const src = new File(uri);
   const h = src.open();
   let locks = 0;
   let recordings = 0;
+  let memories = 0;
+  const have = await memoriesHere();
   try {
     const first = h.readBytesSync(12);
     const total = backupHeaderLength(first);
@@ -101,11 +153,31 @@ export function restoreBackup(uri: string): { locks: number; recordings: number 
         .map((d) => d.name),
     );
     const addedLocks = new Set<string>();
+    const memoryCount = index.entries.filter((e) => e.path.startsWith('memories/')).length;
+    let n = 0;
     for (const e of index.entries) {
       const bytes = h.readBytesSync(e.length);
       if (bytes.length !== e.length) throw new Error('This backup file is incomplete.');
+      const memory = backupMemoryPath(e.path);
+      if (memory) {
+        n++;
+        onProgress?.(`Restoring memories: ${n} of ${memoryCount}`);
+        let id: string | undefined;
+        try {
+          id = readMelo(bytes)?.manifest.id;
+        } catch {
+          id = undefined; // damaged trailer: still a photo, restore it as it is
+        }
+        if (id && have.has(id)) continue; // already on this phone
+        await backend.create(memory.folder, memory.name, bytes);
+        if (id) have.add(id);
+        memories++;
+        continue;
+      }
       const [top, a, b] = e.path.split('/');
-      if (top === 'favorites.json') {
+      if (top === 'settings.json') {
+        mergeSettings(bytes);
+      } else if (top === 'favorites.json') {
         mergeFavorites(bytes);
       } else if (top === 'collections.json') {
         mergeCollections(bytes);
@@ -123,7 +195,35 @@ export function restoreBackup(uri: string): { locks: number; recordings: number 
   } finally {
     h.close();
   }
-  return { locks, recordings };
+  return { memories, locks, recordings };
+}
+
+/** One sentence saying what a restore added. */
+export function restoredText(r: RestoreResult): string {
+  const parts = [
+    r.memories ? `${r.memories} ${r.memories === 1 ? 'memory' : 'memories'}` : '',
+    r.locks ? `${r.locks} ${r.locks === 1 ? 'lock' : 'locks'}` : '',
+    r.recordings ? `${r.recordings} ${r.recordings === 1 ? 'recording' : 'recordings'}` : '',
+  ].filter(Boolean);
+  if (parts.length === 0) return 'Everything in this backup is already on this phone.';
+  return (
+    `Added ${parts.join(', ')}.` +
+    (r.locks ? ' Locked memories open with their recovery code the first time; then you can set a new PIN.' : '')
+  );
+}
+
+/** Preferences from the backup (not the app lock or fingerprint: those stay with the phone). */
+function mergeSettings(bytes: Uint8Array) {
+  let incoming: Partial<Settings>;
+  try {
+    incoming = JSON.parse(new TextDecoder().decode(bytes)) as Partial<Settings>;
+  } catch {
+    return;
+  }
+  const keep: (keyof Settings)[] = ['appearance', 'autoLockMinutes', 'rotation', 'driveAuto', 'driveWifiOnly', 'shareTipSeen'];
+  const next: Settings = { ...loadSettings() };
+  for (const k of keep) if (incoming[k] !== undefined) (next as unknown as Record<string, unknown>)[k] = incoming[k];
+  saveSettings(next);
 }
 
 function writeNew(dir: Directory, name: string, bytes: Uint8Array): boolean {

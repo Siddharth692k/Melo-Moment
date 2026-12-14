@@ -20,6 +20,7 @@ import {
   decodeBackupHeader,
   backupHeaderLength,
   isSafeBackupPath,
+  backupMemoryPath,
   BackupError,
   type CryptoAdapter,
 } from '../src';
@@ -154,8 +155,15 @@ describe('recovery codes and backups', () => {
     expect(backupHeaderLength(header.subarray(0, 12))).toBe(header.length);
     expect(decodeBackupHeader(header).entries).toEqual(entries);
     expect(isSafeBackupPath('vault/../../x')).toBe(false);
-    expect(isSafeBackupPath('settings.json')).toBe(false);
+    expect(isSafeBackupPath('settings.json')).toBe(true);
+    expect(isSafeBackupPath('other.json')).toBe(false);
     expect(isSafeBackupPath('favorites.json')).toBe(true);
+    expect(backupMemoryPath('memories/Goa 2024/MeloMoment_20261211_141618.jpg')).toEqual({ folder: 'Goa 2024', name: 'MeloMoment_20261211_141618.jpg' });
+    expect(backupMemoryPath('memories/MeloMoment_1.jpg')).toEqual({ folder: '', name: 'MeloMoment_1.jpg' });
+    expect(backupMemoryPath('memories/../x.jpg')).toBeNull();
+    expect(backupMemoryPath('memories/a/b/c.jpg')).toBeNull();
+    expect(backupMemoryPath('memories/a:b/c.jpg')).toBeNull();
+    expect(backupMemoryPath('memories/c.png')).toBeNull();
     expect(() => encodeBackupHeader([{ path: '../evil', length: 1 }])).toThrow(BackupError);
     expect(() => backupHeaderLength(new Uint8Array(12))).toThrow(BackupError);
   });

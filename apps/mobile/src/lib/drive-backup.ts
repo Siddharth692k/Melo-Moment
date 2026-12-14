@@ -205,7 +205,8 @@ export async function backUpNow(): Promise<void> {
     set({ progress: 'Backing up locked memories and recordings…' });
     const privateDirId = await ensureFolder(PRIVATE_FOLDER, rootId);
     const file = new File(Paths.cache, `drive-${PRIVATE_FILE}`);
-    writeBackupFile(file);
+    // Memories are already in Drive as photos; the private file holds the rest.
+    await writeBackupFile(file, { memories: false });
     try {
       const meta = { name: PRIVATE_FILE, parent: privateDirId, mimeType: 'application/octet-stream' };
       const up = index.privateId
@@ -329,7 +330,7 @@ export async function restoreFromDrive(): Promise<DriveRestoreResult> {
       set({ progress: 'Restoring locked memories and recordings…' });
       const tmp = await downloadFile(privateFile.id, new File(Paths.cache, `drive-${PRIVATE_FILE}`));
       try {
-        ({ locks, recordings } = restoreBackup(tmp.uri));
+        ({ locks, recordings } = await restoreBackup(tmp.uri));
         index.privateId = privateFile.id;
         saveIndex(index);
       } finally {

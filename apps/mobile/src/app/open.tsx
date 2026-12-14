@@ -8,7 +8,8 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { PrimaryButton, Text } from '@/components/ui';
 import { IS_SUPPORTED, readMemory } from '@/lib/library';
 import { addOpened, findMemory, refreshLibrary } from '@/lib/library-store';
-import { restoreBackup } from '@/lib/backup';
+import { restoredText, restoreBackup } from '@/lib/backup';
+import { askPhotoAccess } from '@/lib/recover';
 import { useTheme } from '@/theme/theme';
 import { MeloStore } from '../../modules/melo-store';
 
@@ -23,6 +24,35 @@ async function readIncoming(uri: string): Promise<Uint8Array> {
     return MeloStore.readRange(uri, 0, size);
   }
   return new File(uri).bytes();
+}
+
+/** Size and a byte range of the incoming file, without reading all of it. */
+async function incomingSize(uri: string): Promise<number> {
+  if (uri.startsWith('content://')) return MeloStore!.size(uri);
+  return new File(uri).size;
+}
+async function incomingRange(uri: string, offset: number, length: number): Promise<Uint8Array> {
+  if (uri.startsWith('content://')) return MeloStore!.readRange(uri, offset, length);
+  const h = new File(uri).open();
+  try {
+    h.offset = offset;
+    return h.readBytesSync(length);
+  } finally {
+    h.close();
+  }
+}
+
+/** Copies a (possibly large) file into the cache in 4 MB pieces, so it never fills the memory. */
+async function copyInPieces(uri: string, to: File): Promise<void> {
+  const size = await incomingSize(uri);
+  to.create();
+  const h = to.open();
+  try {
+    const PIECE = 4 * 1024 * 1024;
+    for (let at = 0; at < size; at += PIECE) h.writeBytesSync(await incomingRange(uri, at, Math.min(PIECE, size - at)));
+  } finally {
+    h.close();
+  }
 }
 
 function openedDir(): Directory {
@@ -49,22 +79,17 @@ export default function Open() {
   const { colors } = useTheme();
   const [error, setError] = useState<string | null>(null);
   // A backup file (.melobackup): asks before restoring, then shows what was added.
-  const [backup, setBackup] = useState<{ uri: string; done?: string; busy?: boolean } | null>(null);
+  const [backup, setBackup] = useState<{ uri: string; done?: string; busy?: boolean; progress?: string } | null>(null);
 
   async function restore() {
     if (!backup) return;
     setBackup({ ...backup, busy: true });
     try {
-      const r = restoreBackup(backup.uri);
+      // With photo permission, memories hidden by a reinstall are recognised (no duplicates).
+      await askPhotoAccess().catch(() => false);
+      const r = await restoreBackup(backup.uri, (progress) => setBackup((b) => (b ? { ...b, progress } : b)));
       await refreshLibrary();
-      setBackup({
-        uri: backup.uri,
-        done:
-          r.locks + r.recordings === 0
-            ? 'Everything in this backup is already on this phone.'
-            : `Added ${r.locks} ${r.locks === 1 ? 'lock' : 'locks'} and ${r.recordings} ${r.recordings === 1 ? 'recording' : 'recordings'}. ` +
-              'Locked memories from another phone open with their recovery code.',
-      });
+      setBackup({ uri: backup.uri, done: restoredText(r) });
     } catch (e) {
       setBackup(null);
       setError(e instanceof Error ? e.message : String(e));
@@ -76,14 +101,15 @@ export default function Open() {
     (async () => {
       if (!IS_SUPPORTED) throw new Error('Opening files works in the Android app.');
       if (!uri) throw new Error('No file was received.');
-      const bytes = await readIncoming(uri);
-      if (bytes.length >= 8 && bytesEqual(bytes.subarray(0, 8), BACKUP_MAGIC)) {
+      if (uri.startsWith('content://') && !MeloStore) throw new Error('Opening files from other apps isn’t supported on this device yet.');
+      const head = await incomingRange(uri, 0, 8);
+      if (head.length === 8 && bytesEqual(head, BACKUP_MAGIC)) {
         const file = new File(openedDir(), `${Date.now()}.melobackup`);
-        file.create();
-        file.writeSync(bytes);
+        await copyInPieces(uri, file);
         if (!cancelled) setBackup({ uri: file.uri });
         return;
       }
+      const bytes = await readIncoming(uri);
       if (!isJpeg(bytes)) throw new Error('Melo Moment opens its memories (JPEG photos) and its backup files. This file is neither.');
 
       const copy = new File(openedDir(), `${Date.now()}.jpg`);
@@ -121,7 +147,9 @@ export default function Open() {
           </Text>
           <Text muted style={styles.center}>
             {backup.done ??
-              'It adds the locked memories, recordings, favourites and collections from this backup file. Nothing on this phone is replaced.'}
+              (backup.busy
+                ? (backup.progress ?? 'Restoring…')
+                : 'It adds the memories, locked memories, recordings, favourites, collections and settings from this backup file that aren’t on this phone yet. Nothing on this phone is replaced.')}
           </Text>
           <View style={{ alignSelf: 'stretch', marginTop: space.md, gap: space.md }}>
             {backup.done ? (

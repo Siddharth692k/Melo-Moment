@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '@/components/Icon';
 import { IconButton, PrimaryButton, Text } from '@/components/ui';
 import { backend } from '@/lib/backend';
-import { backupSummary, exportBackup, restoreBackup } from '@/lib/backup';
+import { backupSummary, exportBackup, hasLockedMemories, restoredText, restoreBackup, type BackupSummary } from '@/lib/backup';
 import { backUpNow, forgetDriveIndex, restoreFromDrive, useDriveStatus } from '@/lib/drive-backup';
 import { connectGoogle, disconnectGoogle, googleEmail, isGoogleConnected } from '@/lib/google';
 import { clearCache, storageUse, type StorageUse } from '@/lib/cache';
@@ -70,6 +70,7 @@ export default function Settings() {
   }
 
   async function onBackup() {
+    if (!(await confirmLockedBackup())) return;
     setBusy('backup');
     try {
       await exportBackup();
@@ -85,15 +86,11 @@ export default function Settings() {
     if (picked.canceled || !picked.assets[0]) return;
     setBusy('restore');
     try {
-      const r = restoreBackup(picked.assets[0].uri);
+      // With photo permission, memories hidden by a reinstall are recognised (no duplicates).
+      await askPhotoAccess().catch(() => false);
+      const r = await restoreBackup(picked.assets[0].uri);
       await refreshLibrary();
-      showDialog(
-        'Backup restored',
-        r.locks + r.recordings === 0
-          ? 'Everything in this backup is already on this phone.'
-          : `Added ${r.locks} ${r.locks === 1 ? 'lock' : 'locks'} and ${r.recordings} ${r.recordings === 1 ? 'recording' : 'recordings'}. ` +
-              'Locked memories from another phone open with their recovery code; then you can set a new PIN.',
-      );
+      showDialog('Backup restored', restoredText(r));
     } catch (e) {
       showDialog('Couldn’t restore the backup', e instanceof Error ? e.message : String(e));
     } finally {
@@ -108,7 +105,15 @@ export default function Settings() {
     saveSettings({ ...loadSettings(), autoLockMinutes: m });
   }
 
-  const summary = IS_SUPPORTED ? backupSummary() : { locks: 0, recordings: 0, bytes: 0 };
+  const [summary, setSummary] = useState<BackupSummary | null>(null);
+  useEffect(() => {
+    if (!IS_SUPPORTED) return;
+    let cancelled = false;
+    backupSummary().then((s) => !cancelled && setSummary(s), () => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [memoriesKey, version]);
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
@@ -276,18 +281,20 @@ export default function Settings() {
               Backup file
             </Text>
             <Text muted>
-              Locked memories and saved recordings are kept inside the app, so uninstalling it deletes them. A backup file keeps a
-              copy you can save to Drive, Files or a computer.
+              One file with everything: your memories, locked memories, recordings, favourites, collections and settings. Keep it
+              anywhere (WhatsApp, Drive, a computer) and open it with Melo Moment to restore it, on this phone or a new one.
             </Text>
             <Text variant="caption" muted>
-              Now: {summary.locks} {summary.locks === 1 ? 'lock' : 'locks'}, {summary.recordings}{' '}
-              {summary.recordings === 1 ? 'recording' : 'recordings'} · {formatBytes(summary.bytes)}
+              {summary
+                ? `Now: ${summary.memories} ${summary.memories === 1 ? 'memory' : 'memories'}, ${summary.locks} ${summary.locks === 1 ? 'lock' : 'locks'}, ${summary.recordings} ${summary.recordings === 1 ? 'recording' : 'recordings'} · about ${formatBytes(summary.bytes)}`
+                : 'Counting…'}
             </Text>
             <PrimaryButton label="Back up" icon="share" busy={busy === 'backup'} onPress={onBackup} />
             <PrimaryButton label="Restore a backup" variant="secondary" busy={busy === 'restore'} onPress={onRestore} />
             <Text variant="caption" muted>
-              Locked memories stay encrypted in the backup. On this phone they open as before; on another phone, with each lock’s
-              recovery code. Recordings in the backup are not encrypted. Your normal memories are already in your gallery.
+              Locked memories stay encrypted in the backup; after reinstalling or on a new phone they open with each lock’s recovery
+              code. Memories and recordings in the backup are not encrypted, so keep the file somewhere private. The app lock and
+              fingerprint unlock aren’t included; set them up again after restoring.
             </Text>
           </View>
         )}
@@ -307,6 +314,24 @@ export default function Settings() {
         </View>
       </ScrollView>
     </View>
+  );
+}
+
+/**
+ * Before a manual backup with locked memories: they stay locked in the backup, and after
+ * reinstalling or on a new phone only their recovery codes open them. Resolves true to go on.
+ */
+function confirmLockedBackup(): Promise<boolean> {
+  if (!hasLockedMemories()) return Promise.resolve(true);
+  return new Promise((resolve) =>
+    showDialog(
+      'Before you back up',
+      'Locked memories are saved in the backup still locked. After reinstalling Melo Moment, or on a new phone, each one opens only with its recovery code, not its PIN, pattern or password.\n\nIf you don’t have the recovery codes, remove the locks before you back up. Otherwise, you won’t be able to open those memories after restoring.',
+      [
+        { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
+        { text: 'Back up anyway', onPress: () => resolve(true) },
+      ],
+    ),
   );
 }
 
@@ -600,7 +625,9 @@ function DriveSection() {
             icon="share"
             busy={drive.running === 'backup'}
             disabled={drive.running !== null}
-            onPress={() => backUpNow().catch(() => {})}
+            onPress={async () => {
+              if (await confirmLockedBackup()) backUpNow().catch(() => {});
+            }}
           />
           <PrimaryButton
             label="Restore from Google Drive"

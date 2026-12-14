@@ -87,7 +87,8 @@ export const GUIDE: GuideStep[] = [
     title: 'Settings and backup',
     summary: 'App lock, fingerprint, Google Drive backup, storage and screen rotation, and this guide any time.',
     how: [
-      'Back up: saves locked memories and recordings to one file you can keep on Drive. Uninstalling the app deletes them otherwise.',
+      'Backup file: one file with everything (memories, locked memories, recordings, favourites, collections). Keep it anywhere; open it with Melo Moment to restore.',
+      'Locked memories restored after reinstalling or on a new phone open with their recovery code, so keep those codes.',
       'Security: an app lock (PIN, pattern or password) to open Melo Moment, and fingerprint unlock.',
       'Google Drive backup: keep a copy of every memory in your own Drive, and restore it on a new phone.',
       'Storage: see how much space the app uses, and clear the cache.',

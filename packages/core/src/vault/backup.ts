@@ -1,4 +1,5 @@
-// Backup file of the private data (locked memories and recordings), ARCHITECTURE.md §6.5.
+// Backup file: a full copy of the library (memories, locked memories, recordings,
+// favourites, collections, settings), ARCHITECTURE.md §6.5.
 //
 //   "MELOBAK1" (8 bytes) | index length (u32 LE) | index JSON (UTF-8) | file bytes, in index order
 //
@@ -27,10 +28,24 @@ export class BackupError extends Error {
 }
 
 /** Only these folders are ever written when restoring, and never outside them. */
-const ALLOWED = /^(favorites\.json|collections\.json|vault\/[A-Za-z0-9-]+\/[A-Za-z0-9._-]+|recordings\/[A-Za-z0-9._ -]+)$/;
+const ALLOWED = /^(favorites\.json|collections\.json|settings\.json|vault\/[A-Za-z0-9-]+\/[A-Za-z0-9._-]+|recordings\/[A-Za-z0-9._ -]+)$/;
+/** memories/<file>.jpg (Unsorted) or memories/<collection>/<file>.jpg */
+const MEMORY = /^memories\/(?:([^/]+)\/)?([^/]+\.jpe?g)$/i;
+// No control characters or Windows-reserved characters in names restored to disk.
+const BAD_NAME = /[\u0000-\u001f\\:*?"<>|]/;
 
 export function isSafeBackupPath(path: string): boolean {
-  return ALLOWED.test(path) && !path.split('/').some((p) => p === '..' || p === '.');
+  if (path.split('/').some((p) => p === '..' || p === '.' || p === '')) return false;
+  if (ALLOWED.test(path)) return true;
+  const m = MEMORY.exec(path);
+  return !!m && !BAD_NAME.test(path) && path.length < 400;
+}
+
+/** The collection folder ("" = Unsorted) and file name of a memory entry, or null. */
+export function backupMemoryPath(path: string): { folder: string; name: string } | null {
+  if (!isSafeBackupPath(path)) return null;
+  const m = MEMORY.exec(path);
+  return m ? { folder: m[1] ?? '', name: m[2]! } : null;
 }
 
 /** The bytes before the files: magic, index length and index. */
