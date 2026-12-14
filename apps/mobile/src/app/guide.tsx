@@ -6,6 +6,7 @@ import { Icon } from '@/components/Icon';
 import { SunMark } from '@/components/SunMark';
 import { IconButton, PrimaryButton, Text } from '@/components/ui';
 import { GUIDE } from '@/lib/guide';
+import { readable } from '@/theme/layout';
 import { useTheme } from '@/theme/theme';
 
 /** Settings › How to use: every guide step with its numbered how-to, and a way to replay the tour. */
@@ -20,7 +21,7 @@ export default function Guide() {
         <Text variant="title">How to use</Text>
         <View style={{ width: 48 }} />
       </View>
-      <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.lg, paddingBottom: insets.bottom + space.xxl }}>
+      <ScrollView contentContainerStyle={[readable, { padding: space.lg, gap: space.lg, paddingBottom: insets.bottom + space.xxl }]}>
         {GUIDE.map((step) => (
           <View key={step.title} style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <View style={styles.titleRow}>

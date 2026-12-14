@@ -16,6 +16,7 @@ import { formatBytes } from '@/lib/format';
 import { IS_SUPPORTED } from '@/lib/library';
 import { refreshLibrary, relockAll, useLibrary } from '@/lib/library-store';
 import { AUTO_LOCK_CHOICES, loadSettings, saveSettings, type Appearance, type AutoLockMinutes } from '@/lib/settings';
+import { readable } from '@/theme/layout';
 import { useTheme } from '@/theme/theme';
 
 const OPTIONS: { value: Appearance; label: string; detail: string }[] = [
@@ -111,7 +112,7 @@ export default function Settings() {
         <Text variant="title">Settings</Text>
         <View style={{ width: 48 }} />
       </View>
-      <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.xl, paddingBottom: insets.bottom + space.xxl }}>
+      <ScrollView contentContainerStyle={[readable, { padding: space.lg, gap: space.xl, paddingBottom: insets.bottom + space.xxl }]}>
         <View style={{ gap: space.sm }}>
           <Text variant="label" muted>
             Appearance

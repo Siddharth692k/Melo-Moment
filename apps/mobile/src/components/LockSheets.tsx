@@ -18,6 +18,7 @@ import {
   unlockWithCode,
   type LockTarget,
 } from '@/lib/vault';
+import { readable } from '@/theme/layout';
 import { useTheme } from '@/theme/theme';
 import { Icon } from './Icon';
 import { SecretEntry, type SecretValue } from './SecretEntry';
@@ -43,7 +44,7 @@ function Sheet({ visible, onClose, title, children }: { visible: boolean; onClos
             <View style={{ width: 48 }} />
           </View>
           <ScrollView
-            contentContainerStyle={[styles.body, { flexGrow: 1, paddingBottom: insets.bottom + space.xxl }]}
+            contentContainerStyle={[styles.body, readable, { flexGrow: 1, paddingBottom: insets.bottom + space.xxl }]}
             keyboardShouldPersistTaps="handled"
           >
             {children}

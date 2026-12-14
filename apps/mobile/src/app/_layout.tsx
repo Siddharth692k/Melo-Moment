@@ -5,18 +5,26 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider, router } from 'expo-rout
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { AppState, View } from 'react-native';
+import { Dimensions, AppState, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AnimatedSplash } from '@/components/AnimatedSplash';
 import { DialogHost } from '@/components/Dialog';
 import { noteActivity, idleMs } from '@/lib/activity';
 import { hasOpenLocks, refreshLibrary, relockAll } from '@/lib/library-store';
+import * as ScreenOrientation from 'expo-screen-orientation';
 import { maybeAutoBackup } from '@/lib/drive-backup';
+import { isPhoneSize } from '@/theme/layout';
 import { loadSettings } from '@/lib/settings';
 import { AppThemeProvider, useTheme } from '@/theme/theme';
 
 SplashScreen.preventAutoHideAsync();
+
+// Phones stay upright; tablets (and unfolded foldables) can turn to landscape.
+{
+  const { width, height } = Dimensions.get('screen');
+  if (isPhoneSize(width, height)) ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
+}
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({

@@ -17,6 +17,7 @@ import type { StoredFile } from '@/lib/backend';
 import { IS_SUPPORTED, copyToCache, type Memory } from '@/lib/library';
 import { showDialog } from '@/components/Dialog';
 import { favoriteMemories, refreshLibrary, stillLocked, useLibrary } from '@/lib/library-store';
+import { gridColumns } from '@/theme/layout';
 import { useTheme } from '@/theme/theme';
 
 const GAP = space.md;
@@ -41,7 +42,7 @@ export default function Home() {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const { width } = useWindowDimensions();
-  const columns = width >= 700 ? 3 : 2;
+  const columns = gridColumns(width);
   const tile = (width - SIDE * 2 - GAP * (columns - 1)) / columns;
   // Unlocked memories count too; they drop out again when they relock.
   const unlockedNow = library?.unlocked ?? null;

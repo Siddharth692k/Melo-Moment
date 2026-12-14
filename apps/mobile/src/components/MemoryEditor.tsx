@@ -4,7 +4,7 @@ import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useNavigation, usePreventRemove } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { showDialog } from './Dialog';
 import { CollectionPicker } from './CollectionPicker';
@@ -19,6 +19,7 @@ import { MAX_PHOTOS, type NewTrack } from '@/lib/library';
 import { refreshLibrary } from '@/lib/library-store';
 import { useMixPlayer, type MixTrack } from '@/lib/mix-player';
 import { listRecordings, type Recording } from '@/lib/recordings';
+import { readable } from '@/theme/layout';
 import { useTheme } from '@/theme/theme';
 
 export interface PickedPhoto {
@@ -131,6 +132,7 @@ function signature(e: EditorInitial): string {
 export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const screen = useWindowDimensions();
   const navigation = useNavigation();
   const [folder, setFolder] = useState(initial.folder);
   // All photos in slide order; the first is the cover (what other apps show).
@@ -314,7 +316,7 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
 
       <ScrollView
         ref={scrollRef}
-        contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + space.xxl }]}
+        contentContainerStyle={[styles.body, readable, { paddingBottom: insets.bottom + space.xxl }]}
         keyboardShouldPersistTaps="handled"
       >
         {shown ? (
@@ -322,7 +324,8 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
             <Pressable accessibilityRole="imagebutton" accessibilityLabel="Chosen photo. View full screen" onPress={() => setViewing(true)}>
               <Image
                 source={{ uri: shown.uri }}
-                style={{ width: '100%', aspectRatio: Math.min(Math.max(aspect, 0.66), 1.8), borderRadius: radius.photo }}
+                // Never taller than about half the screen (tablets in landscape).
+                style={{ width: '100%', aspectRatio: Math.min(Math.max(aspect, 0.66), 1.8), maxHeight: screen.height * 0.55, borderRadius: radius.photo }}
                 contentFit="cover"
                 // The real shape, also for photos that came from a saved memory.
                 onLoad={(e) => e.source.width > 0 && setAspect(e.source.width / e.source.height)}

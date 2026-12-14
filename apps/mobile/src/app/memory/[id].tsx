@@ -2,7 +2,7 @@ import { motion, radius, space } from '@melo/design';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, {
   Easing,
   cancelAnimation,
@@ -28,6 +28,7 @@ import { deleteLockedItem, isUnlocked, lockForCollection, lockMemory, moveLocked
 import { useMixPlayer, type MixTrack } from '@/lib/mix-player';
 import { loadSettings, saveSettings } from '@/lib/settings';
 import { shareMemory } from '@/lib/share';
+import { centredInset } from '@/theme/layout';
 import { playerColors as c } from '@/theme/theme';
 
 export default function Player() {
@@ -37,6 +38,8 @@ export default function Player() {
   const memory = memoryIn(library, id);
   const favorite = library?.favorites.includes(id) ?? false;
   const insets = useSafeAreaInsets();
+  // On tablets the controls stay a readable width, centred over the photo.
+  const side = centredInset(useWindowDimensions().width);
   const [sources, setSources] = useState<{
     memoryId: string;
     uris: Record<string, string>;
@@ -426,6 +429,7 @@ export default function Player() {
         <View
           style={[
             styles.panel,
+            { left: side, right: side },
             {
               backgroundColor: c.background + 'EE',
               paddingBottom: insets.bottom + space.lg,

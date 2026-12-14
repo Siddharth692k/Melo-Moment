@@ -1,6 +1,6 @@
 import { radius, space } from '@melo/design';
 import { router } from 'expo-router';
-import { useRef, useState, type ComponentRef } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '@/components/Icon';
@@ -21,6 +21,13 @@ export default function Tour() {
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
   const [page, setPage] = useState(0);
   const last = page === GUIDE.length - 1;
+
+  // Turning a tablet changes the page width: stay on the same page.
+  useEffect(() => {
+    scroller.current?.scrollTo({ x: page * width, animated: false });
+    // Only when the width changes, not on every page turn.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [width]);
 
   function finish() {
     saveSettings({ ...loadSettings(), tourSeen: true });

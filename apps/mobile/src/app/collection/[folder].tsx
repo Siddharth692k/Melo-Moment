@@ -16,6 +16,7 @@ import { backend } from '@/lib/backend';
 import { moveMemory, type Memory } from '@/lib/library';
 import { refreshLibrary, stillLocked, useLibrary, type LockedEntry } from '@/lib/library-store';
 import { lockMemory, removeLock } from '@/lib/vault';
+import { gridColumns } from '@/theme/layout';
 import { useTheme } from '@/theme/theme';
 
 interface Cell {
@@ -33,7 +34,7 @@ export default function CollectionScreen() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const columns = width >= 700 ? 3 : 2;
+  const columns = gridColumns(width);
   const tile = (width - SIDE * 2 - GAP * (columns - 1)) / columns;
   const [renaming, setRenaming] = useState(false);
   const [moving, setMoving] = useState<Memory | null>(null);

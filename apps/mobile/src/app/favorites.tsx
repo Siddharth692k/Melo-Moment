@@ -6,6 +6,7 @@ import { Icon } from '@/components/Icon';
 import { MemoryTile } from '@/components/MemoryTile';
 import { IconButton, Text } from '@/components/ui';
 import { favoriteMemories, useLibrary } from '@/lib/library-store';
+import { gridColumns } from '@/theme/layout';
 import { useTheme } from '@/theme/theme';
 
 const GAP = space.md;
@@ -17,7 +18,7 @@ export default function Favorites() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const columns = width >= 700 ? 3 : 2;
+  const columns = gridColumns(width);
   const tile = (width - SIDE * 2 - GAP * (columns - 1)) / columns;
   const memories = library ? favoriteMemories(library) : [];
 

@@ -3,7 +3,7 @@
     "name": "Melo Moment",
     "slug": "melo-moment",
     "version": "0.1.0",
-    "orientation": "portrait",
+    "orientation": "default",
     "icon": "./assets/brand/app-icon.png",
     "scheme": "melomoment",
     "userInterfaceStyle": "automatic",
