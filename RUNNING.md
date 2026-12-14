@@ -255,7 +255,9 @@ package name and signing key.
      sign-ins don't expire. Google first wants **Branding** completed: an app home page and a
      privacy policy page (public web links) on an authorised domain.
 
-   Current state (project `melo-moment`): **Testing**, with the owner's account as test user.
+   Current state (project `melo-moment`): **In production** (published 15 Dec 2026). Home page
+   `https://melo-moment.pages.dev/`, privacy policy `https://melo-moment.pages.dev/privacy`,
+   authorised domain `melo-moment.pages.dev`. No logo uploaded (a logo would need Google review).
 6. **Clients** → **Create client** → type **Android**:
    - Package name: `com.melomoment.app`
    - SHA-1: the signing key of the APK you install. For `npm run build:apk` without an upload key
@@ -271,6 +273,19 @@ package name and signing key.
 > The debug key is the same public key on every developer's machine. That's fine for your
 > own phones; before giving the app to other people, sign it with your own key (§6) and
 > register that SHA-1 instead.
+
+## 6b. Website (Cloudflare Pages)
+
+`website/` is the public site: home page and privacy policy (the privacy text is also in the app,
+`apps/mobile/src/lib/privacy.ts`: change both together). It is a Cloudflare Pages project called
+`melo-moment`, served at <https://melo-moment.pages.dev>. To publish changes:
+
+```powershell
+npx wrangler@4 login --scopes account:read user:read pages:write
+npx wrangler@4 pages deploy website --project-name melo-moment --branch main
+```
+
+Preview locally with the `website` entry in `.claude/launch.json` (port 8090).
 
 ## 7. Windows
 
