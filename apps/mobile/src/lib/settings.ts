@@ -12,12 +12,16 @@ export interface Settings {
   autoLockMinutes: AutoLockMinutes;
   /** The first-launch tour was shown (finished or skipped). */
   tourSeen: boolean;
+  /** Google Drive: back up by itself once a day. */
+  driveAuto: boolean;
+  /** Google Drive: automatic backups only on Wi-Fi. */
+  driveWifiOnly: boolean;
 }
 
 export type AutoLockMinutes = 0 | 1 | 5 | 15;
 export const AUTO_LOCK_CHOICES: AutoLockMinutes[] = [1, 5, 15, 0];
 
-const DEFAULTS: Settings = { appearance: 'system', shareTipSeen: false, autoLockMinutes: 5, tourSeen: false };
+const DEFAULTS: Settings = { appearance: 'system', shareTipSeen: false, autoLockMinutes: 5, tourSeen: false, driveAuto: true, driveWifiOnly: true };
 
 function settingsFile(): File {
   return new File(privateDir(), 'settings.json');
@@ -36,6 +40,8 @@ export function loadSettings(): Settings {
         ? (raw.autoLockMinutes as AutoLockMinutes)
         : DEFAULTS.autoLockMinutes,
       tourSeen: raw.tourSeen === true,
+      driveAuto: raw.driveAuto !== false,
+      driveWifiOnly: raw.driveWifiOnly !== false,
     };
   } catch {
     return DEFAULTS;

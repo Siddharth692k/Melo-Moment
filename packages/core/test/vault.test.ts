@@ -155,6 +155,7 @@ describe('recovery codes and backups', () => {
     expect(decodeBackupHeader(header).entries).toEqual(entries);
     expect(isSafeBackupPath('vault/../../x')).toBe(false);
     expect(isSafeBackupPath('settings.json')).toBe(false);
+    expect(isSafeBackupPath('favorites.json')).toBe(true);
     expect(() => encodeBackupHeader([{ path: '../evil', length: 1 }])).toThrow(BackupError);
     expect(() => backupHeaderLength(new Uint8Array(12))).toThrow(BackupError);
   });

@@ -453,14 +453,14 @@ The brand (logo, colours, type, icons, splash) is described in `packages/design/
 7a. **Several photos per memory** (slides that change with the music; add, reorder, make cover, remove in the editor) ✅ (built; phone test pending)
 8. **Share / Save to Drive**: system share sheet for a memory (the file is sent byte for byte, audio included) ✅ (built, installed; not yet tried on the phone)
 9. Locking: pattern / PIN / password, vault, recovery code ✅ (built; phone test pending). Biometrics and backup export ⬜
-10. **Google Drive backup** (opt-in, §14)
+10. **Google Drive backup** (opt-in, §14) ✅ Android (needs the one-time Google Cloud setup, RUNNING.md §6a)
 11. File associations: Android ✅ ("Open with Melo Moment" for JPEGs: plays Melo photos, Save to my library; plain photos start a new memory). iOS and Windows ⬜
 12. `apps/desktop`: the same features in Tauri
 13. MP4 export (native module on mobile, FFmpeg on Windows)
 
 ---
 
-## 14. Google Drive backup (planned)
+## 14. Google Drive backup
 
 - **Off by default.** Settings › Back up to Google Drive › Sign in with Google.
 - **Scope `drive.file`:** the app sees only the files it created. A light Google review, no paid security assessment.
@@ -470,3 +470,11 @@ The brand (logo, colours, type, icons, splash) is described in `packages/design/
 - **Locked memories** restore only with the PIN, pattern or password, or the recovery code (the device key doesn't travel).
 - **Owner set-up (one time):** a Google Cloud project with the Drive API, OAuth clients for Android (signing-key SHA-1) and iOS, a consent screen and a privacy policy URL.
 - Built after locking, so the vault is encrypted from the first backup.
+
+**Built (v0.5, Android):**
+- Sign-in: `@react-native-google-signin/google-signin` (Google Play services), scope `drive.file` only (`src/lib/google.ts`). No client ID in the code: Google matches the package name and signing-key SHA-1 registered in Google Cloud (RUNNING.md §6a).
+- Drive client over the REST API with resumable uploads streamed from disk (`src/lib/drive.ts`).
+- Engine (`src/lib/drive-backup.ts`): mirrors memories into `Melo Moment/` and `Melo Moment/<collection>/` (same JPEGs, `appProperties.meloId`), uploads only what changed (a local `drive.json` index keyed by memory id: name, folder, size, `updatedAt`), trashes memories deleted or locked on the phone, and uploads the private backup file (vault still encrypted, recordings, favourites, collections) as `Melo Moment/.backup/private.melobackup`.
+- Automatic: once a day when the app is open, optionally Wi-Fi only (Settings). "Back up now" any time.
+- Restore: downloads memories missing on the phone into their collections, then restores the private file (never overwrites).
+- Not yet: iOS (needs an iOS OAuth client and `iosUrlScheme`), background runs while the app is closed, per-file progress.

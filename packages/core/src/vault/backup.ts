@@ -27,7 +27,7 @@ export class BackupError extends Error {
 }
 
 /** Only these folders are ever written when restoring, and never outside them. */
-const ALLOWED = /^(vault\/[A-Za-z0-9-]+\/[A-Za-z0-9._-]+|recordings\/[A-Za-z0-9._ -]+)$/;
+const ALLOWED = /^(favorites\.json|collections\.json|vault\/[A-Za-z0-9-]+\/[A-Za-z0-9._-]+|recordings\/[A-Za-z0-9._ -]+)$/;
 
 export function isSafeBackupPath(path: string): boolean {
   return ALLOWED.test(path) && !path.split('/').some((p) => p === '..' || p === '.');

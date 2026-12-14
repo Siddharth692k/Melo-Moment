@@ -9,6 +9,8 @@ import { Icon } from '@/components/Icon';
 import { IconButton, PrimaryButton, Text } from '@/components/ui';
 import { backend } from '@/lib/backend';
 import { backupSummary, exportBackup, restoreBackup } from '@/lib/backup';
+import { backUpNow, forgetDriveIndex, restoreFromDrive, useDriveStatus } from '@/lib/drive-backup';
+import { connectGoogle, disconnectGoogle, googleEmail, isGoogleConnected } from '@/lib/google';
 import { clearCache, storageUse, type StorageUse } from '@/lib/cache';
 import { formatBytes } from '@/lib/format';
 import { IS_SUPPORTED } from '@/lib/library';
@@ -232,10 +234,12 @@ export default function Settings() {
           </View>
         )}
 
+        {IS_SUPPORTED && <DriveSection />}
+
         {IS_SUPPORTED && (
           <View style={{ gap: space.sm }}>
             <Text variant="label" muted>
-              Backup
+              Backup file
             </Text>
             <Text muted>
               Locked memories and saved recordings are kept inside the app, so uninstalling it deletes them. A backup file keeps a
@@ -272,7 +276,181 @@ export default function Settings() {
   );
 }
 
+/** Settings › Google Drive: connect, back up now, automatic daily backup, restore, disconnect. */
+function DriveSection() {
+  const { colors } = useTheme();
+  const drive = useDriveStatus();
+  const [email, setEmail] = useState<string | null>(() => (isGoogleConnected() ? googleEmail() : null));
+  const [connecting, setConnecting] = useState(false);
+  const [prefs, setPrefs] = useState(() => {
+    const s = loadSettings();
+    return { auto: s.driveAuto, wifi: s.driveWifiOnly };
+  });
+
+  function savePrefs(next: { auto: boolean; wifi: boolean }) {
+    setPrefs(next);
+    saveSettings({ ...loadSettings(), driveAuto: next.auto, driveWifiOnly: next.wifi });
+  }
+
+  async function connect() {
+    setConnecting(true);
+    try {
+      const e = await connectGoogle();
+      if (e) {
+        setEmail(e);
+        backUpNow().catch(() => {}); // the first backup starts straight away
+      }
+    } catch (e) {
+      showDialog('Couldn’t connect Google Drive', e instanceof Error ? e.message : String(e));
+    } finally {
+      setConnecting(false);
+    }
+  }
+
+  function disconnect() {
+    showDialog(
+      'Disconnect Google Drive?',
+      'Backups stop. What is already in your Drive stays there, in the Melo Moment folder.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Disconnect',
+          style: 'destructive',
+          onPress: async () => {
+            await disconnectGoogle();
+            forgetDriveIndex();
+            setEmail(null);
+          },
+        },
+      ],
+    );
+  }
+
+  async function restore() {
+    try {
+      const r = await restoreFromDrive();
+      showDialog(
+        'Restored from Google Drive',
+        r.memories + r.locks + r.recordings === 0
+          ? 'Everything in your Drive backup is already on this phone.'
+          : `Added ${r.memories} ${r.memories === 1 ? 'memory' : 'memories'}, ${r.locks} ${r.locks === 1 ? 'lock' : 'locks'} and ` +
+              `${r.recordings} ${r.recordings === 1 ? 'recording' : 'recordings'}. ` +
+              'Locked memories from another phone open with their recovery code.',
+      );
+    } catch (e) {
+      showDialog('Couldn’t restore', e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  const last = drive.lastBackupAt ? new Date(drive.lastBackupAt) : null;
+  const lastText = last
+    ? `Last backup: ${last.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}, ${last.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`
+    : 'Not backed up yet';
+
+  return (
+    <View style={{ gap: space.sm }}>
+      <Text variant="label" muted>
+        Google Drive backup
+      </Text>
+      {!email ? (
+        <>
+          <Text muted>
+            Keep a copy of every memory in your own Google Drive, so you don’t lose them if you lose or change your phone. Locked
+            memories are uploaded still encrypted.
+          </Text>
+          <PrimaryButton label="Connect Google Drive" icon="share" busy={connecting} onPress={connect} />
+          <Text variant="caption" muted>
+            Melo Moment can only see the files it puts in your Drive. Nothing goes to any other server.
+          </Text>
+        </>
+      ) : (
+        <>
+          <View style={[styles.group, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <View style={styles.option}>
+              <View style={{ flex: 1 }}>
+                <Text variant="label">{email}</Text>
+                <Text variant="caption" muted>
+                  {drive.running ? (drive.progress ?? 'Working…') : lastText}
+                </Text>
+                {drive.error && !drive.running ? (
+                  <Text variant="caption" color={colors.alert}>
+                    {drive.error}
+                  </Text>
+                ) : null}
+              </View>
+            </View>
+            <ToggleRow
+              label="Back up automatically"
+              detail="Once a day, when the app is open"
+              value={prefs.auto}
+              onChange={(v) => savePrefs({ ...prefs, auto: v })}
+            />
+            <ToggleRow
+              label="Only on Wi-Fi"
+              detail="Automatic backups wait for Wi-Fi"
+              value={prefs.wifi}
+              disabled={!prefs.auto}
+              onChange={(v) => savePrefs({ ...prefs, wifi: v })}
+            />
+          </View>
+          <PrimaryButton
+            label="Back up now"
+            icon="share"
+            busy={drive.running === 'backup'}
+            disabled={drive.running !== null}
+            onPress={() => backUpNow().catch(() => {})}
+          />
+          <PrimaryButton
+            label="Restore from Google Drive"
+            variant="secondary"
+            busy={drive.running === 'restore'}
+            disabled={drive.running !== null}
+            onPress={restore}
+          />
+          <Text variant="label" color={colors.accentText} onPress={disconnect} accessibilityRole="button" style={{ paddingVertical: space.sm }}>
+            Disconnect Google Drive
+          </Text>
+          <Text variant="caption" muted>
+            In your Drive: a Melo Moment folder with your memories (collections as folders, songs inside), and a .backup folder
+            with locked memories (encrypted), recordings and favourites. Memories you delete here go to Drive’s trash.
+          </Text>
+        </>
+      )}
+    </View>
+  );
+}
+
+/** A setting that is on or off. */
+function ToggleRow({ label, detail, value, onChange, disabled }: { label: string; detail: string; value: boolean; onChange(v: boolean): void; disabled?: boolean }) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityState={{ checked: value, disabled }}
+      accessibilityLabel={`${label}. ${detail}`}
+      disabled={disabled}
+      onPress={() => onChange(!value)}
+      style={({ pressed }) => [
+        styles.option,
+        { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, opacity: disabled ? 0.45 : pressed ? 0.7 : 1 },
+      ]}
+    >
+      <View style={{ flex: 1 }}>
+        <Text variant="label">{label}</Text>
+        <Text variant="caption" muted>
+          {detail}
+        </Text>
+      </View>
+      <View style={[styles.track, { backgroundColor: value ? colors.primary : colors.border }]}>
+        <View style={[styles.knob, { alignSelf: value ? 'flex-end' : 'flex-start' }]} />
+      </View>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
+  track: { width: 44, height: 26, borderRadius: 13, padding: 3, justifyContent: 'center' },
+  knob: { width: 20, height: 20, borderRadius: 10, backgroundColor: '#FFFFFF' },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.sm, paddingBottom: space.sm },
   group: { borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
   option: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.md, minHeight: 60 },

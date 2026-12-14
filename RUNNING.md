@@ -234,6 +234,41 @@ Not available yet; see below.
 
 ---
 
+## 6a. Google Drive backup: one-time Google Cloud setup
+
+Settings › Google Drive backup signs in with Google and asks for the `drive.file` scope (the
+app sees only the files it creates). Google only allows that for an app registered in a
+Google Cloud project. Do this once, in a browser, with the Google account that will own the
+app. Nothing needs to be copied into the code: on Android, Google recognises the app by its
+package name and signing key.
+
+1. Open <https://console.cloud.google.com>, create a project (e.g. **Melo Moment**).
+2. **APIs & Services › Library** → search **Google Drive API** → **Enable**.
+3. **Google Auth Platform** (OAuth consent screen) → **Get started**:
+   - App name **Melo Moment**, your email as support email.
+   - Audience **External**. Contact email: yours.
+4. **Data access** → **Add or remove scopes** → tick `.../auth/drive.file` → **Update** → **Save**.
+5. **Audience** → either
+   - **Publish app** (recommended): `drive.file` is a non-sensitive scope, so no Google review is
+     needed, and sign-ins don't expire; or
+   - stay in **Testing** and add your Gmail under **Test users** (Google then signs you out of
+     Drive backup every 7 days).
+6. **Clients** → **Create client** → type **Android**:
+   - Package name: `com.melomoment.app`
+   - SHA-1: the signing key of the APK you install. For `npm run build:apk` without an upload key
+     (debug key) it is `5E:8F:16:06:2E:A3:CD:2C:4A:0D:54:78:76:BA:A6:F3:8C:AB:F6:25`.
+     Check any APK with `apksigner verify --print-certs <apk>`.
+   - If you later sign with your own upload key (§6, Google Play), add a second Android client
+     with that key's SHA-1.
+7. Install the app, open **Settings › Google Drive backup › Connect Google Drive**.
+
+"Google sign-in isn't set up for this app yet" means step 6 doesn't match the installed APK
+(package name or SHA-1). Changes in Google Cloud can take a few minutes to apply.
+
+> The debug key is the same public key on every developer's machine. That's fine for your
+> own phones; before giving the app to other people, sign it with your own key (§6) and
+> register that SHA-1 instead.
+
 ## 7. Windows
 
 The Windows app (`apps/desktop`, **Tauri** with React) is planned in [ARCHITECTURE.md](ARCHITECTURE.md) (build order step 9) but **doesn't exist yet**. Once it does, the commands will be:

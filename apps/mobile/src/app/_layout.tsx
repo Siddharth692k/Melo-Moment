@@ -12,6 +12,7 @@ import { AnimatedSplash } from '@/components/AnimatedSplash';
 import { DialogHost } from '@/components/Dialog';
 import { noteActivity, idleMs } from '@/lib/activity';
 import { hasOpenLocks, refreshLibrary, relockAll } from '@/lib/library-store';
+import { maybeAutoBackup } from '@/lib/drive-backup';
 import { loadSettings } from '@/lib/settings';
 import { AppThemeProvider, useTheme } from '@/theme/theme';
 
@@ -29,10 +30,15 @@ export default function RootLayout() {
     refreshLibrary();
     // Pick up changes made in a file manager while the app was in the background.
     const sub = AppState.addEventListener('change', (s) => {
-      if (s === 'active') refreshLibrary();
+      if (s === 'active') {
+        refreshLibrary();
+        setTimeout(() => void maybeAutoBackup(), 10_000);
+      }
       // Leaving the app locks every locked memory again (ARCHITECTURE.md §6.3).
       else if (s === 'background') relockAll();
     });
+    // Google Drive: the daily automatic backup, a little after start-up.
+    const firstBackup = setTimeout(() => void maybeAutoBackup(), 15_000);
     // Auto-lock: open locked memories close after the idle time chosen in Settings.
     const timer = setInterval(() => {
       const minutes = loadSettings().autoLockMinutes;
@@ -43,6 +49,7 @@ export default function RootLayout() {
     return () => {
       sub.remove();
       clearInterval(timer);
+      clearTimeout(firstBackup);
     };
   }, []);
 

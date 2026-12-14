@@ -16,6 +16,11 @@ function collect(): { entry: BackupEntry; file: File }[] {
   const add = (path: string, file: File) => {
     if (isSafeBackupPath(path)) out.push({ entry: { path, length: file.size }, file });
   };
+  // Favourites and collection details (covers, empty collections).
+  for (const name of ['favorites.json', 'collections.json']) {
+    const f = new File(privateDir(), name);
+    if (f.exists) add(name, f);
+  }
   const vault = new Directory(privateDir(), 'vault');
   if (vault.exists) {
     for (const lock of vault.list()) {
@@ -41,16 +46,10 @@ export function backupSummary(): { locks: number; recordings: number; bytes: num
   };
 }
 
-/** Writes the backup file (one file at a time, so big vaults don't fill the memory), then opens the share sheet. */
-export async function exportBackup(): Promise<void> {
-  if (!(await Sharing.isAvailableAsync())) throw new Error('Sharing isn’t available on this device.');
+/** Writes the backup file (one file at a time, so big vaults don't fill the memory). */
+export function writeBackupFile(out: File): void {
   const items = collect();
-  if (items.length === 0) throw new Error('There’s nothing to back up yet: no locked memories or saved recordings.');
-  const dir = new Directory(Paths.cache, 'share');
-  if (dir.exists) dir.delete();
-  dir.create({ intermediates: true, idempotent: true });
-  const day = new Date().toISOString().slice(0, 10);
-  const out = new File(dir, `Melo Moment backup ${day}.melobackup`);
+  if (out.exists) out.delete();
   out.create();
   const h = out.open();
   try {
@@ -59,6 +58,20 @@ export async function exportBackup(): Promise<void> {
   } finally {
     h.close();
   }
+}
+
+/** Makes a backup file and opens the share sheet (Drive, Files, email…). */
+export async function exportBackup(): Promise<void> {
+  if (!(await Sharing.isAvailableAsync())) throw new Error('Sharing isn’t available on this device.');
+  if (collect().every((i) => !i.entry.path.includes('/'))) {
+    throw new Error('There’s nothing to back up yet: no locked memories or saved recordings.');
+  }
+  const dir = new Directory(Paths.cache, 'share');
+  if (dir.exists) dir.delete();
+  dir.create({ intermediates: true, idempotent: true });
+  const day = new Date().toISOString().slice(0, 10);
+  const out = new File(dir, `Melo Moment backup ${day}.melobackup`);
+  writeBackupFile(out);
   await Sharing.shareAsync(out.uri, { mimeType: 'application/octet-stream', dialogTitle: 'Save your backup' });
 }
 
@@ -92,7 +105,11 @@ export function restoreBackup(uri: string): { locks: number; recordings: number 
       const bytes = h.readBytesSync(e.length);
       if (bytes.length !== e.length) throw new Error('This backup file is incomplete.');
       const [top, a, b] = e.path.split('/');
-      if (top === 'vault') {
+      if (top === 'favorites.json') {
+        mergeFavorites(bytes);
+      } else if (top === 'collections.json') {
+        mergeCollections(bytes);
+      } else if (top === 'vault') {
         if (existingLocks.has(a!)) continue; // that lock is already on this phone
         writeNew(new Directory(privateDir(), 'vault', a!), b!, bytes);
         addedLocks.add(a!);
@@ -139,4 +156,44 @@ function mergeRecordings(bytes: Uint8Array) {
   const merged = { ...current, recordings: [...current.recordings, ...incoming.recordings.filter((r) => !have.has(r.id))] };
   if (!f.exists) f.create();
   f.writeSync(JSON.stringify(merged, null, 2));
+}
+
+function readJson<T>(f: File): T | null {
+  try {
+    return f.exists ? (JSON.parse(f.textSync()) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeJson(f: File, value: unknown) {
+  if (!f.exists) f.create();
+  f.writeSync(JSON.stringify(value, null, 2));
+}
+
+/** Favourites: the backup's are added to the ones on this phone. */
+function mergeFavorites(bytes: Uint8Array) {
+  const f = new File(privateDir(), 'favorites.json');
+  let incoming: { ids?: string[] };
+  try {
+    incoming = JSON.parse(new TextDecoder().decode(bytes)) as { ids?: string[] };
+  } catch {
+    return;
+  }
+  const current = readJson<{ ids?: string[] }>(f)?.ids ?? [];
+  const ids = [...new Set([...current, ...(incoming.ids ?? [])])];
+  writeJson(f, { version: 1, ids });
+}
+
+/** Collections: ones missing on this phone are added; existing ones are kept as they are. */
+function mergeCollections(bytes: Uint8Array) {
+  const f = new File(privateDir(), 'collections.json');
+  let incoming: { collections?: Record<string, unknown> };
+  try {
+    incoming = JSON.parse(new TextDecoder().decode(bytes)) as { collections?: Record<string, unknown> };
+  } catch {
+    return;
+  }
+  const current = readJson<{ collections?: Record<string, unknown> }>(f)?.collections ?? {};
+  writeJson(f, { version: 1, collections: { ...(incoming.collections ?? {}), ...current } });
 }
