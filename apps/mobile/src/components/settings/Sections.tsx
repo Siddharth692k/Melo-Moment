@@ -14,7 +14,7 @@ import { clearCache, storageUse, type StorageUse } from '@/lib/cache';
 import { formatBytes } from '@/lib/format';
 import { refreshLibrary, relockAll, useLibrary } from '@/lib/library-store';
 import { AUTO_LOCK_CHOICES, FEEDBACK_LEVELS, loadSettings, saveSettings, type Appearance, type AutoLockMinutes, type FeedbackLevel, type Rotation } from '@/lib/settings';
-import { sample, setFeedbackLevels } from '@/lib/feedback';
+import { prepare, sample, setFeedbackLevels } from '@/lib/feedback';
 import { AppLockConfirmSheet, AppLockSetupSheet } from '@/components/LockSheets';
 import { appLockStatus, removeAppLock, setAppLockEnabled, type AppLockStatus } from '@/lib/app-lock';
 import { biometricsAvailable, confirmWithBiometrics, forgetAllLockKeys } from '@/lib/biometrics';
@@ -93,6 +93,8 @@ const CLICK_LABELS: Record<FeedbackLevel, string> = { off: 'Off', low: 'Quiet', 
 
 /** Settings › Sound and vibration: how taps feel and sound. Choosing a level plays it once. */
 export function SoundPage() {
+  // Load the tap sound now, so the first level you pick can be heard straight away.
+  useEffect(() => prepare(), []);
   const [levels, setLevels] = useState(() => {
     const s = loadSettings();
     return { vibration: s.vibration, click: s.clickSound };

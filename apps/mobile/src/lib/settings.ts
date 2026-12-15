@@ -22,7 +22,7 @@ export interface Settings {
   rotation: Rotation;
   /** How strongly taps vibrate. */
   vibration: FeedbackLevel;
-  /** How loud the click on taps is (Android's own key click, on the system volume). */
+  /** How loud the tap sound is (the app's own short clap, on the system volume). */
   clickSound: FeedbackLevel;
 }
 

@@ -7,8 +7,8 @@ import { MeloStore } from '../../modules/melo-store';
  * Touch feedback: a vibration and/or a click on taps, at the levels chosen in
  * Settings > Sound and vibration.
  *
- * The click is Android's own key click on the system sound stream: it never takes audio
- * focus, so a memory's song keeps playing, and it's silent when the phone is on silent.
+ * The click is the app's own short clap (played natively with SoundPool): it never takes
+ * audio focus, so a memory's song keeps playing, and it's silent when the phone is on silent.
  */
 
 let levels: { vibration: FeedbackLevel; click: FeedbackLevel } | null = null;
@@ -17,6 +17,7 @@ function current() {
   if (!levels) {
     const s = loadSettings();
     levels = { vibration: s.vibration, click: s.clickSound };
+    if (levels.click !== 'off') prepare();
   }
   return levels;
 }
@@ -24,6 +25,14 @@ function current() {
 /** Called when the settings change, so the next tap uses the new levels. */
 export function setFeedbackLevels(vibration: FeedbackLevel, click: FeedbackLevel): void {
   levels = { vibration, click };
+  if (click !== 'off') prepare();
+}
+
+/** Loads the tap sound (6 KB) so the first click isn't silent; the settings page calls it on open. */
+export function prepare() {
+  try {
+    MeloStore?.prepareClick?.();
+  } catch {}
 }
 
 const IMPACT: Record<Exclude<FeedbackLevel, 'off'>, Haptics.ImpactFeedbackStyle> = {
@@ -36,7 +45,7 @@ const STRONGER: Record<Exclude<FeedbackLevel, 'off'>, Haptics.ImpactFeedbackStyl
   medium: Haptics.ImpactFeedbackStyle.Heavy,
   high: Haptics.ImpactFeedbackStyle.Heavy,
 };
-const CLICK_VOLUME: Record<Exclude<FeedbackLevel, 'off'>, number> = { low: 0.3, medium: 0.6, high: 1 };
+const CLICK_VOLUME: Record<Exclude<FeedbackLevel, 'off'>, number> = { low: 0.25, medium: 0.55, high: 1 };
 
 const native = Platform.OS === 'android' || Platform.OS === 'ios';
 
@@ -99,6 +108,7 @@ export function sample(kind: 'vibration' | 'click', level: FeedbackLevel): void 
   if (level === 'off') return;
   if (kind === 'vibration') vibrate(IMPACT[level]);
   else {
+    prepare();
     try {
       MeloStore?.playClick?.(CLICK_VOLUME[level]);
     } catch {}

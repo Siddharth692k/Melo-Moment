@@ -32,7 +32,27 @@ class MeloStoreModule : Module() {
   /** Waiting for Android's "Allow Melo Moment to delete these items?" answer. */
   private var pendingDelete: Promise? = null
 
-  private var clickLoaded = false
+  private var taps: android.media.SoundPool? = null
+  private var tapId = 0
+  @Volatile private var tapReady = false
+
+  private fun tapPool(): android.media.SoundPool? {
+    taps?.let { return it }
+    val context = appContext.reactContext ?: return null
+    val pool = android.media.SoundPool.Builder()
+      .setMaxStreams(3)
+      .setAudioAttributes(
+        android.media.AudioAttributes.Builder()
+          .setUsage(android.media.AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+          .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
+          .build()
+      )
+      .build()
+    pool.setOnLoadCompleteListener { _, _, status -> tapReady = status == 0 }
+    tapId = pool.load(context, R.raw.melo_tap, 1)
+    taps = pool
+    return pool
+  }
 
   private val resolver: ContentResolver
     get() = appContext.reactContext?.contentResolver ?: throw Exceptions.ReactContextLost()
@@ -238,18 +258,27 @@ class MeloStoreModule : Module() {
     }
 
     /**
-     * Android's own key click, at `volume` (0..1) of the system sound volume. It plays on the
-     * system stream, so it doesn't take audio focus (a memory's song keeps playing) and it's
-     * silent when the phone is on silent or vibrate.
+     * Melo Moment's tap sound (res/raw/melo_tap.wav, a short clap made for the app) at `volume`
+     * 0..1. SoundPool on the sonification channel: it doesn't take audio focus, so a memory's
+     * song keeps playing, it follows the system volume, and it's silent on silent or vibrate.
      */
     Function("playClick") { volume: Double ->
-      val audio = appContext.reactContext?.getSystemService(android.content.Context.AUDIO_SERVICE) as? android.media.AudioManager
-        ?: return@Function
-      if (!clickLoaded) {
-        audio.loadSoundEffects()
-        clickLoaded = true
-      }
-      audio.playSoundEffect(android.media.AudioManager.FX_KEY_CLICK, volume.toFloat().coerceIn(0f, 1f))
+      val pool = tapPool() ?: return@Function
+      if (!tapReady) return@Function
+      val v = volume.toFloat().coerceIn(0f, 1f)
+      pool.play(tapId, v, v, 1, 0, 1f)
+    }
+
+    /** Loads the tap sound ahead of time, so the first tap isn't silent. */
+    Function("prepareClick") {
+      tapPool()
+      Unit
+    }
+
+    OnDestroy {
+      taps?.release()
+      taps = null
+      tapReady = false
     }
 
     /** Renames a file this app owns (its folder doesn't change). */
