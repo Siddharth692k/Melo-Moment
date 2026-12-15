@@ -236,6 +236,24 @@ Not available yet; see below.
 
 ---
 
+### Publishing an APK on GitHub (Releases)
+
+Users download Melo Moment from <https://github.com/Siddharth692k/Melo-Moment/releases/latest>
+(the website's Download button points there). Only publish APKs signed with the release key
+(`keys/melo-release.jks`), so each version installs over the last one.
+
+1. Bump `android.versionCode` (and `version` if it's a new version) in `apps/mobile/app.json`.
+2. `npm run build:apk` (asks for the key password), then copy the newest APK in `dist/` to
+   `dist/release/MeloMoment_DDMMYYYY.apk`.
+3. Check the signature: `apksigner verify --print-certs <apk>` must show `CN=Melo Moment`
+   (certificate SHA-256 `35dca4f4…59d4320`).
+4. Publish with GitHub CLI (`winget install GitHub.cli`, `gh auth login` once):
+   ```powershell
+   gh release create v0.1.1 dist\release\MeloMoment_DDMMYYYY.apk --title "Melo Moment 0.1.1" --notes-file dist\release\notes.md --target develop --latest
+   ```
+
+Released so far: **v0.1.0** (15 Dec 2026), `MeloMoment_15122026.apk`.
+
 ## 6a. Google Drive backup: one-time Google Cloud setup
 
 Settings › Google Drive backup signs in with Google and asks for the `drive.file` scope (the
