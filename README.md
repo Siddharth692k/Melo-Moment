@@ -44,7 +44,9 @@ Melo Moment is for **Android 7 or newer**.
 2. Open it. If Android asks, allow your browser or file manager to install unknown apps.
 3. Tap **Install**.
 
-New versions install over the old one and keep your memories. iOS and Windows versions are planned.
+New versions install over the old one and keep your memories.
+
+**Coming soon:** versions for iPhone and iPad, Windows and Mac. Watch or star this repository to hear when they're released.
 
 ## How it works
 

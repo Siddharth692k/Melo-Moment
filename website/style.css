@@ -102,6 +102,8 @@ img, svg { display: block; }
 .hero .lead { font-size: clamp(1.1rem, 0.6vw + 1rem, 1.3rem); color: var(--muted); margin: 0 0 2.25rem; max-width: var(--measure); }
 .cta { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.25rem; }
 .cta .meta { font-size: 0.92rem; color: var(--muted); }
+.soon { margin: 1.5rem 0 0; font-size: 0.95rem; color: var(--muted); }
+.install .note + .note { margin-top: 0.75rem; }
 
 /* The sun-record */
 .player { display: grid; justify-items: center; gap: 1.5rem; }
@@ -203,4 +205,5 @@ footer a { color: var(--muted); }
   .record { width: min(72vw, 17rem); }
   .download { width: 100%; justify-content: center; }
   .cta .meta { width: 100%; text-align: center; }
+  .hero .soon { text-align: center; }
 }
