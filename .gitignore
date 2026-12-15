@@ -9,3 +9,6 @@ apps/desktop/src-tauri/target/
 
 # Build outputs
 /dist
+
+# Cloudflare wrangler working files
+.wrangler/
