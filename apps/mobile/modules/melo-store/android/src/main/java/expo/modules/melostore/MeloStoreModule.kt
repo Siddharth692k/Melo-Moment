@@ -161,13 +161,16 @@ class MeloStoreModule : Module() {
     }
 
     /**
-     * The music on the phone (needs audio permission): title, artist, length and an address
-     * the app can read. Ringtones, alarms and notification sounds are left out.
+     * Every audio file in the phone's media library, each with a category, so the song picker
+     * can show songs, recordings, WhatsApp audio, podcasts, ringtones and the rest in tabs.
      */
-    AsyncFunction("listMusic") {
+    AsyncFunction("listAudio") {
       val audio = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
       val out = mutableListOf<Map<String, Any>>()
-      val projection = arrayOf(
+      val sdk = android.os.Build.VERSION.SDK_INT
+      @Suppress("DEPRECATION")
+      val pathColumn = if (sdk >= 29) MediaStore.Audio.Media.RELATIVE_PATH else MediaStore.Audio.Media.DATA
+      val columns = mutableListOf(
         MediaStore.Audio.Media._ID,
         MediaStore.Audio.Media.TITLE,
         MediaStore.Audio.Media.ARTIST,
@@ -175,31 +178,56 @@ class MeloStoreModule : Module() {
         MediaStore.Audio.Media.DISPLAY_NAME,
         MediaStore.Audio.Media.MIME_TYPE,
         MediaStore.Audio.Media.SIZE,
+        MediaStore.Audio.Media.DATE_ADDED,
+        MediaStore.Audio.Media.IS_MUSIC,
+        MediaStore.Audio.Media.IS_PODCAST,
+        MediaStore.Audio.Media.IS_RINGTONE,
+        MediaStore.Audio.Media.IS_ALARM,
+        MediaStore.Audio.Media.IS_NOTIFICATION,
+        pathColumn,
       )
-      resolver.query(
-        audio,
-        projection,
-        "${MediaStore.Audio.Media.IS_MUSIC} != 0 AND ${MediaStore.Audio.Media.DURATION} > 5000",
-        null,
-        "${MediaStore.Audio.Media.TITLE} COLLATE NOCASE ASC",
-      )?.use { c ->
-        val id = c.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
-        val title = c.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
-        val artist = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
-        val duration = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
-        val name = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DISPLAY_NAME)
-        val mime = c.getColumnIndexOrThrow(MediaStore.Audio.Media.MIME_TYPE)
-        val size = c.getColumnIndexOrThrow(MediaStore.Audio.Media.SIZE)
+      if (sdk >= 29) columns.add(MediaStore.Audio.Media.IS_AUDIOBOOK)
+      if (sdk >= 31) columns.add(MediaStore.Audio.Media.IS_RECORDING)
+      resolver.query(audio, columns.toTypedArray(), null, null, null)?.use { c ->
+        fun col(name: String) = c.getColumnIndex(name)
+        fun flag(i: Int) = i >= 0 && c.getInt(i) != 0
+        val id = col(MediaStore.Audio.Media._ID)
+        val title = col(MediaStore.Audio.Media.TITLE)
+        val artist = col(MediaStore.Audio.Media.ARTIST)
+        val duration = col(MediaStore.Audio.Media.DURATION)
+        val name = col(MediaStore.Audio.Media.DISPLAY_NAME)
+        val mime = col(MediaStore.Audio.Media.MIME_TYPE)
+        val size = col(MediaStore.Audio.Media.SIZE)
+        val added = col(MediaStore.Audio.Media.DATE_ADDED)
+        val isMusic = col(MediaStore.Audio.Media.IS_MUSIC)
+        val isPodcast = col(MediaStore.Audio.Media.IS_PODCAST)
+        val isRingtone = col(MediaStore.Audio.Media.IS_RINGTONE)
+        val isAlarm = col(MediaStore.Audio.Media.IS_ALARM)
+        val isNotification = col(MediaStore.Audio.Media.IS_NOTIFICATION)
+        val isAudiobook = if (sdk >= 29) col(MediaStore.Audio.Media.IS_AUDIOBOOK) else -1
+        val isRecording = if (sdk >= 31) col(MediaStore.Audio.Media.IS_RECORDING) else -1
+        val path = col(pathColumn)
         while (c.moveToNext()) {
+          val where = (c.getString(path) ?: "").lowercase()
+          val category = when {
+            "whatsapp" in where -> "whatsapp"
+            flag(isRingtone) || flag(isAlarm) || flag(isNotification) -> "alert"
+            flag(isRecording) || "record" in where || "/call" in where || "voice" in where -> "recording"
+            flag(isPodcast) || flag(isAudiobook) -> "podcast"
+            flag(isMusic) -> "music"
+            else -> "other"
+          }
           out.add(
             mapOf(
               "uri" to Uri.withAppendedPath(audio, c.getLong(id).toString()).toString(),
-              "title" to (c.getString(title) ?: c.getString(name) ?: "Song"),
+              "title" to (c.getString(title) ?: c.getString(name) ?: "Audio"),
               "artist" to (c.getString(artist)?.takeIf { it != "<unknown>" } ?: ""),
               "durationMs" to c.getLong(duration).toDouble(),
-              "name" to (c.getString(name) ?: "song"),
+              "name" to (c.getString(name) ?: "audio"),
               "mime" to (c.getString(mime) ?: "audio/mpeg"),
               "size" to c.getLong(size).toDouble(),
+              "addedMs" to (c.getLong(added) * 1000).toDouble(),
+              "category" to category,
             )
           )
         }

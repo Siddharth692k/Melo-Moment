@@ -1,14 +1,36 @@
 import { fonts, radius, space, type as typeScale } from '@melo/design';
 import { createAudioPlayer, type AudioPlayer } from 'expo-audio';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Modal, PermissionsAndroid, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, Modal, PermissionsAndroid, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from './Icon';
 import { IconButton, PrimaryButton, Text } from './ui';
 import { formatDuration } from '@/lib/format';
 import { readable } from '@/theme/layout';
 import { useTheme } from '@/theme/theme';
-import { MeloStore, type PhoneSong } from '../../modules/melo-store';
+import { MeloStore, type AudioCategory, type PhoneSong } from '../../modules/melo-store';
+
+/** The tabs, in order. Songs come first; a tab shows only when it has something in it. */
+const CATEGORIES: { key: AudioCategory; label: string; one: string; many: string }[] = [
+  { key: 'music', label: 'Songs', one: 'song', many: 'songs' },
+  { key: 'recording', label: 'Recordings', one: 'recording', many: 'recordings' },
+  { key: 'whatsapp', label: 'WhatsApp', one: 'file', many: 'files' },
+  { key: 'podcast', label: 'Podcasts', one: 'episode', many: 'episodes' },
+  { key: 'alert', label: 'Ringtones and alerts', one: 'sound', many: 'sounds' },
+  { key: 'other', label: 'Other', one: 'file', many: 'files' },
+];
+
+/** Songs by title; everything else newest first (recordings and voice notes are found by date). */
+function sortFor(category: AudioCategory, list: PhoneSong[]): PhoneSong[] {
+  return [...list].sort((a, b) =>
+    category === 'music' ? a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }) : b.addedMs - a.addedMs,
+  );
+}
+
+/** "12 Dec 2026", for recordings, which are found by when they were made. */
+function shortDate(ms: number): string {
+  return ms > 0 ? new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+}
 
 /** Asks for permission to see the phone's music. */
 async function askMusicAccess(): Promise<boolean> {
@@ -21,8 +43,8 @@ async function askMusicAccess(): Promise<boolean> {
 type State = { kind: 'loading' } | { kind: 'denied' } | { kind: 'ready'; songs: PhoneSong[] } | { kind: 'error'; message: string };
 
 /**
- * "Choose a song": the music on the phone, searchable, with a preview button on each song.
- * Browse files is still there for songs outside the music library.
+ * "Choose audio": everything on the phone, in tabs (songs, recordings, WhatsApp…), searchable,
+ * with a preview button on each. Browse files is still there for anything not listed.
  */
 export function MusicPicker({
   visible,
@@ -40,11 +62,24 @@ export function MusicPicker({
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [query, setQuery] = useState('');
   const [previewing, setPreviewing] = useState<string | null>(null);
+  const [tab, setTab] = useState<AudioCategory | null>(null);
   const player = useRef<AudioPlayer | null>(null);
 
-  function stopPreview() {
-    player.current?.remove();
+  /** Stops and frees the preview. Pausing first matters: freeing alone can leave it playing. */
+  function release() {
+    const p = player.current;
     player.current = null;
+    if (!p) return;
+    try {
+      p.pause();
+    } catch {}
+    try {
+      p.remove();
+    } catch {}
+  }
+
+  function stopPreview() {
+    release();
     setPreviewing(null);
   }
 
@@ -52,10 +87,10 @@ export function MusicPicker({
     if (!visible) return;
     let cancelled = false;
     (async () => {
-      if (!MeloStore?.listMusic) return setState({ kind: 'error', message: 'Your music can’t be listed on this device. Use Browse files.' });
+      if (!MeloStore?.listAudio) return setState({ kind: 'error', message: 'Your audio can’t be listed on this device. Use Browse files.' });
       if (!(await askMusicAccess())) return !cancelled && setState({ kind: 'denied' });
       try {
-        const songs = await MeloStore.listMusic();
+        const songs = await MeloStore.listAudio();
         if (!cancelled) setState({ kind: 'ready', songs });
       } catch (e) {
         if (!cancelled) setState({ kind: 'error', message: e instanceof Error ? e.message : String(e) });
@@ -63,31 +98,49 @@ export function MusicPicker({
     })();
     return () => {
       cancelled = true;
-      player.current?.remove();
-      player.current = null;
+      release();
     };
   }, [visible]);
 
-  const shown = useMemo(() => {
+  // Free the preview if the picker goes away for any reason (the editor closing, say).
+  useEffect(() => release, []);
+
+  /** The tabs that have something in them, each with its files sorted. */
+  const groups = useMemo(() => {
     if (state.kind !== 'ready') return [];
+    return CATEGORIES.map((c) => ({ ...c, items: sortFor(c.key, state.songs.filter((s) => s.category === c.key)) })).filter(
+      (g) => g.items.length > 0,
+    );
+  }, [state]);
+  const current = groups.find((g) => g.key === tab) ?? groups[0];
+
+  const shown = useMemo(() => {
+    const items = current?.items ?? [];
     const q = query.trim().toLowerCase();
-    return q ? state.songs.filter((s) => `${s.title} ${s.artist}`.toLowerCase().includes(q)) : state.songs;
-  }, [state, query]);
+    return q ? items.filter((s) => `${s.title} ${s.artist} ${s.name}`.toLowerCase().includes(q)) : items;
+  }, [current, query]);
 
   function preview(song: PhoneSong) {
     if (previewing === song.uri) return stopPreview();
-    player.current?.remove();
+    release();
     const p = createAudioPlayer(song.uri);
     player.current = p;
     setPreviewing(song.uri);
-    // Start a little into the song, where it usually gets going.
+    // Start a little into a song, where it usually gets going (recordings start at the beginning).
     const sub = p.addListener('playbackStatusUpdate', (s) => {
-      if (s.isLoaded && sub) {
-        sub.remove();
-        if (song.durationMs > 60_000) p.seekTo(30);
-        p.play();
-      }
+      if (!s.isLoaded) return;
+      sub.remove();
+      // The picker may have closed, or another preview started, while this one was loading.
+      if (player.current !== p) return;
+      if (song.category === 'music' && song.durationMs > 60_000) p.seekTo(30);
+      p.play();
     });
+  }
+
+  function chooseTab(key: AudioCategory) {
+    stopPreview();
+    setQuery('');
+    setTab(key);
   }
 
   function close() {
@@ -101,20 +154,45 @@ export function MusicPicker({
       <View style={[styles.fill, { backgroundColor: colors.background, paddingTop: insets.top }]}>
         <View style={styles.header}>
           <IconButton icon="close" label="Close" onPress={close} />
-          <Text variant="title">Choose a song</Text>
+          <Text variant="title">Choose audio</Text>
           <View style={{ width: 48 }} />
         </View>
 
         <View style={[readable, styles.fill]}>
+          {state.kind === 'ready' && groups.length > 1 && (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabsScroll} contentContainerStyle={styles.tabs}>
+              {groups.map((g) => {
+                const on = g.key === current?.key;
+                return (
+                  <Pressable
+                    key={g.key}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: on }}
+                    accessibilityLabel={`${g.label}, ${g.items.length}`}
+                    onPress={() => chooseTab(g.key)}
+                    style={[styles.tab, on ? { backgroundColor: colors.primary, borderColor: colors.primary } : { backgroundColor: colors.surface, borderColor: colors.border }]}
+                  >
+                    <Text variant="label" color={on ? colors.onPrimary : colors.text}>
+                      {g.label}
+                    </Text>
+                    <Text variant="caption" color={on ? colors.onPrimary : colors.textMuted}>
+                      {g.items.length}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          )}
+
           {state.kind === 'ready' && (
             <View style={[styles.search, { backgroundColor: colors.surface, borderColor: colors.border }]}>
               <Icon name="music" size={18} color={colors.textMuted} />
               <TextInput
                 value={query}
                 onChangeText={setQuery}
-                placeholder={`Search ${state.songs.length} ${state.songs.length === 1 ? 'song' : 'songs'}`}
+                placeholder={current ? `Search ${current.items.length} ${current.items.length === 1 ? current.one : current.many}` : 'Search'}
                 placeholderTextColor={colors.textMuted}
-                accessibilityLabel="Search your songs"
+                accessibilityLabel={`Search ${current?.label.toLowerCase() ?? 'audio'}`}
                 style={[typeScale.body, { flex: 1, fontFamily: fonts.regular, color: colors.text, paddingVertical: space.sm }]}
                 returnKeyType="search"
               />
@@ -130,11 +208,11 @@ export function MusicPicker({
           {(state.kind === 'denied' || state.kind === 'error') && (
             <View style={[styles.center, { gap: space.md, padding: space.xl }]}>
               <Text variant="title" style={styles.centerText}>
-                {state.kind === 'denied' ? 'Allow access to your music' : 'Couldn’t list your music'}
+                {state.kind === 'denied' ? 'Allow access to your audio' : 'Couldn’t list your audio'}
               </Text>
               <Text muted style={styles.centerText}>
                 {state.kind === 'denied'
-                  ? 'Melo Moment lists your songs so you can pick one. Nothing leaves your phone. You can also pick a file instead.'
+                  ? 'Melo Moment lists your songs and recordings so you can pick one. Nothing leaves your phone. You can also pick a file instead.'
                   : state.message}
               </Text>
             </View>
@@ -148,7 +226,7 @@ export function MusicPicker({
               contentContainerStyle={{ paddingBottom: space.lg }}
               ListEmptyComponent={
                 <Text muted style={[styles.centerText, { padding: space.xl }]}>
-                  {state.songs.length === 0 ? 'No songs on this phone yet. Download one, or pick a file.' : 'No songs match your search.'}
+                  {state.songs.length === 0 ? 'No audio on this phone yet. Download a song, or pick a file.' : 'Nothing matches your search.'}
                 </Text>
               }
               renderItem={({ item }) => {
@@ -178,7 +256,7 @@ export function MusicPicker({
                           {item.title}
                         </Text>
                         <Text variant="caption" muted numberOfLines={1}>
-                          {[item.artist, formatDuration(item.durationMs)].filter(Boolean).join(', ')}
+                          {[item.category === 'music' ? item.artist : shortDate(item.addedMs), formatDuration(item.durationMs)].filter(Boolean).join(', ')}
                         </Text>
                       </View>
                       <Text variant="label" color={colors.accentText}>
@@ -211,6 +289,9 @@ export function MusicPicker({
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.sm, paddingBottom: space.sm },
+  tabsScroll: { flexGrow: 0, marginBottom: space.sm },
+  tabs: { gap: space.sm, paddingHorizontal: space.lg },
+  tab: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingHorizontal: space.md, minHeight: 40, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth },
   search: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginHorizontal: space.lg, marginBottom: space.sm, paddingHorizontal: space.md, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   centerText: { textAlign: 'center' },

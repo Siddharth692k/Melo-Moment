@@ -20,7 +20,13 @@ export interface PhoneSong {
   name: string;
   mime: string;
   size: number;
+  /** When it was added to the phone (ms since 1970). */
+  addedMs: number;
+  category: AudioCategory;
 }
+
+/** How the song picker groups the phone's audio. */
+export type AudioCategory = 'music' | 'recording' | 'whatsapp' | 'podcast' | 'alert' | 'other';
 
 interface MeloStoreNative {
   isSupported: boolean;
@@ -35,7 +41,8 @@ interface MeloStoreNative {
   removeEmptyFolder(relativePath: string): Promise<boolean>;
   rename?(uri: string, name: string): Promise<void>;
   /** The phone's music (audio permission needed). */
-  listMusic?(): Promise<PhoneSong[]>;
+  /** Every audio file in the media library, each with a category. */
+  listAudio?(): Promise<PhoneSong[]>;
   /** Deletes files this app doesn't own, after Android's confirmation dialog. True if allowed. */
   deleteWithConsent?(uris: string[]): Promise<boolean>;
   /** Native PBKDF2-HMAC-SHA256 (much faster than JavaScript). */
