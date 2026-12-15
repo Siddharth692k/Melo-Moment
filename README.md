@@ -20,9 +20,9 @@
 
 ## Why add sound to a photo?
 
-Think of a moment you love, and a sound often comes back with it: the song that was playing on that road trip, the laughter at a birthday, the voice of someone dear to you.
+You know how a memory instantly brings a specific song, or someone's voice, to mind? Melo Moment is built around that feeling.
 
-A photo shows you the moment. Melo Moment lets you hear it again. Add the song that belongs to it, or record a voice, and every time you open the photo, the memory plays the way you remember it.
+Add the song that belongs to a moment, or record a voice, and every time you open the photo, the memory plays the way you remember it.
 
 ## It’s yours
 
