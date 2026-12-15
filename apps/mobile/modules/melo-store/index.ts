@@ -41,6 +41,8 @@ interface MeloStoreNative {
   removeEmptyFolder(relativePath: string): Promise<boolean>;
   rename?(uri: string, name: string): Promise<void>;
   /** The phone's music (audio permission needed). */
+  /** Android's key click at volume 0..1 (system sound stream; silent on silent mode). */
+  playClick?(volume: number): void;
   /** Every audio file in the media library, each with a category. */
   listAudio?(): Promise<PhoneSong[]>;
   /** Deletes files this app doesn't own, after Android's confirmation dialog. True if allowed. */

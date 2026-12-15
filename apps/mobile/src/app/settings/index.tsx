@@ -1,7 +1,8 @@
 import { radius, space } from '@melo/design';
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable } from '@/components/Pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, type IconName } from '@/components/Icon';
 import { IconButton, Text } from '@/components/ui';
@@ -20,10 +21,11 @@ interface Row {
 export default function Settings() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const section = (s: 'appearance' | 'security' | 'backup' | 'storage') => () => router.push({ pathname: '/settings/[section]', params: { section: s } });
+  const section = (s: 'appearance' | 'sound' | 'security' | 'backup' | 'storage') => () => router.push({ pathname: '/settings/[section]', params: { section: s } });
 
   const main: Row[] = [
     { icon: 'photo', title: 'Appearance', detail: 'Theme, screen rotation', go: section('appearance') },
+    { icon: 'sound', title: 'Sound and vibration', detail: 'Vibration and click sounds on taps', go: section('sound') },
     ...(IS_SUPPORTED
       ? ([
           { icon: 'lock', title: 'Privacy and security', detail: 'App lock, fingerprint, auto-lock', go: section('security') },

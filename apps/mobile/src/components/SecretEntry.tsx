@@ -1,7 +1,8 @@
 import type { LockKind } from '@melo/core';
 import { fonts, radius, space, type as typeScale } from '@melo/design';
 import { useRef, useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, TextInput, View } from 'react-native';
+import { Pressable } from '@/components/Pressable';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Svg, { Circle, Line, Polyline } from 'react-native-svg';
 import { useTheme } from '@/theme/theme';

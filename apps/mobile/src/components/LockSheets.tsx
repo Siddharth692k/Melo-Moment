@@ -1,7 +1,8 @@
 import type { LockKind } from '@melo/core';
 import { fonts, radius, space, type as typeScale } from '@melo/design';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Modal, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable } from '@/components/Pressable';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { checkAppLock, setAppLock } from '@/lib/app-lock';
@@ -27,6 +28,7 @@ import { useTheme } from '@/theme/theme';
 import { Icon } from './Icon';
 import { SecretEntry, type SecretValue } from './SecretEntry';
 import { IconButton, PrimaryButton, Text } from './ui';
+import { warning } from '@/lib/feedback';
 
 const KINDS: { kind: LockKind; label: string; detail: string }[] = [
   { kind: 'pin', label: 'PIN', detail: '4 to 8 digits' },
@@ -481,6 +483,7 @@ function UnlockFlow({ lockId, onUnlocked }: { lockId: string; onUnlocked(): void
       if (recoveryCheckDue(lockId)) return setAfter('check');
       return onUnlocked();
     }
+    warning();
     setMessage(r.message);
     setAttempt((a) => a + 1);
     if (r.waitMs > 0) {
@@ -731,6 +734,7 @@ export function AppLockPrompt({ kind, onPassed, autoFingerprint = true }: { kind
           setBusy(true);
           const r = await checkAppLock(v as never).finally(() => setBusy(false));
           if (r.ok) return onPassed();
+          warning();
           setMessage(r.message);
           setAttempt((a) => a + 1);
         }}

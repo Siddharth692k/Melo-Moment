@@ -1,6 +1,7 @@
 import { radius, space } from '@melo/design';
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Modal, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable } from '@/components/Pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { createCollection } from '@/lib/collections';
 import { refreshLibrary, useLibrary } from '@/lib/library-store';
@@ -58,7 +59,7 @@ export function CollectionPicker({ visible, title, selected, onClose, onPick }: 
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close" />
+      <Pressable feedback={false} style={styles.backdrop} onPress={onClose} accessibilityLabel="Close" />
       <View style={[styles.sheet, { backgroundColor: colors.surface, paddingBottom: insets.bottom + space.lg }]} accessibilityViewIsModal>
         <View style={[styles.handle, { backgroundColor: colors.border }]} />
         <Text variant="title" style={{ paddingHorizontal: space.xl }}>

@@ -1,6 +1,7 @@
 import { fonts, radius, space, type as typeScale } from '@melo/design';
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, Modal, PermissionsAndroid, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, Modal, PermissionsAndroid, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable } from '@/components/Pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from './Icon';
 import { IconButton, PrimaryButton, Text } from './ui';

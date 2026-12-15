@@ -4,7 +4,8 @@ import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useNavigation, usePreventRemove } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
+import { Pressable } from '@/components/Pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { showDialog } from './Dialog';
 import { CollectionPicker } from './CollectionPicker';
@@ -26,6 +27,7 @@ import { File, Paths } from 'expo-file-system';
 import { MeloStore, type PhoneSong } from '../../modules/melo-store';
 import type { TrackCredit } from '@melo/core';
 import { downloadFreeTrack, type FreeTrack } from '@/lib/free-music';
+import { success } from '@/lib/feedback';
 
 export interface PickedPhoto {
   uri: string;
@@ -363,6 +365,7 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
         folder,
       });
       setSaved(true);
+      success();
       await refreshLibrary();
       next();
     } catch (e) {

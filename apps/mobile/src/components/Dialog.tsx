@@ -1,6 +1,7 @@
 import { radius, space } from '@melo/design';
 import { useSyncExternalStore } from 'react';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Modal, StyleSheet, View } from 'react-native';
+import { Pressable } from '@/components/Pressable';
 import { useTheme } from '@/theme/theme';
 import { Text } from './ui';
 
@@ -66,6 +67,7 @@ export function DialogHost() {
     <Modal visible transparent animationType="fade" onRequestClose={() => (cancel ? press(cancel) : undefined)}>
       <View style={styles.backdrop}>
         <Pressable
+          feedback={false}
           style={StyleSheet.absoluteFill}
           onPress={() => cancel && press(cancel)}
           accessibilityLabel={cancel ? cancel.text : undefined}

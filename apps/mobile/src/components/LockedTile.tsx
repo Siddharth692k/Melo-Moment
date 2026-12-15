@@ -1,5 +1,6 @@
 import { radius, space } from '@melo/design';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Pressable } from '@/components/Pressable';
 import { Icon } from './Icon';
 import { Text } from './ui';
 import { useTheme } from '@/theme/theme';

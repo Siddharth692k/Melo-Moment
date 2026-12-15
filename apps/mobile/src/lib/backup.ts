@@ -265,7 +265,7 @@ function mergeSettings(bytes: Uint8Array) {
   } catch {
     return;
   }
-  const keep: (keyof Settings)[] = ['appearance', 'autoLockMinutes', 'rotation', 'driveAuto', 'driveWifiOnly', 'shareTipSeen'];
+  const keep: (keyof Settings)[] = ['appearance', 'autoLockMinutes', 'rotation', 'driveAuto', 'driveWifiOnly', 'shareTipSeen', 'vibration', 'clickSound'];
   const next: Settings = { ...loadSettings() };
   for (const k of keep) if (incoming[k] !== undefined) (next as unknown as Record<string, unknown>)[k] = incoming[k];
   saveSettings(next);

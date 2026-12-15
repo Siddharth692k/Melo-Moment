@@ -20,14 +20,22 @@ export interface Settings {
   biometricUnlock: boolean;
   /** Screen rotation: phones upright and tablets free ('device'), always free, or always upright. */
   rotation: Rotation;
+  /** How strongly taps vibrate. */
+  vibration: FeedbackLevel;
+  /** How loud the click on taps is (Android's own key click, on the system volume). */
+  clickSound: FeedbackLevel;
 }
+
+export type FeedbackLevel = 'off' | 'low' | 'medium' | 'high';
+export const FEEDBACK_LEVELS: FeedbackLevel[] = ['off', 'low', 'medium', 'high'];
+const isLevel = (v: unknown): v is FeedbackLevel => FEEDBACK_LEVELS.includes(v as FeedbackLevel);
 
 export type Rotation = 'device' | 'auto' | 'portrait';
 
 export type AutoLockMinutes = 0 | 1 | 5 | 15;
 export const AUTO_LOCK_CHOICES: AutoLockMinutes[] = [1, 5, 15, 0];
 
-const DEFAULTS: Settings = { appearance: 'system', shareTipSeen: false, autoLockMinutes: 5, tourSeen: false, driveAuto: true, driveWifiOnly: true, biometricUnlock: false, rotation: 'device' };
+const DEFAULTS: Settings = { appearance: 'system', shareTipSeen: false, autoLockMinutes: 5, tourSeen: false, driveAuto: true, driveWifiOnly: true, biometricUnlock: false, rotation: 'device', vibration: 'low', clickSound: 'off' };
 
 function settingsFile(): File {
   return new File(privateDir(), 'settings.json');
@@ -50,6 +58,8 @@ export function loadSettings(): Settings {
       driveWifiOnly: raw.driveWifiOnly !== false,
       biometricUnlock: raw.biometricUnlock === true,
       rotation: raw.rotation === 'auto' || raw.rotation === 'portrait' ? raw.rotation : 'device',
+      vibration: isLevel(raw.vibration) ? raw.vibration : DEFAULTS.vibration,
+      clickSound: isLevel(raw.clickSound) ? raw.clickSound : DEFAULTS.clickSound,
     };
   } catch {
     return DEFAULTS;

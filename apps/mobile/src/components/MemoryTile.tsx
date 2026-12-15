@@ -1,7 +1,8 @@
 import { radius, space } from '@melo/design';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Pressable } from '@/components/Pressable';
 import { formatMemoryDate } from '@/lib/format';
 import type { Memory } from '@/lib/library';
 import { useTheme } from '@/theme/theme';

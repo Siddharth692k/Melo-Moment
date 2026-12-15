@@ -1,6 +1,7 @@
 import { radius, space, type, fonts } from '@melo/design';
 import type { ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text as RNText, View, type StyleProp, type TextProps, type ViewStyle } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text as RNText, View, type StyleProp, type TextProps, type ViewStyle } from 'react-native';
+import { Pressable } from '@/components/Pressable';
 import { useTheme, type Palette } from '@/theme/theme';
 import { Icon, type IconName } from './Icon';
 

@@ -2,13 +2,14 @@ import { space } from '@melo/design';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppearancePage, BackupPage, SecurityPage, StoragePage } from '@/components/settings/Sections';
+import { AppearancePage, BackupPage, SecurityPage, SoundPage, StoragePage } from '@/components/settings/Sections';
 import { IconButton, Text } from '@/components/ui';
 import { readable } from '@/theme/layout';
 import { useTheme } from '@/theme/theme';
 
 const PAGES = {
   appearance: { title: 'Appearance', Page: AppearancePage },
+  sound: { title: 'Sound and vibration', Page: SoundPage },
   security: { title: 'Privacy and security', Page: SecurityPage },
   backup: { title: 'Backup', Page: BackupPage },
   storage: { title: 'Storage', Page: StoragePage },

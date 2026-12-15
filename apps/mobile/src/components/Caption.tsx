@@ -1,6 +1,7 @@
 import { space, type as typeScale } from '@melo/design';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable } from '@/components/Pressable';
 
 const COLLAPSED_LINES = 2;
 

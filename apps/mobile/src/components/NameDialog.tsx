@@ -1,6 +1,7 @@
 import { fonts, radius, space, type as typeScale } from '@melo/design';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable } from '@/components/Pressable';
 import { useTheme } from '@/theme/theme';
 import { Text } from './ui';
 
@@ -32,7 +33,7 @@ function NameForm({ title, confirmLabel, initial = '', placeholder, onCancel, on
 
   return (
     <KeyboardAvoidingView behavior="padding" style={styles.backdrop}>
-      <Pressable style={StyleSheet.absoluteFill} onPress={onCancel} accessibilityLabel="Cancel" />
+      <Pressable feedback={false} style={StyleSheet.absoluteFill} onPress={onCancel} accessibilityLabel="Cancel" />
       <View style={[styles.card, { backgroundColor: colors.surface }]} accessibilityViewIsModal>
         <Text variant="title">{title}</Text>
         <TextInput

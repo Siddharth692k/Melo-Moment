@@ -1,7 +1,8 @@
 import { radius, space } from '@melo/design';
 import * as DocumentPicker from 'expo-document-picker';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Pressable } from '@/components/Pressable';
 import { showDialog } from '@/components/Dialog';
 import { Icon } from '@/components/Icon';
 import { PrimaryButton, Text } from '@/components/ui';
@@ -12,7 +13,8 @@ import { connectGoogle, disconnectGoogle, googleEmail, isGoogleConnected } from 
 import { clearCache, storageUse, type StorageUse } from '@/lib/cache';
 import { formatBytes } from '@/lib/format';
 import { refreshLibrary, relockAll, useLibrary } from '@/lib/library-store';
-import { AUTO_LOCK_CHOICES, loadSettings, saveSettings, type Appearance, type AutoLockMinutes, type Rotation } from '@/lib/settings';
+import { AUTO_LOCK_CHOICES, FEEDBACK_LEVELS, loadSettings, saveSettings, type Appearance, type AutoLockMinutes, type FeedbackLevel, type Rotation } from '@/lib/settings';
+import { sample, setFeedbackLevels } from '@/lib/feedback';
 import { AppLockConfirmSheet, AppLockSetupSheet } from '@/components/LockSheets';
 import { appLockStatus, removeAppLock, setAppLockEnabled, type AppLockStatus } from '@/lib/app-lock';
 import { biometricsAvailable, confirmWithBiometrics, forgetAllLockKeys } from '@/lib/biometrics';
@@ -47,10 +49,11 @@ export function Group({ title, note, children }: { title?: string; note?: string
 }
 
 /** One choice in a radio group. */
-function Choice({ label, detail, selected, first, onPress }: { label: string; detail?: string; selected: boolean; first?: boolean; onPress(): void }) {
+function Choice({ label, detail, selected, first, onPress, feedback }: { label: string; detail?: string; selected: boolean; first?: boolean; onPress(): void; feedback?: boolean }) {
   const { colors } = useTheme();
   return (
     <Pressable
+      feedback={feedback}
       accessibilityRole="radio"
       accessibilityState={{ checked: selected }}
       accessibilityLabel={detail ? `${label}. ${detail}` : label}
@@ -81,6 +84,38 @@ export function AppearancePage() {
         ))}
       </Group>
       <RotationSection />
+    </>
+  );
+}
+
+const VIBRATION_LABELS: Record<FeedbackLevel, string> = { off: 'Off', low: 'Light', medium: 'Medium', high: 'Strong' };
+const CLICK_LABELS: Record<FeedbackLevel, string> = { off: 'Off', low: 'Quiet', medium: 'Medium', high: 'Loud' };
+
+/** Settings › Sound and vibration: how taps feel and sound. Choosing a level plays it once. */
+export function SoundPage() {
+  const [levels, setLevels] = useState(() => {
+    const s = loadSettings();
+    return { vibration: s.vibration, click: s.clickSound };
+  });
+  function choose(kind: 'vibration' | 'click', level: FeedbackLevel) {
+    const next = { ...levels, [kind]: level };
+    setLevels(next);
+    setFeedbackLevels(next.vibration, next.click);
+    saveSettings({ ...loadSettings(), vibration: next.vibration, clickSound: next.click });
+    sample(kind, level);
+  }
+  return (
+    <>
+      <Group title="Vibration" note="A small vibration when you tap, drag a slider or save.">
+        {FEEDBACK_LEVELS.map((l, i) => (
+          <Choice key={l} first={i === 0} label={VIBRATION_LABELS[l]} selected={levels.vibration === l} feedback={false} onPress={() => choose('vibration', l)} />
+        ))}
+      </Group>
+      <Group title="Click sounds" note="A click when you tap. It follows your phone’s system volume and stays quiet on silent, and it never interrupts a memory’s song.">
+        {FEEDBACK_LEVELS.map((l, i) => (
+          <Choice key={l} first={i === 0} label={CLICK_LABELS[l]} selected={levels.click === l} feedback={false} onPress={() => choose('click', l)} />
+        ))}
+      </Group>
     </>
   );
 }

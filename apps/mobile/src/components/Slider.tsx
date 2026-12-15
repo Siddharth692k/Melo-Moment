@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { StyleSheet, Text, View, type AccessibilityActionEvent, type LayoutChangeEvent } from 'react-native';
 import { GestureDetector, useCompetingGestures, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
 import { useTheme } from '@/theme/theme';
+import { tick } from '@/lib/feedback';
 
 // The app's sliders: a thin line with small solid dots and a 48pt touch area.
 //
@@ -79,7 +80,9 @@ export function Slider({
   const last = useRef(0);
 
   const dragTo = (x: number) => {
-    last.current = t.toValue(x);
+    const v = t.toValue(x);
+    if (v !== last.current) tick();
+    last.current = v;
     setDragging(last.current);
   };
 
@@ -159,6 +162,7 @@ export function RangeSlider({
       which.current === 'start'
         ? { start: Math.min(v, cur.end - minGap), end: cur.end }
         : { start: cur.start, end: Math.max(v, cur.start + minGap) };
+    if (last.current.start !== cur.start || last.current.end !== cur.end) tick();
   };
   const show = () => setDragging({ ...last.current, which: which.current });
 

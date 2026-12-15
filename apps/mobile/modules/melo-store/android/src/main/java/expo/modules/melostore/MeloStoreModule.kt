@@ -32,6 +32,8 @@ class MeloStoreModule : Module() {
   /** Waiting for Android's "Allow Melo Moment to delete these items?" answer. */
   private var pendingDelete: Promise? = null
 
+  private var clickLoaded = false
+
   private val resolver: ContentResolver
     get() = appContext.reactContext?.contentResolver ?: throw Exceptions.ReactContextLost()
 
@@ -233,6 +235,21 @@ class MeloStoreModule : Module() {
         }
       }
       out
+    }
+
+    /**
+     * Android's own key click, at `volume` (0..1) of the system sound volume. It plays on the
+     * system stream, so it doesn't take audio focus (a memory's song keeps playing) and it's
+     * silent when the phone is on silent or vibrate.
+     */
+    Function("playClick") { volume: Double ->
+      val audio = appContext.reactContext?.getSystemService(android.content.Context.AUDIO_SERVICE) as? android.media.AudioManager
+        ?: return@Function
+      if (!clickLoaded) {
+        audio.loadSoundEffects()
+        clickLoaded = true
+      }
+      audio.playSoundEffect(android.media.AudioManager.FX_KEY_CLICK, volume.toFloat().coerceIn(0f, 1f))
     }
 
     /** Renames a file this app owns (its folder doesn't change). */
