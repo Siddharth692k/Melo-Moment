@@ -27,19 +27,24 @@ Add the song that belongs to a moment, or record a voice, and every time you ope
 ## It’s yours
 
 - **Completely free.** No ads, no subscription, no paid features.
-- **Completely private.** No account and no tracking. Your memories stay on your phone, or in your own Google Drive if you turn on backup.
+- **Completely private.** No account and no tracking. Your memories stay on your phone, or in your own Google Drive if you turn on backup. Free music search sends only the words you search for.
 - **Open source.** Every line of code is here, under the MIT licence.
 - **Found a bug?** Please [open an issue](https://github.com/Siddharth692k/Melo-Moment/issues). Ideas are welcome too.
 
 ## Features
 
-- A photo (or several, as slides) with a song saved on your phone, trimmed to the part you love
+- A photo (or several, as slides) with a song, trimmed to the part you love
+- Pick a song from your phone, with your audio in tabs: songs, recordings, WhatsApp, podcasts, ringtones and more, each with search and a preview
+- **Free music:** search openly licensed songs and sounds from Jamendo, Freesound and Wikimedia Commons (through [Openverse](https://openverse.org)). The artist and licence are saved in the memory and shown on the player
 - Your voice on top: record a voice note and the song gets quieter while you speak
+- Memories play on repeat until you pause them
 - Each memory is a normal JPEG with its sound inside, so your gallery still shows it as a photo
 - Collections that are real folders in `Pictures/Melo Moment`
+- Long-press a memory or a collection to share, move, rename or delete it
 - Locks for memories or whole collections (PIN, pattern, password or fingerprint), and an app lock
 - Share a memory as one file that keeps its song
 - Google Drive backup, and a single backup file you can keep anywhere
+- Vibration and a tap sound on taps, each with its own level (or off)
 - On this day, favourites, light and dark mode, phones and tablets
 
 ## Install
@@ -76,7 +81,7 @@ Everything you need (prerequisites, running on a phone, building, signing, relea
 | `packages/core` | The Melo file format, timeline maths and vault encryption, with tests |
 | `packages/design` | Colours, type, the logo and app icons |
 | `website` | The website on Cloudflare Pages |
-| `scripts` | Build scripts |
+| `scripts` | Build scripts, and the generator for the app's tap sound |
 
 ## Contributing
 
