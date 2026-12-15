@@ -28,7 +28,7 @@
         "backgroundImage": "./assets/brand/android-background.png",
         "monochromeImage": "./assets/brand/android-monochrome.png"
       },
-      "predictiveBackGestureEnabled": true,
+      "predictiveBackGestureEnabled": false,
       "versionCode": 1,
       "intentFilters": [
         {

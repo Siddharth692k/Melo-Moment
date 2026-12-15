@@ -103,7 +103,15 @@ function App() {
       {/* The animated splash's first frame equals the native splash, so hiding it on layout is seamless. */}
       {/* Any touch in the app counts as activity for auto-lock. */}
       <View style={{ flex: 1 }} onLayout={() => SplashScreen.hide()} onTouchStart={noteActivity}>
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            contentStyle: { backgroundColor: colors.background },
+            // iPhone-style: a new screen slides in from the right, and going back
+            // (the back gesture from either edge) slides it away to the right.
+            animation: 'ios_from_right',
+          }}
+        >
           <Stack.Screen name="index" />
           <Stack.Screen name="create" options={{ presentation: 'modal' }} />
           <Stack.Screen name="edit/[id]" options={{ presentation: 'modal' }} />
