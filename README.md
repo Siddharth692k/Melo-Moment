@@ -1,0 +1,79 @@
+<p align="center">
+  <img src="packages/design/brand/app-icon-rounded.png" width="112" alt="Melo Moment app icon">
+</p>
+
+<h1 align="center">Melo Moment</h1>
+
+<p align="center">
+  <strong>Photos that play their song.</strong><br>
+  Keep a photo together with the song you were listening to, or your own voice. Open it, and the moment plays again.
+</p>
+
+<p align="center">
+  <a href="https://github.com/Siddharth692k/Melo-Moment/releases/latest"><strong>Download the latest APK</strong></a> ·
+  <a href="https://melo-moment.pages.dev">Website</a> ·
+  <a href="https://melo-moment.pages.dev/privacy">Privacy</a> ·
+  <a href="https://github.com/Siddharth692k/Melo-Moment/issues">Report a bug</a>
+</p>
+
+---
+
+## It’s yours
+
+- **Completely free.** No ads, no subscription, no paid features.
+- **Completely private.** No account and no tracking. Your memories stay on your phone, or in your own Google Drive if you turn on backup.
+- **Open source.** Every line of code is here, under the MIT licence.
+- **Found a bug?** Please [open an issue](https://github.com/Siddharth692k/Melo-Moment/issues). Ideas are welcome too.
+
+## Features
+
+- A photo (or several, as slides) with a song saved on your phone, trimmed to the part you love
+- Your voice on top: record a voice note and the song gets quieter while you speak
+- Each memory is a normal JPEG with its sound inside, so your gallery still shows it as a photo
+- Collections that are real folders in `Pictures/Melo Moment`
+- Locks for memories or whole collections (PIN, pattern, password or fingerprint), and an app lock
+- Share a memory as one file that keeps its song
+- Google Drive backup, and a single backup file you can keep anywhere
+- On this day, favourites, light and dark mode, phones and tablets
+
+## Install
+
+Melo Moment is for **Android 7 or newer**.
+
+1. On your phone, download the `.apk` from the [latest release](https://github.com/Siddharth692k/Melo-Moment/releases/latest).
+2. Open it. If Android asks, allow your browser or file manager to install unknown apps.
+3. Tap **Install**.
+
+New versions install over the old one and keep your memories. iOS and Windows versions are planned.
+
+## How it works
+
+A Melo Moment memory is an ordinary JPEG with extra data after the image: the audio tracks, extra photos and a small JSON manifest (trim, mix, caption). Image viewers stop reading at the end of the image, so they show a normal photo; Melo Moment reads the rest. Locked memories are encrypted with AES-256-GCM, with keys protected by your PIN and the phone's secure hardware. The details are in [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## Build it yourself
+
+The app is built with React Native (Expo), TypeScript and a small Kotlin module.
+
+```powershell
+npm install
+npm test
+npm run build:apk
+```
+
+Everything you need (prerequisites, running on a phone, building, signing, releasing) is in [RUNNING.md](RUNNING.md).
+
+| Folder | What's in it |
+|---|---|
+| `apps/mobile` | The Android and iOS app (Expo, React Native) |
+| `packages/core` | The Melo file format, timeline maths and vault encryption, with tests |
+| `packages/design` | Colours, type, the logo and app icons |
+| `website` | The website on Cloudflare Pages |
+| `scripts` | Build scripts |
+
+## Contributing
+
+Bug reports and pull requests are welcome. For anything bigger than a small fix, please open an issue first so we can talk about it.
+
+## Licence
+
+[MIT](LICENSE) © 2026 Siddharth. Made by [Siddharth692k](https://github.com/Siddharth692k).

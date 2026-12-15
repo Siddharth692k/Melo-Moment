@@ -3,119 +3,164 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Melo Moment · Photos that play their song</title>
-  <meta name="description" content="Melo Moment keeps a photo together with a song or your voice. Open it and the moment plays again. Free Android app, no account, everything stays on your phone.">
-  <meta name="theme-color" content="#f6f4f8" media="(prefers-color-scheme: light)">
+  <title>Melo Moment: photos that play their song</title>
+  <meta name="description" content="Keep a photo together with the song you were listening to, or your own voice. Free, private and open source, for Android.">
+  <meta name="theme-color" content="#fbf8fd" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#1a1420" media="(prefers-color-scheme: dark)">
   <meta property="og:title" content="Melo Moment">
-  <meta property="og:description" content="Photos that play their song. Free for Android.">
+  <meta property="og:description" content="Photos that play their song. Free, private and open source, for Android.">
   <meta property="og:image" content="https://melo-moment.pages.dev/img/app-icon.png">
   <link rel="icon" href="img/favicon.png">
   <link rel="apple-touch-icon" href="img/app-icon.png">
+  <link rel="preload" href="fonts/Onest_700Bold.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header class="wrap nav">
+  <!--
+    Release: update the version, size, date and download link in this file (three places marked RELEASE)
+    whenever a new APK is published on GitHub. RUNNING.md › "Publishing an APK on GitHub".
+  -->
+  <header class="wrap top">
     <a class="brand" href="/"><img src="img/logo-mark.svg" alt="">Melo Moment</a>
-    <nav class="nav-links" aria-label="Main">
+    <nav aria-label="Main">
       <a href="#how">How it works</a>
-      <a href="#download">Download</a>
+      <a href="#yours">Free and open</a>
       <a href="privacy">Privacy</a>
+      <!-- RELEASE -->
+      <a class="get" href="https://github.com/Siddharth692k/Melo-Moment/releases/download/v0.1.0/MeloMoment_15122026.apk">Download</a>
     </nav>
   </header>
 
   <main>
     <section class="wrap hero" aria-labelledby="title">
       <div>
-        <span class="eyebrow">Free for Android</span>
         <h1 id="title">Photos that play their song.</h1>
-        <p class="lead">Keep a photo together with the song you were listening to, or a voice note. Open it, and the moment plays again.</p>
+        <p class="lead">Keep a photo together with the song you were listening to, or your own voice. Open it, and the moment plays again.</p>
         <div class="cta">
-          <a class="button" href="https://github.com/Siddharth692k/Melo-Moment/releases/latest">
+          <!-- RELEASE -->
+          <a class="download" href="https://github.com/Siddharth692k/Melo-Moment/releases/download/v0.1.0/MeloMoment_15122026.apk">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg>
-            Download the APK
+            <span>Download for Android <span class="version">v0.1.0</span></span>
           </a>
-          <span class="meta">Android 7 or newer · about 20 MB</span>
+          <span class="meta">Free, 20.4 MB, Android 7 or newer</span>
         </div>
       </div>
-      <div class="hero-art" aria-hidden="true">
-        <div class="disc"><img src="img/logo-mark.svg" alt=""></div>
-        <div class="wave"><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+
+      <div class="player">
+        <div class="record" id="record">
+          <img src="img/logo-mark.svg" alt="The Melo Moment sun, which is also a record">
+        </div>
+        <div class="bars" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+        <button class="quiet" id="play" type="button" aria-pressed="false">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path id="play-icon" d="M8 5.5v13l11-6.5z"/></svg>
+          <span id="play-label">Play a moment</span>
+        </button>
+        <p class="play-note">A short chord, made in your browser.</p>
       </div>
     </section>
 
-    <section id="how" class="wrap" aria-labelledby="how-title">
-      <h2 id="how-title">How it works</h2>
-      <p class="section-lead">Three steps, and every memory is still a normal photo your gallery can show.</p>
-      <div class="steps">
-        <div class="card"><h3>Pick photos</h3><p>One photo, or several to make a slideshow.</p></div>
-        <div class="card"><h3>Add the sound</h3><p>A song saved on your phone, trimmed to the part you love, and your voice on top if you like.</p></div>
-        <div class="card"><h3>Relive it</h3><p>Open the memory and it plays. Swipe through the photos while the music keeps going.</p></div>
-      </div>
-    </section>
-
-    <section class="wrap" aria-labelledby="features-title">
-      <h2 id="features-title">Made to keep</h2>
-      <p class="section-lead">Everything stays on your phone. No account, no ads, no tracking.</p>
-      <div class="features">
-        <div class="card feature">
-          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div>
-          <h3>Locks and fingerprint</h3>
-          <p>Lock a memory or a whole collection with a PIN, pattern or password. Locked memories are encrypted and hidden from the gallery.</p>
-        </div>
-        <div class="card feature">
-          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></div>
-          <h3>Collections are folders</h3>
-          <p>Organise memories into collections. Each one is a real folder on your phone, so your file manager shows the same order.</p>
-        </div>
-        <div class="card feature">
-          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4 4 0 0 1-.5-8A5.5 5.5 0 0 1 17 8.5a4.5 4.5 0 0 1 .5 9z"/><path d="M12 12v6m0-6-2.5 2.5M12 12l2.5 2.5"/></svg></div>
-          <h3>Google Drive backup</h3>
-          <p>Optional. Copies go straight from your phone to your own Drive, and locked memories stay encrypted.</p>
-        </div>
-        <div class="card feature">
-          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></div>
-          <h3>Your voice</h3>
-          <p>Record a voice note and it plays over the song, which gets quieter while you speak.</p>
-        </div>
-        <div class="card feature">
-          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
-          <h3>On this day</h3>
-          <p>Memories from this date in past years show up on the home screen.</p>
-        </div>
-        <div class="card feature">
-          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0-12L8 7m4-4 4 4M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></div>
-          <h3>Share as one file</h3>
-          <p>Send a memory by Drive, email or as a WhatsApp document, and the song stays inside the photo.</p>
-        </div>
-      </div>
-    </section>
-
-    <section id="download" class="narrow install" aria-labelledby="download-title">
-      <h2 id="download-title">Download and install</h2>
-      <p class="section-lead">Melo Moment isn’t on the Play Store yet. You install it from its GitHub page.</p>
-      <div class="card">
-        <ol>
-          <li>On your Android phone, open the <a href="https://github.com/Siddharth692k/Melo-Moment/releases/latest">latest release</a> and tap the <strong>.apk</strong> file to download it.</li>
-          <li>Open the downloaded file. If Android asks, allow your browser or file manager to <strong>install unknown apps</strong>.</li>
-          <li>Tap <strong>Install</strong>. If Google Play Protect asks to scan the app, you can let it.</li>
-          <li>Open Melo Moment; a short tour shows you around.</li>
+    <section id="how" class="section" aria-labelledby="how-title">
+      <div class="wrap">
+        <h2 id="how-title">Three steps to keep a moment</h2>
+        <p class="intro">Every memory stays a normal photo, so your gallery still shows it. Only Melo Moment plays its sound.</p>
+        <ol class="steps">
+          <li><h3>Pick your photos</h3><p>One photo, or several to make a slideshow.</p></li>
+          <li><h3>Add the sound</h3><p>A song saved on your phone, trimmed to the part you love, with your voice on top if you like.</p></li>
+          <li><h3>Play it again</h3><p>Open the memory and it plays. Swipe through the photos while the music keeps going.</p></li>
         </ol>
-        <p class="note">To update later, install the newer APK over the old one; your memories stay.</p>
-      </div>
-      <div class="cta" style="margin-top:24px">
-        <a class="button" href="https://github.com/Siddharth692k/Melo-Moment/releases/latest">Get the latest APK</a>
-        <a class="button secondary" href="https://github.com/Siddharth692k/Melo-Moment">Source code on GitHub</a>
       </div>
     </section>
 
-    <section class="narrow" aria-labelledby="dev-title">
-      <h2 id="dev-title">Who made it</h2>
-      <div class="card dev">
-        <div class="avatar" aria-hidden="true">S</div>
+    <section id="yours" class="section yours" aria-labelledby="yours-title">
+      <div class="wrap">
+        <h2 id="yours-title">The app is yours</h2>
+        <p class="intro">No company is watching, and nothing is held back.</p>
+        <dl class="promises">
+          <div>
+            <dt>Completely free</dt>
+            <dd>No ads, no subscription, and nothing locked behind a payment. Every feature is for everyone.</dd>
+          </div>
+          <div>
+            <dt>Completely private</dt>
+            <dd>No account and no tracking. Your memories stay on your phone, or in your own Google Drive if you turn on backup. Read the <a href="privacy">privacy policy</a>.</dd>
+          </div>
+          <div>
+            <dt>Open source</dt>
+            <dd>Every line of code is <a href="https://github.com/Siddharth692k/Melo-Moment">on GitHub</a> under the MIT licence. Read it, build it yourself, or make it better.</dd>
+          </div>
+          <div>
+            <dt>Found a bug? Tell us.</dt>
+            <dd>Please <a href="https://github.com/Siddharth692k/Melo-Moment/issues">open an issue on GitHub</a> and describe what happened. Ideas are welcome too.</dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="features-title">
+      <div class="wrap">
+        <h2 id="features-title">Made for keeping</h2>
+        <p class="intro">Everything a memory needs, and nothing it doesn’t.</p>
+        <ul class="features">
+          <li>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+            <h3>Your voice on top</h3><p>Record a voice note; the song gets quieter while you speak.</p>
+          </li>
+          <li>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+            <h3>Locks and fingerprint</h3><p>Lock a memory or a collection with a PIN, pattern or password. Locked memories are encrypted and hidden from the gallery.</p>
+          </li>
+          <li>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+            <h3>Collections are folders</h3><p>Each collection is a real folder on your phone, so your file manager shows the same order.</p>
+          </li>
+          <li>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4 4 0 0 1-.5-8A5.5 5.5 0 0 1 17 8.5a4.5 4.5 0 0 1 .5 9z"/><path d="M12 12v6m0-6-2.5 2.5M12 12l2.5 2.5"/></svg>
+            <h3>Backups you control</h3><p>Back up to your own Google Drive, or keep one backup file anywhere and restore it on a new phone.</p>
+          </li>
+          <li>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0-12L8 7m4-4 4 4M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>
+            <h3>Share as one file</h3><p>Send a memory by Drive, email or as a WhatsApp document, and the song stays inside the photo.</p>
+          </li>
+          <li>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+            <h3>On this day</h3><p>Memories from this date in past years come back to the home screen.</p>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="download" class="section" aria-labelledby="download-title">
+      <div class="wrap install">
         <div>
-          <h3>Siddharth</h3>
-          <p>Melo Moment is a personal project, built and looked after by one developer. See more of Siddharth’s work on <a href="https://github.com/Siddharth692k">GitHub</a>.</p>
+          <h2 id="download-title">Install in a minute</h2>
+          <p class="intro">Melo Moment isn’t on the Play Store yet, so you install it straight from its GitHub page.</p>
+        </div>
+        <div>
+          <ol>
+            <li>On your Android phone, tap <strong>Download for Android</strong>.</li>
+            <li>Open the downloaded file. If Android asks, allow your browser to <strong>install unknown apps</strong>.</li>
+            <li>Tap <strong>Install</strong>. If Google Play Protect offers to scan it, you can let it.</li>
+            <li>Open Melo Moment; a short tour shows you around.</li>
+          </ol>
+          <p class="note">New versions install over the old one and keep your memories.</p>
+          <div class="cta">
+            <!-- RELEASE -->
+            <a class="download" href="https://github.com/Siddharth692k/Melo-Moment/releases/download/v0.1.0/MeloMoment_15122026.apk">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg>
+              <span>Download for Android <span class="version">v0.1.0</span></span>
+            </a>
+            <a class="quiet" href="https://github.com/Siddharth692k/Melo-Moment/releases">All versions</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="maker-title">
+      <div class="wrap">
+        <h2 id="maker-title">Who made it</h2>
+        <div class="maker">
+          <div class="avatar" aria-hidden="true">S</div>
+          <p><strong>Siddharth</strong> built Melo Moment as a personal project and looks after it. See more of Siddharth’s work on <a href="https://github.com/Siddharth692k">GitHub</a>.</p>
         </div>
       </div>
     </section>
@@ -123,9 +168,68 @@
 
   <footer>
     <div class="wrap">
-      <span>© 2026 Melo Moment</span>
-      <span><a href="privacy">Privacy policy</a> · <a href="https://github.com/Siddharth692k/Melo-Moment">GitHub</a></span>
+      <span>© 2026 Siddharth. Open source under the MIT licence.</span>
+      <nav aria-label="Footer">
+        <a href="privacy">Privacy policy</a>
+        <a href="https://github.com/Siddharth692k/Melo-Moment">Source code</a>
+        <a href="https://github.com/Siddharth692k/Melo-Moment/issues">Report a bug</a>
+      </nav>
     </div>
   </footer>
+
+  <script>
+    // "Play a moment": a soft four-note chord made with the Web Audio API, while the record turns.
+    (function () {
+      const button = document.getElementById('play');
+      const record = document.getElementById('record');
+      const label = document.getElementById('play-label');
+      const icon = document.getElementById('play-icon');
+      let ctx = null;
+      let stopAt = 0;
+      let timer = null;
+
+      function setPlaying(on) {
+        record.classList.toggle('playing', on);
+        button.setAttribute('aria-pressed', String(on));
+        label.textContent = on ? 'Stop' : 'Play a moment';
+        icon.setAttribute('d', on ? 'M7 6h4v12H7zM13 6h4v12h-4z' : 'M8 5.5v13l11-6.5z');
+      }
+
+      function stop() {
+        clearTimeout(timer);
+        if (ctx) ctx.close();
+        ctx = null;
+        setPlaying(false);
+      }
+
+      button.addEventListener('click', function () {
+        if (ctx) return stop();
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        ctx = new AudioCtx();
+        const now = ctx.currentTime;
+        const master = ctx.createGain();
+        master.gain.value = 0.18;
+        master.connect(ctx.destination);
+        // A, C sharp, E, G sharp: warm, a little like a sunset.
+        [220, 277.18, 329.63, 415.3, 554.37].forEach(function (f, i) {
+          const o = ctx.createOscillator();
+          const g = ctx.createGain();
+          o.type = i === 4 ? 'triangle' : 'sine';
+          o.frequency.value = f;
+          const start = now + i * 0.35;
+          g.gain.setValueAtTime(0, start);
+          g.gain.linearRampToValueAtTime(i === 4 ? 0.35 : 0.6, start + 0.25);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 5.5);
+          o.connect(g).connect(master);
+          o.start(start);
+          o.stop(now + 5.6);
+        });
+        stopAt = 5600;
+        setPlaying(true);
+        timer = setTimeout(stop, stopAt);
+      });
+    })();
+  </script>
 </body>
 </html>

@@ -252,6 +252,9 @@ Users download Melo Moment from <https://github.com/Siddharth692k/Melo-Moment/re
    gh release create v0.1.1 dist\release\MeloMoment_DDMMYYYY.apk --title "Melo Moment 0.1.1" --notes-file dist\release\notes.md --target develop --latest
    ```
 
+5. Update the website: in `website/index.html`, change the three places marked `RELEASE`
+   (version and download link) and the size, then deploy it (§6b).
+
 Released so far: **v0.1.0** (15 Dec 2026), `MeloMoment_15122026.apk`.
 
 ## 6a. Google Drive backup: one-time Google Cloud setup
