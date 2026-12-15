@@ -140,6 +140,11 @@ img, svg { display: block; }
 .section h2 { font-size: clamp(2rem, 3.6vw, 3.1rem); letter-spacing: -0.03em; line-height: 1.05; margin: 0 0 1rem; font-weight: 700; max-width: 18ch; }
 .section .intro { color: var(--muted); margin: 0 0 3rem; max-width: var(--measure); }
 
+/* Why sound: the idea behind the app, set large and plain */
+.why { padding-bottom: 0; }
+.why-text { margin: 0 0 1.25rem; max-width: 40rem; font-size: clamp(1.3rem, 1.2vw + 1rem, 1.85rem); line-height: 1.45; letter-spacing: -0.01em; color: var(--ink); text-wrap: pretty; }
+.why-text + .why-text { color: var(--muted); margin-bottom: 0; }
+
 /* How it works: a real sequence, so it is numbered */
 .steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(1.5rem, 3vw, 3rem); counter-reset: step; }
 .steps li { counter-increment: step; border-top: 2px solid var(--ink); padding-top: 1.25rem; }
