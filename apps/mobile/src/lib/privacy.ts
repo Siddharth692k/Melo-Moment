@@ -1,7 +1,7 @@
 // The privacy policy, shown in Settings › Privacy policy. The website has the same text
 // (website/privacy.html): change both together, and the date.
 
-export const PRIVACY_UPDATED = '15 December 2026';
+export const PRIVACY_UPDATED = '16 December 2026';
 export const PRIVACY_URL = 'https://melo-moment.pages.dev/privacy';
 
 export interface PrivacySection {
@@ -29,9 +29,10 @@ export const PRIVACY: PrivacySection[] = [
     paragraphs: [
       'Photos: only the photos you pick, to make a memory.',
       'Microphone: only while you record a voice note.',
-      'Audio files: only the songs you pick from your phone.',
+      'Audio files: to list the songs and recordings on your phone so you can pick one. Nothing is uploaded.',
       'Fingerprint or face: only if you turn on fingerprint unlock. Android checks it; the app never sees your fingerprint, only whether the check passed.',
-      'Internet: only for Google Drive backup, if you turn it on.',
+      'Internet: only for Google Drive backup, if you turn it on, and for searching and downloading Free music when you use it.',
+      'Vibration: for the small vibration on taps, which you can turn off in Settings › Sound and vibration.',
     ],
   },
   {
@@ -40,8 +41,16 @@ export const PRIVACY: PrivacySection[] = [
       'If you connect Google Drive, you sign in with Google and allow access to the Google Drive files Melo Moment creates (the “drive.file” permission). Melo Moment can’t see any other files in your Drive.',
       'Backups go straight from your phone to your own Google Drive, into a Melo Moment folder. They never pass through any server of the developer. Locked memories are uploaded still encrypted.',
       'Melo Moment uses your Google account only to save and restore these backups. It doesn’t read your name, contacts or anything else from your account, and doesn’t share any of it.',
-      'You can disconnect at any time in Settings › Google Drive backup, which also removes the app’s access. Files already in your Drive stay there until you delete them. Your Drive is covered by Google’s privacy policy.',
+      'You can disconnect at any time in Settings › Backup, which also removes the app’s access. Files already in your Drive stay there until you delete them. Your Drive is covered by Google’s privacy policy.',
       'Melo Moment’s use and transfer of information received from Google APIs adheres to the Google API Services User Data Policy, including the Limited Use requirements.',
+    ],
+  },
+  {
+    title: 'Free music (optional)',
+    paragraphs: [
+      'When you search Free music, the words you type are sent to Openverse (run by WordPress) to find openly licensed songs and sounds. Previews and the songs you use are downloaded from where they’re kept: Jamendo, Freesound or Wikimedia Commons. Like any website, these services can see your phone’s internet address when it connects.',
+      'Nothing else is sent: not your memories, photos, recordings or any information about you. A song you use is saved inside your memory on your phone, with its artist, licence and a link to its page.',
+      'Openverse is covered by the WordPress.org privacy policy; Jamendo, Freesound and Wikimedia Commons by their own.',
     ],
   },
   {
