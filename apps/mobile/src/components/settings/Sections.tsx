@@ -1,19 +1,16 @@
 import { radius, space } from '@melo/design';
 import * as DocumentPicker from 'expo-document-picker';
-import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { showDialog } from '@/components/Dialog';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '@/components/Icon';
-import { IconButton, PrimaryButton, Text } from '@/components/ui';
+import { PrimaryButton, Text } from '@/components/ui';
 import { backend } from '@/lib/backend';
 import { backupSummary, exportBackup, FOUND_TITLE, foundMessage, hasLockedMemories, RestoreCancelled, restoredText, restoreEverything, type BackupSummary } from '@/lib/backup';
 import { backUpNow, forgetDriveIndex, restoreFromDrive, useDriveStatus } from '@/lib/drive-backup';
 import { connectGoogle, disconnectGoogle, googleEmail, isGoogleConnected } from '@/lib/google';
 import { clearCache, storageUse, type StorageUse } from '@/lib/cache';
 import { formatBytes } from '@/lib/format';
-import { IS_SUPPORTED } from '@/lib/library';
 import { refreshLibrary, relockAll, useLibrary } from '@/lib/library-store';
 import { AUTO_LOCK_CHOICES, loadSettings, saveSettings, type Appearance, type AutoLockMinutes, type Rotation } from '@/lib/settings';
 import { AppLockConfirmSheet, AppLockSetupSheet } from '@/components/LockSheets';
@@ -21,7 +18,6 @@ import { appLockStatus, removeAppLock, setAppLockEnabled, type AppLockStatus } f
 import { biometricsAvailable, confirmWithBiometrics, forgetAllLockKeys } from '@/lib/biometrics';
 import { applyRotation } from '@/lib/rotation';
 import { askPhotoAccess, recoverWithDialogs } from '@/lib/recover';
-import { readable } from '@/theme/layout';
 import { useTheme } from '@/theme/theme';
 
 const OPTIONS: { value: Appearance; label: string; detail: string }[] = [
@@ -30,18 +26,101 @@ const OPTIONS: { value: Appearance; label: string; detail: string }[] = [
   { value: 'dark', label: 'Dark', detail: 'Always dark' },
 ];
 
-export default function Settings() {
-  const { colors, appearance, setAppearance } = useTheme();
-  const insets = useSafeAreaInsets();
+/** A titled group of rows (one card), with an optional short note under it. */
+export function Group({ title, note, children }: { title?: string; note?: string; children: React.ReactNode }) {
+  const { colors } = useTheme();
+  return (
+    <View style={{ gap: space.sm }}>
+      {title ? (
+        <Text variant="label" muted style={{ paddingHorizontal: space.xs }}>
+          {title}
+        </Text>
+      ) : null}
+      <View style={[styles.group, { backgroundColor: colors.surface, borderColor: colors.border }]}>{children}</View>
+      {note ? (
+        <Text variant="caption" muted style={{ paddingHorizontal: space.xs }}>
+          {note}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+/** One choice in a radio group. */
+function Choice({ label, detail, selected, first, onPress }: { label: string; detail?: string; selected: boolean; first?: boolean; onPress(): void }) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="radio"
+      accessibilityState={{ checked: selected }}
+      accessibilityLabel={detail ? `${label}. ${detail}` : label}
+      onPress={onPress}
+      style={({ pressed }) => [styles.option, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }, { opacity: pressed ? 0.7 : 1 }]}
+    >
+      <View style={{ flex: 1 }}>
+        <Text variant="label">{label}</Text>
+        {detail ? (
+          <Text variant="caption" muted>
+            {detail}
+          </Text>
+        ) : null}
+      </View>
+      {selected && <Icon name="check" size={22} color={colors.accentText} />}
+    </Pressable>
+  );
+}
+
+/** Settings › Appearance: theme and screen rotation. */
+export function AppearancePage() {
+  const { appearance, setAppearance } = useTheme();
+  return (
+    <>
+      <Group title="Theme">
+        {OPTIONS.map((o, i) => (
+          <Choice key={o.value} first={i === 0} label={o.label} detail={o.detail} selected={appearance === o.value} onPress={() => setAppearance(o.value)} />
+        ))}
+      </Group>
+      <RotationSection />
+    </>
+  );
+}
+
+/** Settings › Privacy and security: app lock, fingerprint, auto-lock. */
+export function SecurityPage() {
+  const [autoLock, setAutoLock] = useState<AutoLockMinutes>(() => loadSettings().autoLockMinutes);
+  function chooseAutoLock(m: AutoLockMinutes) {
+    setAutoLock(m);
+    saveSettings({ ...loadSettings(), autoLockMinutes: m });
+  }
+  return (
+    <>
+      <SecuritySection />
+      <Group title="Lock open memories again" note="Leaving the app always locks them.">
+        {AUTO_LOCK_CHOICES.map((m, i) => (
+          <Choice
+            key={m}
+            first={i === 0}
+            label={m === 0 ? 'When I leave the app' : `After ${m} ${m === 1 ? 'minute' : 'minutes'} unused`}
+            selected={autoLock === m}
+            onPress={() => chooseAutoLock(m)}
+          />
+        ))}
+      </Group>
+    </>
+  );
+}
+
+/** Settings › Storage: space used, clear cache, memories from before reinstalling. */
+export function StoragePage() {
+  const { colors } = useTheme();
   const library = useLibrary();
   const [use, setUse] = useState<(StorageUse & { memories: number }) | null>(null);
-  const [busy, setBusy] = useState<'clear' | 'backup' | 'restore' | 'recover' | null>(null);
+  const [busy, setBusy] = useState<'clear' | 'recover' | null>(null);
   const [version, setVersion] = useState(0);
   const memoriesKey = library?.memories.map((m) => m.file.uri).join('|') ?? '';
 
   // Sizes are read off the main path: they can take a moment with many memories.
   useEffect(() => {
-    if (!IS_SUPPORTED) return;
     const list = library?.memories ?? [];
     let cancelled = false;
     (async () => {
@@ -59,8 +138,7 @@ export default function Settings() {
   async function onClearCache() {
     setBusy('clear');
     try {
-      // Open locked memories use cached copies: lock them first.
-      relockAll();
+      relockAll(); // open locked memories use cached copies
       await clearCache();
       await refreshLibrary();
     } finally {
@@ -68,6 +146,62 @@ export default function Settings() {
       setVersion((v) => v + 1);
     }
   }
+
+  const rows = [
+    { label: 'Memories', size: use?.memories },
+    { label: 'Locked memories', size: use?.locked },
+    { label: 'Saved recordings', size: use?.recordings },
+    { label: 'Cache', size: use?.cache },
+  ];
+  return (
+    <>
+      <Group title="Space used" note={`Memories are saved in ${backend.location}.`}>
+        {rows.map((row, i) => (
+          <View key={row.label} style={[styles.option, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }]}>
+            <Text variant="label" style={{ flex: 1 }}>
+              {row.label}
+            </Text>
+            <Text muted>{row.size === undefined ? '…' : formatBytes(row.size)}</Text>
+          </View>
+        ))}
+      </Group>
+      <View style={{ gap: space.sm }}>
+        <PrimaryButton label="Clear cache" variant="secondary" busy={busy === 'clear'} onPress={onClearCache} />
+        <Text variant="caption" muted style={{ paddingHorizontal: space.xs }}>
+          Never deletes your memories or recordings.
+        </Text>
+      </View>
+      <View style={{ gap: space.sm }}>
+        <PrimaryButton
+          label="Find memories from before reinstalling"
+          variant="secondary"
+          busy={busy === 'recover'}
+          onPress={async () => {
+            setBusy('recover');
+            await recoverWithDialogs(showDialog, refreshLibrary);
+            setBusy(null);
+            setVersion((v) => v + 1);
+          }}
+        />
+      </View>
+    </>
+  );
+}
+
+/** Settings › Backup: Google Drive and the backup file. */
+export function BackupPage() {
+  const library = useLibrary();
+  const [busy, setBusy] = useState<'backup' | 'restore' | null>(null);
+  const [version, setVersion] = useState(0);
+  const memoriesKey = library?.memories.map((m) => m.file.uri).join('|') ?? '';
+  const [summary, setSummary] = useState<BackupSummary | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    backupSummary().then((s) => !cancelled && setSummary(s), () => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [memoriesKey, version]);
 
   async function onBackup() {
     if (!(await confirmLockedBackup())) return;
@@ -104,221 +238,28 @@ export default function Settings() {
     }
   }
 
-  const [autoLock, setAutoLock] = useState<AutoLockMinutes>(() => loadSettings().autoLockMinutes);
-  function chooseAutoLock(m: AutoLockMinutes) {
-    setAutoLock(m);
-    saveSettings({ ...loadSettings(), autoLockMinutes: m });
-  }
-
-  const [summary, setSummary] = useState<BackupSummary | null>(null);
-  useEffect(() => {
-    if (!IS_SUPPORTED) return;
-    let cancelled = false;
-    backupSummary().then((s) => !cancelled && setSummary(s), () => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [memoriesKey, version]);
-
   return (
-    <View style={{ flex: 1, backgroundColor: colors.background }}>
-      <View style={[styles.header, { paddingTop: insets.top + space.sm }]}>
-        <IconButton icon="back" label="Back" onPress={() => router.back()} />
-        <Text variant="title">Settings</Text>
-        <View style={{ width: 48 }} />
+    <>
+      <DriveSection />
+      <View style={{ gap: space.sm }}>
+        <Text variant="label" muted style={{ paddingHorizontal: space.xs }}>
+          Backup file
+        </Text>
+        <Text muted style={{ paddingHorizontal: space.xs }}>
+          Everything in one file. Keep it anywhere, and open it with Melo Moment to restore.
+        </Text>
+        <Text variant="caption" muted style={{ paddingHorizontal: space.xs }}>
+          {summary
+            ? `${summary.memories} ${summary.memories === 1 ? 'memory' : 'memories'}, ${summary.locks} ${summary.locks === 1 ? 'lock' : 'locks'}, ${summary.recordings} ${summary.recordings === 1 ? 'recording' : 'recordings'}, about ${formatBytes(summary.bytes)}`
+            : 'Counting…'}
+        </Text>
+        <PrimaryButton label="Back up" icon="share" busy={busy === 'backup'} onPress={onBackup} />
+        <PrimaryButton label="Restore a backup" variant="secondary" busy={busy === 'restore'} onPress={onRestore} />
+        <Text variant="caption" muted style={{ paddingHorizontal: space.xs }}>
+          Keep the file private. Locked memories need their recovery code on a new phone.
+        </Text>
       </View>
-      <ScrollView contentContainerStyle={[readable, { padding: space.lg, gap: space.xl, paddingBottom: insets.bottom + space.xxl }]}>
-        <View style={{ gap: space.sm }}>
-          <Text variant="label" muted>
-            Appearance
-          </Text>
-          <View
-            accessibilityRole="radiogroup"
-            style={[styles.group, { backgroundColor: colors.surface, borderColor: colors.border }]}
-          >
-            {OPTIONS.map((o, i) => {
-              const selected = appearance === o.value;
-              return (
-                <Pressable
-                  key={o.value}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: selected }}
-                  accessibilityLabel={`${o.label}. ${o.detail}`}
-                  onPress={() => setAppearance(o.value)}
-                  style={({ pressed }) => [
-                    styles.option,
-                    i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-                    { opacity: pressed ? 0.7 : 1 },
-                  ]}
-                >
-                  <View style={{ flex: 1 }}>
-                    <Text variant="label">{o.label}</Text>
-                    <Text variant="caption" muted>
-                      {o.detail}
-                    </Text>
-                  </View>
-                  {selected && <Icon name="check" size={22} color={colors.accentText} />}
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
-
-        <View style={{ gap: space.sm }}>
-          <Text variant="label" muted>
-            Help
-          </Text>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => router.push('/guide')}
-            style={({ pressed }) => [styles.group, styles.option, { backgroundColor: colors.surface, borderColor: colors.border, opacity: pressed ? 0.7 : 1 }]}
-          >
-            <View style={{ flex: 1 }}>
-              <Text variant="label">How to use Melo Moment</Text>
-              <Text variant="caption" muted>
-                Step-by-step guide, and the welcome tour again
-              </Text>
-            </View>
-            <Icon name="chevron" size={20} color={colors.textMuted} />
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => router.push('/privacy')}
-            style={({ pressed }) => [styles.group, styles.option, { backgroundColor: colors.surface, borderColor: colors.border, opacity: pressed ? 0.7 : 1 }]}
-          >
-            <View style={{ flex: 1 }}>
-              <Text variant="label">Privacy policy</Text>
-              <Text variant="caption" muted>
-                What the app keeps, and where (in short: on your phone)
-              </Text>
-            </View>
-            <Icon name="chevron" size={20} color={colors.textMuted} />
-          </Pressable>
-        </View>
-
-        {IS_SUPPORTED && <SecuritySection />}
-
-        <RotationSection />
-
-        {IS_SUPPORTED && (
-          <View style={{ gap: space.sm }}>
-            <Text variant="label" muted>
-              Lock open memories again
-            </Text>
-            <View accessibilityRole="radiogroup" style={[styles.group, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-              {AUTO_LOCK_CHOICES.map((m, i) => {
-                const selected = autoLock === m;
-                const label = m === 0 ? 'Only when I leave the app' : `After ${m} ${m === 1 ? 'minute' : 'minutes'} without use`;
-                return (
-                  <Pressable
-                    key={m}
-                    accessibilityRole="radio"
-                    accessibilityState={{ checked: selected }}
-                    accessibilityLabel={label}
-                    onPress={() => chooseAutoLock(m)}
-                    style={({ pressed }) => [
-                      styles.option,
-                      i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-                      { opacity: pressed ? 0.7 : 1 },
-                    ]}
-                  >
-                    <Text variant="label" style={{ flex: 1 }}>
-                      {label}
-                    </Text>
-                    {selected && <Icon name="check" size={22} color={colors.accentText} />}
-                  </Pressable>
-                );
-              })}
-            </View>
-            <Text variant="caption" muted>
-              Leaving the app always locks them. Sharing, deleting or taking a memory out of its lock always asks for your PIN,
-              pattern or password.
-            </Text>
-          </View>
-        )}
-
-        {IS_SUPPORTED && (
-          <View style={{ gap: space.sm }}>
-            <Text variant="label" muted>
-              Storage
-            </Text>
-            <View style={[styles.group, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-              {[
-                { label: 'Memories', detail: 'In your gallery', size: use?.memories },
-                { label: 'Locked memories', detail: 'Encrypted, inside the app', size: use?.locked },
-                { label: 'Saved recordings', detail: 'Voice notes you can reuse', size: use?.recordings },
-                { label: 'Cache', detail: 'Temporary copies; safe to clear', size: use?.cache },
-              ].map((row, i) => (
-                <View key={row.label} style={[styles.option, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }]}>
-                  <View style={{ flex: 1 }}>
-                    <Text variant="label">{row.label}</Text>
-                    <Text variant="caption" muted>
-                      {row.detail}
-                    </Text>
-                  </View>
-                  <Text muted>{row.size === undefined ? '…' : formatBytes(row.size)}</Text>
-                </View>
-              ))}
-            </View>
-            <PrimaryButton label="Clear cache" variant="secondary" busy={busy === 'clear'} onPress={onClearCache} />
-            <PrimaryButton
-              label="Find memories from before reinstalling"
-              variant="secondary"
-              busy={busy === 'recover'}
-              onPress={async () => {
-                setBusy('recover');
-                await recoverWithDialogs(showDialog, refreshLibrary);
-                setBusy(null);
-                setVersion((v) => v + 1);
-              }}
-            />
-            <Text variant="caption" muted>
-              Clearing the cache never deletes memories, locked memories or recordings. Open locked memories lock again.
-            </Text>
-          </View>
-        )}
-
-        {IS_SUPPORTED && <DriveSection />}
-
-        {IS_SUPPORTED && (
-          <View style={{ gap: space.sm }}>
-            <Text variant="label" muted>
-              Backup file
-            </Text>
-            <Text muted>
-              One file with everything: your memories, locked memories, recordings, favourites, collections and settings. Keep it
-              anywhere (WhatsApp, Drive, a computer) and open it with Melo Moment to restore it, on this phone or a new one.
-            </Text>
-            <Text variant="caption" muted>
-              {summary
-                ? `Now: ${summary.memories} ${summary.memories === 1 ? 'memory' : 'memories'}, ${summary.locks} ${summary.locks === 1 ? 'lock' : 'locks'}, ${summary.recordings} ${summary.recordings === 1 ? 'recording' : 'recordings'} · about ${formatBytes(summary.bytes)}`
-                : 'Counting…'}
-            </Text>
-            <PrimaryButton label="Back up" icon="share" busy={busy === 'backup'} onPress={onBackup} />
-            <PrimaryButton label="Restore a backup" variant="secondary" busy={busy === 'restore'} onPress={onRestore} />
-            <Text variant="caption" muted>
-              Locked memories stay encrypted in the backup; after reinstalling or on a new phone they open with each lock’s recovery
-              code. Memories and recordings in the backup are not encrypted, so keep the file somewhere private. The app lock and
-              fingerprint unlock aren’t included; set them up again after restoring.
-            </Text>
-          </View>
-        )}
-
-        <View style={{ gap: space.sm }}>
-          <Text variant="label" muted>
-            Where your memories are kept
-          </Text>
-          <Text>{backend.location}</Text>
-          <Text muted>
-            Each memory is a normal photo with its song saved inside, and each collection is a folder. Your gallery shows
-            them as ordinary photos; only Melo Moment plays the song.
-          </Text>
-          <Text variant="caption" muted>
-            Nothing is uploaded. Melo Moment has no account and no cloud.
-          </Text>
-        </View>
-      </ScrollView>
-    </View>
+    </>
   );
 }
 
@@ -366,7 +307,7 @@ function SecuritySection() {
   return (
     <View style={{ gap: space.sm }}>
       <Text variant="label" muted>
-        Security
+        App lock and fingerprint
       </Text>
       <View style={[styles.group, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         {lock ? (
@@ -427,9 +368,8 @@ function SecuritySection() {
           </Text>
         </View>
       )}
-      <Text variant="caption" muted>
-        The app lock asks when you open Melo Moment and when you come back after more than 30 seconds. With fingerprint unlock,
-        a locked memory opens with your fingerprint after you’ve opened it once with its PIN.
+      <Text variant="caption" muted style={{ paddingHorizontal: space.xs }}>
+        The app lock asks when you open Melo Moment, and after 30 seconds away.
       </Text>
       <AppLockSetupSheet
         visible={setting}
@@ -582,18 +522,13 @@ function DriveSection() {
   return (
     <View style={{ gap: space.sm }}>
       <Text variant="label" muted>
-        Google Drive backup
+        Google Drive
       </Text>
       {!email ? (
         <>
-          <Text muted>
-            Keep a copy of every memory in your own Google Drive, so you don’t lose them if you lose or change your phone. Locked
-            memories are uploaded still encrypted.
-          </Text>
+          <Text muted style={{ paddingHorizontal: space.xs }}>A copy of every memory in your own Google Drive.</Text>
           <PrimaryButton label="Connect Google Drive" icon="share" busy={connecting} onPress={connect} />
-          <Text variant="caption" muted>
-            Melo Moment can only see the files it puts in your Drive. Nothing goes to any other server.
-          </Text>
+          <Text variant="caption" muted style={{ paddingHorizontal: space.xs }}>Melo Moment sees only the files it adds.</Text>
         </>
       ) : (
         <>
@@ -644,10 +579,7 @@ function DriveSection() {
           <Text variant="label" color={colors.accentText} onPress={disconnect} accessibilityRole="button" style={{ paddingVertical: space.sm }}>
             Disconnect Google Drive
           </Text>
-          <Text variant="caption" muted>
-            In your Drive: a Melo Moment folder with your memories (collections as folders, songs inside), and a .backup folder
-            with locked memories (encrypted), recordings and favourites. Memories you delete here go to Drive’s trash.
-          </Text>
+          <Text variant="caption" muted style={{ paddingHorizontal: space.xs }}>Saved in a Melo Moment folder in your Drive.</Text>
         </>
       )}
     </View>

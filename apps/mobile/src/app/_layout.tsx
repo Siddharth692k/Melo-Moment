@@ -110,7 +110,8 @@ function App() {
           <Stack.Screen name="memory/[id]" options={{ animation: 'fade', contentStyle: { backgroundColor: '#000' } }} />
           <Stack.Screen name="collection/[folder]" />
           <Stack.Screen name="favorites" />
-          <Stack.Screen name="settings" />
+          <Stack.Screen name="settings/index" />
+          <Stack.Screen name="settings/[section]" />
           <Stack.Screen name="open" options={{ animation: 'fade' }} />
           <Stack.Screen name="tour" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
           <Stack.Screen name="guide" />

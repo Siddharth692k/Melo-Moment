@@ -1,0 +1,88 @@
+import { radius, space } from '@melo/design';
+import Constants from 'expo-constants';
+import { router } from 'expo-router';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Icon, type IconName } from '@/components/Icon';
+import { IconButton, Text } from '@/components/ui';
+import { IS_SUPPORTED } from '@/lib/library';
+import { readable } from '@/theme/layout';
+import { useTheme } from '@/theme/theme';
+
+interface Row {
+  icon: IconName;
+  title: string;
+  detail: string;
+  go(): void;
+}
+
+/** Settings: a short list, one line per section (like WhatsApp); each opens its own page. */
+export default function Settings() {
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const section = (s: 'appearance' | 'security' | 'backup' | 'storage') => () => router.push({ pathname: '/settings/[section]', params: { section: s } });
+
+  const main: Row[] = [
+    { icon: 'photo', title: 'Appearance', detail: 'Theme, screen rotation', go: section('appearance') },
+    ...(IS_SUPPORTED
+      ? ([
+          { icon: 'lock', title: 'Privacy and security', detail: 'App lock, fingerprint, auto-lock', go: section('security') },
+          { icon: 'share', title: 'Backup', detail: 'Google Drive, backup file', go: section('backup') },
+          { icon: 'folder', title: 'Storage', detail: 'Space used, clear cache', go: section('storage') },
+        ] as Row[])
+      : []),
+  ];
+  const help: Row[] = [
+    { icon: 'play', title: 'How to use', detail: 'Guide and welcome tour', go: () => router.push('/guide') },
+    { icon: 'heart', title: 'Privacy policy', detail: 'What the app keeps, and where', go: () => router.push('/privacy') },
+  ];
+
+  const list = (rows: Row[]) => (
+    <View style={[styles.group, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+      {rows.map((r, i) => (
+        <Pressable
+          key={r.title}
+          accessibilityRole="button"
+          accessibilityLabel={`${r.title}. ${r.detail}`}
+          onPress={r.go}
+          style={({ pressed }) => [styles.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }, { opacity: pressed ? 0.7 : 1 }]}
+        >
+          <View style={[styles.icon, { backgroundColor: colors.background }]}>
+            <Icon name={r.icon} size={20} color={colors.accentText} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text variant="label">{r.title}</Text>
+            <Text variant="caption" muted numberOfLines={1}>
+              {r.detail}
+            </Text>
+          </View>
+          <Icon name="chevron" size={20} color={colors.textMuted} />
+        </Pressable>
+      ))}
+    </View>
+  );
+
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
+      <View style={[styles.header, { paddingTop: insets.top + space.sm }]}>
+        <IconButton icon="back" label="Back" onPress={() => router.back()} />
+        <Text variant="title">Settings</Text>
+        <View style={{ width: 48 }} />
+      </View>
+      <ScrollView contentContainerStyle={[readable, { padding: space.lg, gap: space.xl, paddingBottom: insets.bottom + space.xxl }]}>
+        {list(main)}
+        {list(help)}
+        <Text variant="caption" muted style={{ textAlign: 'center' }}>
+          Melo Moment {Constants.expoConfig?.version ?? ''}
+        </Text>
+      </ScrollView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.sm, paddingBottom: space.sm },
+  group: { borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, minHeight: 68 },
+  icon: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+});
