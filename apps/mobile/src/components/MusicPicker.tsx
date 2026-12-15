@@ -23,11 +23,16 @@ const CATEGORIES: { key: AudioCategory; label: string; one: string; many: string
 /** Songs by title; everything else newest first (recordings and voice notes are found by date). */
 function sortFor(category: AudioCategory, list: PhoneSong[]): PhoneSong[] {
   return [...list].sort((a, b) =>
-    category === 'music' ? a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }) : b.addedMs - a.addedMs,
+    category === 'music' ? cleanTitle(a.title).localeCompare(cleanTitle(b.title), undefined, { sensitivity: 'base' }) : b.addedMs - a.addedMs,
   );
 }
 
 /** "12 Dec 2026", for recordings, which are found by when they were made. */
+/** File names used as titles ("_Raja_Kaiya_Vecha_Ringtone_") read better with spaces. */
+function cleanTitle(title: string): string {
+  return title.replace(/_+/g, ' ').replace(/\s+/g, ' ').trim() || title;
+}
+
 function shortDate(ms: number): string {
   return ms > 0 ? new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
 }
@@ -247,13 +252,13 @@ export function MusicPicker({
                       onPress={() => {
                         stopPreview();
                         setQuery('');
-                        onPick(item);
+                        onPick({ ...item, title: cleanTitle(item.title) });
                       }}
                       style={({ pressed }) => [styles.rowMain, { opacity: pressed ? 0.6 : 1 }]}
                     >
                       <View style={{ flex: 1 }}>
                         <Text variant="label" numberOfLines={1}>
-                          {item.title}
+                          {cleanTitle(item.title)}
                         </Text>
                         <Text variant="caption" muted numberOfLines={1}>
                           {[item.category === 'music' ? item.artist : shortDate(item.addedMs), formatDuration(item.durationMs)].filter(Boolean).join(', ')}
@@ -289,8 +294,9 @@ export function MusicPicker({
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.sm, paddingBottom: space.sm },
-  tabsScroll: { flexGrow: 0, marginBottom: space.sm },
-  tabs: { gap: space.sm, paddingHorizontal: space.lg },
+  // flexShrink: 0, or the row shrinks to make room for the list and the tabs get cut off.
+  tabsScroll: { flexGrow: 0, flexShrink: 0, marginBottom: space.sm },
+  tabs: { gap: space.sm, paddingHorizontal: space.lg, paddingVertical: 2, alignItems: 'center' },
   tab: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingHorizontal: space.md, minHeight: 40, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth },
   search: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginHorizontal: space.lg, marginBottom: space.sm, paddingHorizontal: space.md, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
