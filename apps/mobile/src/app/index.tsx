@@ -7,6 +7,7 @@ import { FlatList, Platform, Pressable, ScrollView, StyleSheet, View, useWindowD
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '@/components/Icon';
 import { LockedTile } from '@/components/LockedTile';
+import { openCollectionMenu, useMemoryMenu } from '@/components/MemoryMenu';
 import { MemoryTile } from '@/components/MemoryTile';
 import { UnlockSheet } from '@/components/LockSheets';
 import { NameDialog } from '@/components/NameDialog';
@@ -52,6 +53,7 @@ export default function Home() {
     [memories, unlockedNow],
   );
   const [naming, setNaming] = useState(false);
+  const memoryMenu = useMemoryMenu();
 
   async function newCollection(name: string) {
     setNaming(false);
@@ -123,7 +125,7 @@ export default function Home() {
         }
         renderItem={({ item }) =>
           item.memory ? (
-            <MemoryTile memory={item.memory} size={tile} favorite={favIds.has(item.memory.id)} />
+            <MemoryTile memory={item.memory} size={tile} favorite={favIds.has(item.memory.id)} onLongPress={() => memoryMenu.open(item.memory!)} />
           ) : (
             <LockedTile size={tile} onPress={() => setUnlocking({ lockId: item.lockId!, memoryId: item.memoryId! })} />
           )
@@ -151,6 +153,7 @@ export default function Home() {
           if (target) router.push({ pathname: '/memory/[id]', params: { id: target.memoryId } });
         }}
       />
+      {memoryMenu.element}
       <NameDialog
         visible={naming}
         title="New collection"
@@ -290,6 +293,8 @@ function Collections({ collections, favorites, onNew }: { collections: Collectio
             accessibilityRole="button"
             accessibilityLabel={`${c.name}, ${c.count} ${c.count === 1 ? 'memory' : 'memories'}`}
             onPress={() => router.push({ pathname: '/collection/[folder]', params: { folder: c.folder } })}
+            onLongPress={() => openCollectionMenu(c)}
+            accessibilityHint="Long press for more options"
             style={({ pressed }) => [{ width: CARD, gap: space.xs, opacity: pressed ? 0.8 : 1 }]}
           >
             {c.lockId ? (

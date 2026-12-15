@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { FlatList, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '@/components/Icon';
+import { useMemoryMenu } from '@/components/MemoryMenu';
 import { MemoryTile } from '@/components/MemoryTile';
 import { IconButton, Text } from '@/components/ui';
 import { favoriteMemories, useLibrary } from '@/lib/library-store';
@@ -21,6 +22,7 @@ export default function Favorites() {
   const columns = gridColumns(width);
   const tile = (width - SIDE * 2 - GAP * (columns - 1)) / columns;
   const memories = library ? favoriteMemories(library) : [];
+  const memoryMenu = useMemoryMenu();
 
   return (
     <View style={[styles.fill, { backgroundColor: colors.background }]}>
@@ -48,9 +50,10 @@ export default function Favorites() {
           keyExtractor={(m) => m.id}
           columnWrapperStyle={{ gap: GAP, paddingHorizontal: SIDE }}
           contentContainerStyle={{ gap: space.xl, paddingTop: space.md, paddingBottom: insets.bottom + space.xxl }}
-          renderItem={({ item }) => <MemoryTile memory={item} size={tile} favorite />}
+          renderItem={({ item }) => <MemoryTile memory={item} size={tile} favorite onLongPress={() => memoryMenu.open(item)} />}
         />
       )}
+      {memoryMenu.element}
     </View>
   );
 }

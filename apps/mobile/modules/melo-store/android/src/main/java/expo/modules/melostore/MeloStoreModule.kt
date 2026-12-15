@@ -160,6 +160,53 @@ class MeloStoreModule : Module() {
       resolver.delete(Uri.parse(uri), null, null) > 0
     }
 
+    /**
+     * The music on the phone (needs audio permission): title, artist, length and an address
+     * the app can read. Ringtones, alarms and notification sounds are left out.
+     */
+    AsyncFunction("listMusic") {
+      val audio = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+      val out = mutableListOf<Map<String, Any>>()
+      val projection = arrayOf(
+        MediaStore.Audio.Media._ID,
+        MediaStore.Audio.Media.TITLE,
+        MediaStore.Audio.Media.ARTIST,
+        MediaStore.Audio.Media.DURATION,
+        MediaStore.Audio.Media.DISPLAY_NAME,
+        MediaStore.Audio.Media.MIME_TYPE,
+        MediaStore.Audio.Media.SIZE,
+      )
+      resolver.query(
+        audio,
+        projection,
+        "${MediaStore.Audio.Media.IS_MUSIC} != 0 AND ${MediaStore.Audio.Media.DURATION} > 5000",
+        null,
+        "${MediaStore.Audio.Media.TITLE} COLLATE NOCASE ASC",
+      )?.use { c ->
+        val id = c.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
+        val title = c.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
+        val artist = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
+        val duration = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
+        val name = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DISPLAY_NAME)
+        val mime = c.getColumnIndexOrThrow(MediaStore.Audio.Media.MIME_TYPE)
+        val size = c.getColumnIndexOrThrow(MediaStore.Audio.Media.SIZE)
+        while (c.moveToNext()) {
+          out.add(
+            mapOf(
+              "uri" to Uri.withAppendedPath(audio, c.getLong(id).toString()).toString(),
+              "title" to (c.getString(title) ?: c.getString(name) ?: "Song"),
+              "artist" to (c.getString(artist)?.takeIf { it != "<unknown>" } ?: ""),
+              "durationMs" to c.getLong(duration).toDouble(),
+              "name" to (c.getString(name) ?: "song"),
+              "mime" to (c.getString(mime) ?: "audio/mpeg"),
+              "size" to c.getLong(size).toDouble(),
+            )
+          )
+        }
+      }
+      out
+    }
+
     /** Renames a file this app owns (its folder doesn't change). */
     AsyncFunction("rename") { uri: String, name: String ->
       val n = resolver.update(

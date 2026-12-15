@@ -39,6 +39,9 @@ export class MixPlayer {
   /** Tracks started in the current play-through: started once, never re-started while playing. */
   private started = new Set<string>();
   private lastResync = 0;
+  /** The master track's last position and when it last moved (see clock). */
+  private lastMasterPos = -1;
+  private lastMasterMove = 0;
   state: MixState;
 
   constructor(private tracks: MixTrack[]) {
@@ -79,6 +82,8 @@ export class MixPlayer {
     const from = this.state.positionMs >= this.state.durationMs ? 0 : this.state.positionMs;
     this.startedAt = Date.now() - from;
     this.started.clear();
+    this.lastMasterPos = -1;
+    this.lastMasterMove = Date.now();
     for (const p of this.players.values()) p.pause();
     this.set({ playing: true, positionMs: from });
     this.tick();
@@ -159,10 +164,19 @@ export class MixPlayer {
   private clock(): number {
     const m = this.master();
     const p = m && this.players.get(m.id);
-    if (m && p && this.started.has(m.id)) {
-      const t = m.startAtMs + (p.currentTime * 1000 - m.trimStartMs);
-      if (t >= m.startAtMs && t < trackEndMs(m)) {
-        this.startedAt = Date.now() - t;
+    if (m && p && this.started.has(m.id) && p.playing) {
+      const now = Date.now();
+      const pos = p.currentTime;
+      if (pos !== this.lastMasterPos) {
+        this.lastMasterPos = pos;
+        this.lastMasterMove = now;
+      }
+      // An audio file can end a little before its recorded length; its position then stops
+      // moving short of the end. Follow it only while it moves.
+      const stalled = now - this.lastMasterMove > 400;
+      const t = m.startAtMs + (pos * 1000 - m.trimStartMs);
+      if (!stalled && t >= m.startAtMs && t < trackEndMs(m)) {
+        this.startedAt = now - t;
         return t;
       }
     }

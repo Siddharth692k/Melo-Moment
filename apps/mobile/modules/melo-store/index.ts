@@ -11,6 +11,17 @@ export interface MediaStoreEntry {
   owned?: boolean;
 }
 
+export interface PhoneSong {
+  uri: string;
+  title: string;
+  artist: string;
+  durationMs: number;
+  /** File name, e.g. "Song.mp3" */
+  name: string;
+  mime: string;
+  size: number;
+}
+
 interface MeloStoreNative {
   isSupported: boolean;
   list(rootRelativePath: string): Promise<MediaStoreEntry[]>;
@@ -23,6 +34,8 @@ interface MeloStoreNative {
   /** Best effort; false if Android doesn't allow it. */
   removeEmptyFolder(relativePath: string): Promise<boolean>;
   rename?(uri: string, name: string): Promise<void>;
+  /** The phone's music (audio permission needed). */
+  listMusic?(): Promise<PhoneSong[]>;
   /** Deletes files this app doesn't own, after Android's confirmation dialog. True if allowed. */
   deleteWithConsent?(uris: string[]): Promise<boolean>;
   /** Native PBKDF2-HMAC-SHA256 (much faster than JavaScript). */

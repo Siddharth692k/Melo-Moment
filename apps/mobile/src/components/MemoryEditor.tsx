@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { showDialog } from './Dialog';
 import { CollectionPicker } from './CollectionPicker';
 import { Icon } from './Icon';
+import { MusicPicker } from './MusicPicker';
 import { PhotoViewer } from './PhotoViewer';
 import { Recorder } from './Recorder';
 import { RangeSlider, Slider } from './Slider';
@@ -21,6 +22,8 @@ import { useMixPlayer, type MixTrack } from '@/lib/mix-player';
 import { listRecordings, type Recording } from '@/lib/recordings';
 import { readable } from '@/theme/layout';
 import { useTheme } from '@/theme/theme';
+import { File, Paths } from 'expo-file-system';
+import { MeloStore, type PhoneSong } from '../../modules/melo-store';
 
 export interface PickedPhoto {
   uri: string;
@@ -149,7 +152,7 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [viewing, setViewing] = useState(false);
-  const [sheet, setSheet] = useState<'collection' | 'recorder' | 'recordings' | null>(null);
+  const [sheet, setSheet] = useState<'collection' | 'recorder' | 'recordings' | 'music' | null>(null);
 
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const tracks = useMemo(() => buildTracks(song, voice), [song, voice]);
@@ -229,29 +232,62 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
     setCurrent(0);
   }
 
-  async function chooseSong() {
+  /** "Choose a song" opens the list of the phone's music. */
+  function chooseSong() {
     setError(null);
+    setSheet('music');
+  }
+
+  /** A song from the phone's music: copied into the cache so it can be trimmed and saved. */
+  async function pickPhoneSong(s: PhoneSong) {
+    setSheet(null);
+    setBusy('audio');
+    try {
+      mix.player?.pause();
+      const bytes = await MeloStore!.readRange(s.uri, 0, s.size || (await MeloStore!.size(s.uri)));
+      const ext = (/\.([a-z0-9]{2,5})$/i.exec(s.name)?.[1] ?? 'mp3').toLowerCase();
+      const out = new File(Paths.cache, `song-${s.uri.replace(/\D/g, "").slice(-12)}.${ext}`);
+      if (out.exists) out.delete();
+      out.create();
+      out.writeSync(bytes);
+      await applySongFile(out.uri, s.name, s.mime, s.title);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  /** "Browse files instead": the system file picker, for songs outside the music library. */
+  async function browseSongFile() {
+    setSheet(null);
     const result = await DocumentPicker.getDocumentAsync({ type: 'audio/*', copyToCacheDirectory: true });
     if (result.canceled || !result.assets[0]) return;
     const a = result.assets[0];
     setBusy('audio');
     try {
       mix.player?.pause();
-      const durationMs = await probeDurationMs(a.uri);
+      await applySongFile(a.uri, a.name, a.mimeType ?? null, titleFromFileName(a.name));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function applySongFile(uri: string, name: string, mimeType: string | null, title: string) {
+    {
+      const durationMs = await probeDurationMs(uri);
       setSong({
-        uri: a.uri,
-        title: titleFromFileName(a.name),
-        mime: audioMime(a.name, a.mimeType),
+        uri,
+        title,
+        mime: audioMime(name, mimeType),
         durationMs,
         trimStartMs: 0,
         trimEndMs: durationMs,
         gain: 1,
       });
       setVoice((v) => (v ? { ...v, startAtMs: Math.min(v.startAtMs, Math.max(0, durationMs - 1000)) } : v));
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(null);
     }
   }
 
@@ -558,6 +594,7 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
       />
       <Recorder visible={sheet === 'recorder'} onClose={() => setSheet(null)} onDone={pickRecording} />
       <SavedRecordings visible={sheet === 'recordings'} onClose={() => setSheet(null)} onPick={pickRecording} />
+      <MusicPicker visible={sheet === 'music'} onClose={() => setSheet(null)} onPick={pickPhoneSong} onBrowse={browseSongFile} />
     </KeyboardAvoidingView>
   );
 }

@@ -34,7 +34,7 @@ export function cleanCacheAtStart(): void {
   for (const name of SESSION_FOLDERS) removeQuietly(new Directory(Paths.cache, name));
   const old = (f: File) => Date.now() - (f.modificationTime ?? 0) > RECENT_MS;
   for (const entry of new Directory(Paths.cache).list()) {
-    if (entry instanceof File && entry.name.startsWith('plain-') && old(entry)) removeQuietly(entry);
+    if (entry instanceof File && /^(plain|song)-/.test(entry.name) && old(entry)) removeQuietly(entry);
   }
   const opened = new Directory(Paths.cache, 'opened');
   if (opened.exists) for (const e of opened.list()) if (e instanceof File && old(e)) removeQuietly(e);

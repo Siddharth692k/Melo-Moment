@@ -1,13 +1,14 @@
 import { space } from '@melo/design';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { showDialog } from '@/components/Dialog';
 import { CollectionPicker } from '@/components/CollectionPicker';
 import { Icon } from '@/components/Icon';
 import { LockedTile } from '@/components/LockedTile';
-import { MemoryTile, memoryTitle } from '@/components/MemoryTile';
+import { useMemoryMenu } from '@/components/MemoryMenu';
+import { MemoryTile } from '@/components/MemoryTile';
 import { LockSetupSheet, UnlockSheet } from '@/components/LockSheets';
 import { NameDialog } from '@/components/NameDialog';
 import { IconButton, PrimaryButton, Text } from '@/components/ui';
@@ -29,14 +30,15 @@ const GAP = space.md;
 const SIDE = space.lg;
 
 export default function CollectionScreen() {
-  const { folder } = useLocalSearchParams<{ folder: string }>();
+  const { folder, action } = useLocalSearchParams<{ folder: string; action?: 'rename' | 'delete' }>();
+  const memoryMenu = useMemoryMenu();
   const library = useLibrary();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const columns = gridColumns(width);
   const tile = (width - SIDE * 2 - GAP * (columns - 1)) / columns;
-  const [renaming, setRenaming] = useState(false);
+  const [renaming, setRenaming] = useState(action === 'rename');
   const [moving, setMoving] = useState<Memory | null>(null);
 
   const collection = library?.collections.find((c) => c.folder === folder);
@@ -132,8 +134,7 @@ export default function CollectionScreen() {
   }
 
   function options(m: Memory) {
-    if (m.lock) return; // cover and move aren't available inside a locked collection
-    showDialog(memoryTitle(m), undefined, [
+    memoryMenu.open(m, [
       {
         text: 'Use as cover',
         onPress: async () => {
@@ -141,8 +142,6 @@ export default function CollectionScreen() {
           await refreshLibrary();
         },
       },
-      { text: 'Move to…', onPress: () => setMoving(m) },
-      { text: 'Cancel', style: 'cancel' },
     ]);
   }
 
@@ -157,6 +156,21 @@ export default function CollectionScreen() {
       showDialog('Couldn’t move the memory', e instanceof Error ? e.message : String(e));
     }
   }
+
+  // Delete chosen in the Home long-press menu: ask once, here (Rename opens via its state).
+  const deleteAsked = useRef(false);
+  useEffect(() => {
+    if (!action || deleteAsked.current || !collection) return;
+    deleteAsked.current = true;
+    if (action === 'delete') confirmDelete();
+    else if (lockedHere.length + ownLocked.length > 0) {
+      showDialog(
+        'This collection has locked memories',
+        'Remove their locks first (open each one, then Remove lock), or move them to another collection. Then you can rename it.',
+      );
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [action, collection]);
 
   if (library && !collection) {
     return (
@@ -248,7 +262,7 @@ export default function CollectionScreen() {
                 size={tile}
                 favorite={library?.favorites.includes(item.memory.id)}
                 // Locked memories are managed from their player screen.
-                onLongPress={item.memory.lock ? undefined : () => options(item.memory!)}
+                onLongPress={() => options(item.memory!)}
               />
             ) : (
               <LockedTile size={tile} onPress={() => setUnlockingItem(item.locked!)} />
@@ -301,13 +315,15 @@ export default function CollectionScreen() {
         }}
       />
       <NameDialog
-        visible={renaming}
+        // Not while it holds locked memories (they'd stay under the old name).
+        visible={renaming && lockedHere.length + ownLocked.length === 0}
         title="Rename collection"
         confirmLabel="Rename"
         initial={folder}
         onCancel={() => setRenaming(false)}
         onConfirm={rename}
       />
+      {memoryMenu.element}
       <CollectionPicker
         visible={moving !== null}
         title="Move to"
