@@ -23,6 +23,19 @@ const trackObject = z.object({
     length: z.number().int().nonnegative(),
     title: z.string().optional(),
     artist: z.string().optional(),
+    /** For free music: the licence and where it came from, so the artist is always credited. */
+    credit: z
+      .object({
+        /** e.g. "CC BY 4.0", "CC0", "Public domain" */
+        license: z.string().min(1),
+        licenseUrl: z.string().optional(),
+        /** The track's own page, e.g. on Jamendo. */
+        sourceUrl: z.string().optional(),
+        /** e.g. "Jamendo", "Freesound", "Wikimedia Commons" */
+        provider: z.string().optional(),
+      })
+      .passthrough()
+      .optional(),
     sourceDurationMs: ms,
     trimStartMs: ms,
     trimEndMs: ms,
@@ -96,6 +109,7 @@ export type TrackSource = z.infer<typeof trackSourceSchema>;
 // Types come from the plain objects: passthrough() would add an index signature that hides the field types.
 // Unknown fields are still kept at runtime.
 export type Track = z.infer<typeof trackObject>;
+export type TrackCredit = NonNullable<Track['credit']>;
 export type CollectionRef = z.infer<typeof collectionRefSchema>;
 export type ExtraPhoto = z.infer<typeof photoObject>;
 export type Manifest = z.infer<typeof manifestObject>;

@@ -75,6 +75,21 @@ describe('Melo photo', () => {
     expect(bytesEqual(photo.trackData('t2'), voice)).toBe(true);
   });
 
+  it('keeps a free-music credit with its track', () => {
+    const d = draft();
+    const credit = {
+      license: 'CC BY 4.0',
+      licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+      sourceUrl: 'https://www.jamendo.com/track/1',
+      provider: 'Jamendo',
+    };
+    d.tracks[0] = { ...d.tracks[0]!, credit };
+    const { bytes } = writeMelo({ image: fakeJpeg(), manifest: d, audio: { t1: music, t2: voice } });
+    const photo = readMelo(bytes)!;
+    expect(photo.manifest.tracks[0]!.credit).toEqual(credit);
+    expect(photo.manifest.tracks[1]!.credit).toBeUndefined();
+  });
+
   it('detects from the last 32 bytes only', () => {
     const { bytes } = writeMelo({ image: fakeJpeg(), manifest: draft(), audio: { t1: music, t2: voice } });
     const footer = readFooter(bytes.subarray(bytes.length - FOOTER_SIZE));

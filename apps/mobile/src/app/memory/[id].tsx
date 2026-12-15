@@ -2,7 +2,7 @@ import { motion, radius, space } from '@melo/design';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Linking, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, {
   Easing,
   cancelAnimation,
@@ -22,6 +22,7 @@ import { SunMark } from '@/components/SunMark';
 import { ZoomableImage } from '@/components/ZoomableImage';
 import { IconButton, PrimaryButton, Text } from '@/components/ui';
 import { formatDuration, formatMemoryDate } from '@/lib/format';
+import { creditLine } from '@/lib/free-music';
 import { deleteMemory, extractPhoto, extractTrack, moveMemory, photoIds, saveOpenedMemory } from '@/lib/library';
 import { findMemory, forgetOpened, memoryIn, refreshLibrary, stillLocked, toggleFavorite, useLibrary } from '@/lib/library-store';
 import { deleteLockedItem, isUnlocked, lockForCollection, lockMemory, moveLockedItem, removeLock } from '@/lib/vault';
@@ -485,6 +486,20 @@ export default function Player() {
                   onPress={() => setChrome(false)}
                 />
               </View>
+              {music?.credit && (
+                // Free music: the artist and licence, as the licence asks. Tap for the track's page.
+                <Pressable
+                  accessibilityRole="link"
+                  accessibilityLabel={`Music ${creditLine(music.artist, music.credit)}. Opens the song's page.`}
+                  disabled={!music.credit.sourceUrl}
+                  onPress={() => music.credit?.sourceUrl && void Linking.openURL(music.credit.sourceUrl)}
+                  hitSlop={8}
+                >
+                  <Text variant="caption" color={c.textMuted} numberOfLines={1}>
+                    {`Music ${creditLine(music.artist, music.credit)}`}
+                  </Text>
+                </Pressable>
+              )}
               <Slider
                 min={0}
                 max={durationMs}

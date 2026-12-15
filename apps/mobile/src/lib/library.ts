@@ -16,6 +16,7 @@ import {
   writeMelo,
   type Manifest,
   type MemorySummary,
+  type TrackCredit,
 } from '@melo/core';
 import * as Crypto from 'expo-crypto';
 import { Directory, File, Paths } from 'expo-file-system';
@@ -137,6 +138,9 @@ export interface NewTrack {
   uri: string;
   mime: string;
   title?: string;
+  artist?: string;
+  /** Free music's licence and source, kept with the track so the artist is credited. */
+  credit?: TrackCredit;
   role: 'music' | 'voice';
   source: 'file' | 'recording';
   sourceDurationMs: number;

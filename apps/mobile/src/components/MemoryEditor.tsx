@@ -24,6 +24,8 @@ import { readable } from '@/theme/layout';
 import { useTheme } from '@/theme/theme';
 import { File, Paths } from 'expo-file-system';
 import { MeloStore, type PhoneSong } from '../../modules/melo-store';
+import type { TrackCredit } from '@melo/core';
+import { downloadFreeTrack, type FreeTrack } from '@/lib/free-music';
 
 export interface PickedPhoto {
   uri: string;
@@ -36,6 +38,9 @@ export interface PickedPhoto {
 export interface SongChoice {
   uri: string;
   title: string;
+  artist?: string;
+  /** Set for free music: its licence and where it came from. */
+  credit?: TrackCredit;
   mime: string;
   durationMs: number;
   trimStartMs: number;
@@ -64,6 +69,8 @@ function buildTracks(song: SongChoice | null, voice: VoiceChoice | null): (MixTr
       uri: song.uri,
       mime: song.mime,
       title: song.title,
+      ...(song.artist ? { artist: song.artist } : {}),
+      ...(song.credit ? { credit: song.credit } : {}),
       role: 'music',
       source: 'file',
       sourceDurationMs: song.durationMs,
@@ -250,7 +257,25 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
       if (out.exists) out.delete();
       out.create();
       out.writeSync(bytes);
-      await applySongFile(out.uri, s.name, s.mime, s.title);
+      await applySongFile(out.uri, s.name, s.mime, s.title, s.category === 'music' && s.artist ? { artist: s.artist } : {});
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  /** A song from Free music: downloaded, then used like any other, with its credit kept. */
+  async function pickFreeTrack(t: FreeTrack) {
+    setSheet(null);
+    setBusy('audio');
+    try {
+      mix.player?.pause();
+      const file = await downloadFreeTrack(t);
+      await applySongFile(file.uri, `${t.title}.${t.ext}`, t.mime, t.title, {
+        ...(t.artist ? { artist: t.artist } : {}),
+        credit: t.credit,
+      });
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -275,12 +300,19 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
     }
   }
 
-  async function applySongFile(uri: string, name: string, mimeType: string | null, title: string) {
+  async function applySongFile(
+    uri: string,
+    name: string,
+    mimeType: string | null,
+    title: string,
+    extra: { artist?: string; credit?: TrackCredit } = {},
+  ) {
     {
       const durationMs = await probeDurationMs(uri);
       setSong({
         uri,
         title,
+        ...extra,
         mime: audioMime(name, mimeType),
         durationMs,
         trimStartMs: 0,
@@ -594,7 +626,7 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
       />
       <Recorder visible={sheet === 'recorder'} onClose={() => setSheet(null)} onDone={pickRecording} />
       <SavedRecordings visible={sheet === 'recordings'} onClose={() => setSheet(null)} onPick={pickRecording} />
-      <MusicPicker visible={sheet === 'music'} onClose={() => setSheet(null)} onPick={pickPhoneSong} onBrowse={browseSongFile} />
+      <MusicPicker visible={sheet === 'music'} onClose={() => setSheet(null)} onPick={pickPhoneSong} onPickFree={pickFreeTrack} onBrowse={browseSongFile} />
     </KeyboardAvoidingView>
   );
 }

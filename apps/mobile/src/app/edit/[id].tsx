@@ -43,6 +43,8 @@ async function initialFrom(m: Memory): Promise<EditorInitial> {
       ? {
           uri: await extractTrack(m, music.id),
           title: music.title ?? "Song",
+          ...(music.artist ? { artist: music.artist } : {}),
+          ...(music.credit ? { credit: music.credit } : {}),
           mime: music.mime,
           durationMs: music.sourceDurationMs,
           trimStartMs: music.trimStartMs,
