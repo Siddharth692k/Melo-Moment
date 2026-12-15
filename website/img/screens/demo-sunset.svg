@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 480" role="img" aria-label="Illustration: the sun setting over the sea, two people on the beach">
+  <!-- Demo memory for the website: an illustration, not a real photo. Solid bands, no gradients. -->
+  <rect width="360" height="480" fill="#2a1c3a"/>
+  <rect y="70" width="360" height="70" fill="#4a2752"/>
+  <rect y="140" width="360" height="60" fill="#8a3a63"/>
+  <rect y="200" width="360" height="50" fill="#d9566a"/>
+  <rect y="250" width="360" height="40" fill="#ff8a5c"/>
+  <circle cx="180" cy="290" r="62" fill="#ffc23d"/>
+  <rect y="290" width="360" height="190" fill="#1f2a4d"/>
+  <rect x="96" y="300" width="168" height="6" rx="3" fill="#ffb56b" opacity="0.85"/>
+  <rect x="120" y="318" width="120" height="5" rx="2.5" fill="#ff9a5c" opacity="0.7"/>
+  <rect x="146" y="334" width="68" height="4" rx="2" fill="#ff8a5c" opacity="0.55"/>
+  <path d="M0 410 Q90 380 180 400 T360 392 V480 H0Z" fill="#14182e"/>
+  <g fill="#0d0f1f">
+    <circle cx="238" cy="356" r="7"/><path d="M231 364h14l3 30h-20z"/>
+    <circle cx="258" cy="360" r="6.5"/><path d="M252 367h13l2 27h-17z"/>
+  </g>
+  <g stroke="#ffe2c4" stroke-width="2" fill="none" opacity="0.7">
+    <path d="M60 120 q6 -6 12 0 q6 -6 12 0"/><path d="M96 104 q5 -5 10 0 q5 -5 10 0"/>
+  </g>
+</svg>
