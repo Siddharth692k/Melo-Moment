@@ -8,8 +8,8 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { PrimaryButton, Text } from '@/components/ui';
 import { IS_SUPPORTED, readMemory } from '@/lib/library';
 import { addOpened, findMemory, refreshLibrary } from '@/lib/library-store';
-import { restoredText, restoreBackup } from '@/lib/backup';
-import { askPhotoAccess } from '@/lib/recover';
+import { FOUND_TITLE, foundMessage, RestoreCancelled, restoredText, restoreEverything } from '@/lib/backup';
+import { showDialog } from '@/components/Dialog';
 import { useTheme } from '@/theme/theme';
 import { MeloStore } from '../../modules/melo-store';
 
@@ -85,12 +85,24 @@ export default function Open() {
     if (!backup) return;
     setBackup({ ...backup, busy: true });
     try {
-      // With photo permission, memories hidden by a reinstall are recognised (no duplicates).
-      await askPhotoAccess().catch(() => false);
-      const r = await restoreBackup(backup.uri, (progress) => setBackup((b) => (b ? { ...b, progress } : b)));
+      const r = await restoreEverything(
+        backup.uri,
+        (progress) => setBackup((b) => (b ? { ...b, progress } : b)),
+        (count) =>
+          new Promise((resolve) =>
+            showDialog(FOUND_TITLE, foundMessage(count), [
+              { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
+              { text: 'Continue', onPress: () => resolve(true) },
+            ]),
+          ),
+      );
       await refreshLibrary();
       setBackup({ uri: backup.uri, done: restoredText(r) });
     } catch (e) {
+      if (e instanceof RestoreCancelled) {
+        setBackup({ uri: backup.uri }); // back to "Restore this backup?"
+        return;
+      }
       setBackup(null);
       setError(e instanceof Error ? e.message : String(e));
     }

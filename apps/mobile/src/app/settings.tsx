@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '@/components/Icon';
 import { IconButton, PrimaryButton, Text } from '@/components/ui';
 import { backend } from '@/lib/backend';
-import { backupSummary, exportBackup, hasLockedMemories, restoredText, restoreBackup, type BackupSummary } from '@/lib/backup';
+import { backupSummary, exportBackup, FOUND_TITLE, foundMessage, hasLockedMemories, RestoreCancelled, restoredText, restoreEverything, type BackupSummary } from '@/lib/backup';
 import { backUpNow, forgetDriveIndex, restoreFromDrive, useDriveStatus } from '@/lib/drive-backup';
 import { connectGoogle, disconnectGoogle, googleEmail, isGoogleConnected } from '@/lib/google';
 import { clearCache, storageUse, type StorageUse } from '@/lib/cache';
@@ -86,13 +86,18 @@ export default function Settings() {
     if (picked.canceled || !picked.assets[0]) return;
     setBusy('restore');
     try {
-      // With photo permission, memories hidden by a reinstall are recognised (no duplicates).
-      await askPhotoAccess().catch(() => false);
-      const r = await restoreBackup(picked.assets[0].uri);
+      const r = await restoreEverything(picked.assets[0].uri, undefined, (count) =>
+        new Promise((resolve) =>
+          showDialog(FOUND_TITLE, foundMessage(count), [
+            { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
+            { text: 'Continue', onPress: () => resolve(true) },
+          ]),
+        ),
+      );
       await refreshLibrary();
       showDialog('Backup restored', restoredText(r));
     } catch (e) {
-      showDialog('Couldn’t restore the backup', e instanceof Error ? e.message : String(e));
+      if (!(e instanceof RestoreCancelled)) showDialog('Couldn’t restore the backup', e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(null);
       setVersion((v) => v + 1);

@@ -11,7 +11,7 @@ import { Directory, File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { backend } from './backend';
 import { listMemories, readMemory, storeFor } from './library';
-import { findOrphans } from './recover';
+import { askPhotoAccess, findOrphans, recoverOrphans } from './recover';
 import { loadSettings, saveSettings, type Settings } from './settings';
 import { privateDir } from './storage-paths';
 import { listVault } from './vault';
@@ -118,6 +118,40 @@ export interface RestoreResult {
   memories: number;
   locks: number;
   recordings: number;
+  /** Memories hidden by a reinstall that were brought back. */
+  recovered?: number;
+  /** Hidden memories found, but the user didn't allow taking them back. */
+  declined?: boolean;
+}
+
+/**
+ * The whole restore: first the memories still on the phone but hidden by a reinstall are
+ * brought back (Android asks to allow it), then whatever else the backup has is added.
+ */
+export class RestoreCancelled extends Error {
+  override name = 'RestoreCancelled';
+}
+
+export async function restoreEverything(
+  uri: string,
+  onProgress?: (text: string) => void,
+  /** Shown when memories from before a reinstall are found; resolve false to cancel. */
+  confirmFound?: (count: number) => Promise<boolean>,
+): Promise<RestoreResult> {
+  let recovered = 0;
+  let declined = false;
+  if (await askPhotoAccess().catch(() => false)) {
+    const found = (await findOrphans().catch(() => [])).length;
+    if (found > 0) {
+      if (confirmFound && !(await confirmFound(found))) throw new RestoreCancelled('Restore cancelled.');
+      onProgress?.('Bringing back the memories already on this phone…');
+      const r = await recoverOrphans(onProgress);
+      recovered = r.recovered;
+      declined = r.declined;
+    }
+  }
+  const r = await restoreBackup(uri, onProgress);
+  return { ...r, recovered, declined };
 }
 
 /** Ids of the memories already on this phone (also those hidden by a reinstall, with photo permission). */
@@ -198,14 +232,25 @@ export async function restoreBackup(uri: string, onProgress?: (text: string) => 
   return { memories, locks, recordings };
 }
 
+/** The alert before bringing back memories found on the phone (see restoreEverything). */
+export const FOUND_TITLE = 'Memories found on this phone';
+export function foundMessage(count: number): string {
+  return `We found ${count} Melo Moment ${count === 1 ? 'memory' : 'memories'} already on this phone, from before Melo Moment was reinstalled. We’ll bring ${count === 1 ? 'it' : 'them'} back instead of restoring ${count === 1 ? 'it' : 'them'} again, so nothing is duplicated.\n\nAndroid will ask you to allow this next.`;
+}
+
 /** One sentence saying what a restore added. */
 export function restoredText(r: RestoreResult): string {
+  const back = r.recovered ? `${r.recovered} ${r.recovered === 1 ? 'memory' : 'memories'} back from your gallery` : '';
   const parts = [
-    r.memories ? `${r.memories} ${r.memories === 1 ? 'memory' : 'memories'}` : '',
+    back,
+    r.memories ? `${r.memories} ${r.memories === 1 ? 'memory' : 'memories'} from the backup` : '',
     r.locks ? `${r.locks} ${r.locks === 1 ? 'lock' : 'locks'}` : '',
     r.recordings ? `${r.recordings} ${r.recordings === 1 ? 'recording' : 'recordings'}` : '',
   ].filter(Boolean);
-  if (parts.length === 0) return 'Everything in this backup is already on this phone.';
+  if (r.declined) {
+    return 'Your memories are still in your gallery, but Android wasn’t allowed to give them back to Melo Moment. Restore again and tap Allow, or use Find them on the home screen.';
+  }
+  if (parts.length === 0) return 'Everything in this backup is already in Melo Moment.';
   return (
     `Added ${parts.join(', ')}.` +
     (r.locks ? ' Locked memories open with their recovery code the first time; then you can set a new PIN.' : '')
