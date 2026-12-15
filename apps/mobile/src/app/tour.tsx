@@ -61,7 +61,7 @@ export default function Tour() {
       >
         {GUIDE.map((step, i) => (
           <View key={step.title} style={[styles.page, { width }]} accessibilityLabel={`Step ${i + 1} of ${GUIDE.length}`}>
-            <View style={[styles.badge, { backgroundColor: step.icon ? colors.surface : 'transparent', borderColor: colors.border }]}>
+            <View style={[styles.badge, step.icon ? { backgroundColor: colors.surface, borderColor: colors.border } : { borderWidth: 0 }]}>
               {step.icon ? <Icon name={step.icon} size={56} color={colors.accentText} /> : <SunMark size={132} tight />}
             </View>
             <Text variant="display" style={styles.center}>

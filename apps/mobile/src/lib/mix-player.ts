@@ -39,6 +39,8 @@ export class MixPlayer {
   /** Tracks started in the current play-through: started once, never re-started while playing. */
   private started = new Set<string>();
   private lastResync = 0;
+  /** Play again from the start when the end is reached (the memory player). */
+  private loop = false;
   /** The master track's last position and when it last moved (see clock). */
   private lastMasterPos = -1;
   private lastMasterMove = 0;
@@ -96,6 +98,10 @@ export class MixPlayer {
     this.started.clear();
     for (const p of this.players.values()) p.pause();
     if (this.state.playing) this.set({ playing: false, positionMs: Date.now() - this.startedAt });
+  }
+
+  setLoop(on: boolean): void {
+    this.loop = on;
   }
 
   toggle(): void {
@@ -186,6 +192,16 @@ export class MixPlayer {
   private tick(): void {
     const t = this.clock();
     if (t >= this.state.durationMs) {
+      if (this.loop) {
+        // Start again from the beginning, like a song on repeat.
+        this.startedAt = Date.now();
+        this.started.clear();
+        this.lastMasterPos = -1;
+        this.lastMasterMove = Date.now();
+        for (const p of this.players.values()) p.pause();
+        this.set({ positionMs: 0 });
+        return;
+      }
       this.pause();
       this.set({ positionMs: 0 });
       return;

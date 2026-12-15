@@ -116,6 +116,8 @@ export default function Player() {
   useEffect(() => {
     if (mix.state.ready && started.current !== contentKey) {
       started.current = contentKey;
+      // A memory keeps playing: when its sound ends, it starts again.
+      mix.player?.setLoop(true);
       mix.player?.play();
     }
   }, [mix.state.ready, mix.player, contentKey]);
