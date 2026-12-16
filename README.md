@@ -34,7 +34,7 @@ Add the song that belongs to a moment, or record a voice, and every time you ope
 ## Features
 
 - A photo (or several, as slides) with a song, trimmed to the part you love
-- Pick a song from your phone, with your audio in tabs: songs, recordings, WhatsApp, podcasts, ringtones and more, each with search and a preview
+- Pick a song from your phone (MP3, M4A, AAC, WAV and more), with your audio in tabs: songs, recordings, WhatsApp, podcasts, ringtones and more, each with search and a preview
 - **Free music:** search openly licensed songs and sounds from Jamendo, Freesound and Wikimedia Commons (through [Openverse](https://openverse.org)). The artist and licence are saved in the memory and shown on the player
 - Your voice on top: record a voice note and the song gets quieter while you speak
 - Memories play on repeat until you pause them
@@ -42,7 +42,7 @@ Add the song that belongs to a moment, or record a voice, and every time you ope
 - Collections that are real folders in `Pictures/Melo Moment`
 - Long-press a memory or a collection to share, move, rename or delete it
 - Locks for memories or whole collections (PIN, pattern, password or fingerprint), and an app lock
-- Share a memory as one file that keeps its song
+- Share a memory as a video (MP4) that plays anywhere, or as one file that keeps its song
 - Google Drive backup, and a single backup file you can keep anywhere
 - Vibration and a tap sound on taps, each with its own level (or off)
 - On this day, favourites, light and dark mode, phones and tablets
