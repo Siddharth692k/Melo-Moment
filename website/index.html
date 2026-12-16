@@ -58,7 +58,7 @@
           <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path id="play-icon" d="M8 5.5v13l11-6.5z"/></svg>
           <span id="play-label">Play a moment</span>
         </button>
-        <p class="play-note">A short chord, made in your browser.</p>
+        <p class="play-note">A short retro-pop tune, made in your browser.</p>
       </div>
     </section>
 
@@ -245,15 +245,31 @@
   </footer>
 
   <script>
-    // "Play a moment": a soft four-note chord made with the Web Audio API, while the record turns.
+    // "Play a moment": a short, original retro-pop tune (80s synth-pop style), played live
+    // with the Web Audio API while the record turns. No audio file: every sound is made here.
     (function () {
       const button = document.getElementById('play');
       const record = document.getElementById('record');
       const label = document.getElementById('play-label');
       const icon = document.getElementById('play-icon');
       let ctx = null;
-      let stopAt = 0;
       let timer = null;
+
+      const BPM = 116;
+      const BEAT = 60 / BPM;
+      const BARS = 8;
+      const hz = (midi) => 440 * Math.pow(2, (midi - 69) / 12);
+
+      // Am | F | C | G, twice. Chords as MIDI notes, bass roots an octave or two down.
+      const CHORDS = [[57, 60, 64], [57, 60, 65], [55, 60, 64], [55, 59, 62]];
+      const ROOTS = [33, 29, 36, 31];
+      // The hook (bars 5 to 8): [beat in the phrase, length in beats, MIDI note].
+      const HOOK = [
+        [0, 0.5, 76], [0.5, 0.5, 76], [1, 0.5, 79], [1.5, 1, 76], [2.5, 0.5, 74], [3, 1, 72],
+        [4, 0.5, 72], [4.5, 0.5, 74], [5, 1, 76], [6, 0.5, 77], [6.5, 0.5, 76], [7, 1, 74],
+        [8, 0.5, 79], [8.5, 0.5, 79], [9, 0.5, 81], [9.5, 1, 79], [10.5, 0.5, 76], [11, 1, 74],
+        [12, 0.5, 74], [12.5, 0.5, 76], [13, 1, 74], [14, 0.5, 71], [14.5, 0.5, 72], [15, 1, 69],
+      ];
 
       function setPlaying(on) {
         record.classList.toggle('playing', on);
@@ -269,32 +285,152 @@
         setPlaying(false);
       }
 
-      button.addEventListener('click', function () {
-        if (ctx) return stop();
+      function play() {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (!AudioCtx) return;
         ctx = new AudioCtx();
-        const now = ctx.currentTime;
+        const t0 = ctx.currentTime + 0.08;
+        const end = t0 + BARS * 4 * BEAT;
+        const tail = 2.2;
+
+        // Mix: everything into a gentle compressor; a little room reverb and an echo on sends.
         const master = ctx.createGain();
-        master.gain.value = 0.18;
-        master.connect(ctx.destination);
-        // A, C sharp, E, G sharp: warm, a little like a sunset.
-        [220, 277.18, 329.63, 415.3, 554.37].forEach(function (f, i) {
+        master.gain.setValueAtTime(0.0001, t0 - 0.05);
+        master.gain.exponentialRampToValueAtTime(0.55, t0 + 0.05);
+        master.gain.setValueAtTime(0.55, end);
+        master.gain.exponentialRampToValueAtTime(0.0001, end + tail);
+        const comp = ctx.createDynamicsCompressor();
+        comp.threshold.value = -18;
+        comp.ratio.value = 3;
+        master.connect(comp).connect(ctx.destination);
+
+        const noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+        const nd = noise.getChannelData(0);
+        for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+
+        const room = ctx.createConvolver();
+        const ir = ctx.createBuffer(2, Math.floor(ctx.sampleRate * 1.6), ctx.sampleRate);
+        for (let c = 0; c < 2; c++) {
+          const d = ir.getChannelData(c);
+          for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3);
+        }
+        room.buffer = ir;
+        const roomOut = ctx.createGain();
+        roomOut.gain.value = 0.35;
+        room.connect(roomOut).connect(master);
+
+        const echo = ctx.createDelay(1);
+        echo.delayTime.value = BEAT * 0.75;
+        const echoBack = ctx.createGain();
+        echoBack.gain.value = 0.32;
+        const echoOut = ctx.createGain();
+        echoOut.gain.value = 0.3;
+        echo.connect(echoBack).connect(echo);
+        echo.connect(echoOut).connect(master);
+
+        function voice(type, f, start, len, level, cutoff, attack, release, sends) {
+          const o = ctx.createOscillator();
+          const filter = ctx.createBiquadFilter();
+          const g = ctx.createGain();
+          o.type = type;
+          o.frequency.value = f;
+          filter.type = 'lowpass';
+          filter.frequency.value = cutoff;
+          g.gain.setValueAtTime(0.0001, start);
+          g.gain.exponentialRampToValueAtTime(level, start + attack);
+          g.gain.setValueAtTime(level, Math.max(start + attack, start + len - release));
+          g.gain.exponentialRampToValueAtTime(0.0001, start + len);
+          o.connect(filter).connect(g).connect(master);
+          if (sends && sends.room) {
+            const r = ctx.createGain();
+            r.gain.value = sends.room;
+            g.connect(r).connect(room);
+          }
+          if (sends && sends.echo) {
+            const e = ctx.createGain();
+            e.gain.value = sends.echo;
+            g.connect(e).connect(echo);
+          }
+          o.start(start);
+          o.stop(start + len + 0.05);
+          return o;
+        }
+
+        function noiseHit(start, len, level, type, freq, roomSend) {
+          const src = ctx.createBufferSource();
+          src.buffer = noise;
+          const filter = ctx.createBiquadFilter();
+          filter.type = type;
+          filter.frequency.value = freq;
+          const g = ctx.createGain();
+          g.gain.setValueAtTime(level, start);
+          g.gain.exponentialRampToValueAtTime(0.0001, start + len);
+          src.connect(filter).connect(g).connect(master);
+          if (roomSend) {
+            const r = ctx.createGain();
+            r.gain.value = roomSend;
+            g.connect(r).connect(room);
+          }
+          src.start(start, Math.random() * 0.5);
+          src.stop(start + len + 0.02);
+        }
+
+        function kick(t) {
           const o = ctx.createOscillator();
           const g = ctx.createGain();
-          o.type = i === 4 ? 'triangle' : 'sine';
-          o.frequency.value = f;
-          const start = now + i * 0.35;
-          g.gain.setValueAtTime(0, start);
-          g.gain.linearRampToValueAtTime(i === 4 ? 0.35 : 0.6, start + 0.25);
-          g.gain.exponentialRampToValueAtTime(0.001, now + 5.5);
+          o.frequency.setValueAtTime(150, t);
+          o.frequency.exponentialRampToValueAtTime(42, t + 0.18);
+          g.gain.setValueAtTime(0.9, t);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
           o.connect(g).connect(master);
-          o.start(start);
-          o.stop(now + 5.6);
-        });
-        stopAt = 5600;
+          o.start(t);
+          o.stop(t + 0.4);
+        }
+
+        // A big, gated snare: a burst of noise held, then cut short, plus a short tone.
+        function snare(t) {
+          noiseHit(t, 0.24, 0.5, 'bandpass', 1900, 0.9);
+          voice('triangle', 185, t, 0.12, 0.35, 2000, 0.002, 0.1);
+        }
+
+        for (let bar = 0; bar < BARS; bar++) {
+          const b = t0 + bar * 4 * BEAT;
+          const k = bar % 4;
+          // Drums: kick on 1 and 3 (and the "and" of 3), snare on 2 and 4, hats on every eighth.
+          [0, 2, 2.5].forEach((beat) => kick(b + beat * BEAT));
+          [1, 3].forEach((beat) => snare(b + beat * BEAT));
+          for (let e = 0; e < 8; e++) noiseHit(b + e * BEAT * 0.5, e % 2 ? 0.09 : 0.04, e % 2 ? 0.14 : 0.09, 'highpass', 7500);
+          // Octave bass on eighths.
+          for (let e = 0; e < 8; e++) {
+            const note = ROOTS[k] + (e % 2 ? 12 : 0);
+            voice('sawtooth', hz(note), b + e * BEAT * 0.5, BEAT * 0.45, 0.22, 700, 0.005, 0.08);
+          }
+          // Warm chords: two detuned saws per note, held for the bar.
+          CHORDS[k].forEach((note) => {
+            [-7, 7].forEach((cents) => {
+              const o = voice('sawtooth', hz(note), b, 4 * BEAT, 0.035, 1600, 0.12, 0.3, { room: 0.6 });
+              o.detune.value = cents;
+            });
+          });
+          // The hook over the last four bars.
+          if (bar >= 4) {
+            HOOK.filter((n) => Math.floor(n[0] / 4) === k).forEach((n) => {
+              const start = b + (n[0] - k * 4) * BEAT;
+              voice('square', hz(n[2]), start, n[1] * BEAT * 0.95, 0.07, 3200, 0.01, 0.06, { room: 0.3, echo: 0.7 });
+            });
+          }
+        }
+        // A last Am chord to land on.
+        [45, 57, 60, 64, 69].forEach((note) => voice('sawtooth', hz(note), end, tail, note < 50 ? 0.12 : 0.04, 1400, 0.02, tail * 0.9, { room: 0.6 }));
+        kick(end);
+
         setPlaying(true);
-        timer = setTimeout(stop, stopAt);
+        timer = setTimeout(stop, (end - ctx.currentTime + tail + 0.2) * 1000);
+      }
+
+      button.addEventListener('click', function () {
+        if (ctx) stop();
+        else play();
       });
     })();
   </script>
