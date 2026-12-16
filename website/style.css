@@ -177,6 +177,8 @@ img, svg { display: block; }
 }
 .demo-caption { margin: 0; font-weight: 700; font-size: 1.02rem; }
 .demo-date { margin: 0.15rem 0 0.8rem; font-size: 0.72rem; color: #b8aec1; }
+.demo-place { display: flex; align-items: center; gap: 0.25rem; margin: 0.3rem 0 0; font-size: 0.72rem; color: #b8aec1; }
+.demo-place svg { width: 0.8rem; height: 0.8rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .demo-row { display: flex; align-items: center; gap: 0.8rem; }
 .demo-play { width: 2.7rem; height: 2.7rem; border-radius: 50%; background: var(--sun); color: #1b1420; display: grid; place-items: center; flex: none; }
 .demo-play svg { width: 1.2rem; height: 1.2rem; }
