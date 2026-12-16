@@ -109,8 +109,10 @@ export const openverse: MusicSource = {
   id: 'openverse',
   name: 'Openverse',
   async search(query, page, signal) {
+    // No words: list songs (Jamendo music) to start from.
+    const words = query.trim();
     const params = new URLSearchParams({
-      q: query,
+      ...(words ? { q: words } : { category: 'music' }),
       license: 'cc0,pdm,by,by-sa',
       page_size: String(PAGE_SIZE),
       page: String(page),

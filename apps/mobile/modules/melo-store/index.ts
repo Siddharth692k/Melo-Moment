@@ -45,6 +45,8 @@ interface MeloStoreNative {
   playClick?(volume: number): void;
   /** Loads the tap sound ahead of the first tap. */
   prepareClick?(): void;
+  /** Copies an AAC sound (e.g. a raw .aac file) into an M4A without re-encoding. False if it isn't AAC. */
+  remuxToM4a?(from: string, to: string): Promise<boolean>;
   /** Every audio file in the media library, each with a category. */
   listAudio?(): Promise<PhoneSong[]>;
   /** Deletes files this app doesn't own, after Android's confirmation dialog. True if allowed. */

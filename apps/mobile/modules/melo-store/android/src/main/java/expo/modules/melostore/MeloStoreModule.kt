@@ -281,6 +281,53 @@ class MeloStoreModule : Module() {
       tapReady = false
     }
 
+    /**
+     * Copies an audio file's AAC sound into an M4A file, without re-encoding. Raw AAC (".aac",
+     * ADTS) has no index, so players can't tell its length or seek in it; in an M4A they can.
+     * Returns false if the sound isn't AAC (nothing is written then).
+     */
+    AsyncFunction("remuxToM4a") { from: String, to: String ->
+      val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
+      val extractor = android.media.MediaExtractor()
+      try {
+        extractor.setDataSource(context, Uri.parse(from), null)
+        var track = -1
+        var format: android.media.MediaFormat? = null
+        for (i in 0 until extractor.trackCount) {
+          val f = extractor.getTrackFormat(i)
+          if (f.getString(android.media.MediaFormat.KEY_MIME) == android.media.MediaFormat.MIMETYPE_AUDIO_AAC) {
+            track = i
+            format = f
+            break
+          }
+        }
+        if (track < 0 || format == null) return@AsyncFunction false
+        extractor.selectTrack(track)
+        val outPath = Uri.parse(to).path ?: to
+        java.io.File(outPath).delete()
+        val muxer = android.media.MediaMuxer(outPath, android.media.MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+        try {
+          val out = muxer.addTrack(format)
+          muxer.start()
+          val buffer = ByteBuffer.allocate(1 shl 18)
+          val info = android.media.MediaCodec.BufferInfo()
+          while (true) {
+            val size = extractor.readSampleData(buffer, 0)
+            if (size < 0) break
+            info.set(0, size, extractor.sampleTime, if (extractor.sampleFlags and android.media.MediaExtractor.SAMPLE_FLAG_SYNC != 0) android.media.MediaCodec.BUFFER_FLAG_KEY_FRAME else 0)
+            muxer.writeSampleData(out, buffer, info)
+            extractor.advance()
+          }
+          muxer.stop()
+        } finally {
+          muxer.release()
+        }
+        true
+      } finally {
+        extractor.release()
+      }
+    }
+
     /** Renames a file this app owns (its folder doesn't change). */
     AsyncFunction("rename") { uri: String, name: String ->
       val n = resolver.update(

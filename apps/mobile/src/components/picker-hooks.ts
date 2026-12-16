@@ -56,14 +56,19 @@ export type FreeSearch =
   | { kind: 'results'; query: string; items: FreeTrack[]; page: number; hasMore: boolean; more: boolean }
   | { kind: 'error'; query: string; message: string };
 
-/** Searches the free music libraries; a newer search cancels the one before it. */
+/**
+ * Searches the free music libraries; a newer search cancels the one before it.
+ * An empty query lists songs to start from. Asking again for what's already shown does nothing.
+ */
 export function useFreeSearch() {
   const [state, setState] = useState<FreeSearch>({ kind: 'idle' });
   const current = useRef<AbortController | null>(null);
+  const shown = useRef<string | null>(null);
 
   function cancel() {
     current.current?.abort();
     current.current = null;
+    shown.current = null;
   }
 
   function clear() {
@@ -71,10 +76,11 @@ export function useFreeSearch() {
     setState({ kind: 'idle' });
   }
 
-  async function search(q: string, page = 1) {
+  async function search(q: string, page = 1, again = false) {
     const text = q.trim();
-    if (!text) return;
+    if (page === 1 && !again && shown.current === text) return;
     cancel();
+    shown.current = text;
     const abort = new AbortController();
     current.current = abort;
     if (page === 1) setState({ kind: 'searching', query: text });
@@ -89,6 +95,7 @@ export function useFreeSearch() {
       });
     } catch (e) {
       if (abort.signal.aborted) return;
+      if (page === 1) shown.current = null;
       const message = e instanceof Error ? e.message : String(e);
       setState((f) => (page > 1 && f.kind === 'results' ? { ...f, more: false, hasMore: false } : { kind: 'error', query: text, message }));
     }

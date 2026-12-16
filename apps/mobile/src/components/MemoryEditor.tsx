@@ -15,7 +15,7 @@ import { PhotoViewer } from './PhotoViewer';
 import { Recorder } from './Recorder';
 import { RangeSlider, Slider } from './Slider';
 import { ChoiceRow, IconButton, PrimaryButton, Text, card } from './ui';
-import { audioMime, probeDurationMs, titleFromFileName } from '@/lib/audio';
+import { openAudio, titleFromFileName } from '@/lib/audio';
 import { formatDuration } from '@/lib/format';
 import { MAX_PHOTOS, type NewTrack } from '@/lib/library';
 import { refreshLibrary } from '@/lib/library-store';
@@ -310,12 +310,13 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
     extra: { artist?: string; credit?: TrackCredit } = {},
   ) {
     {
-      const durationMs = await probeDurationMs(uri);
+      const opened = await openAudio(uri, name, mimeType);
+      const durationMs = opened.durationMs;
       setSong({
-        uri,
+        uri: opened.uri,
         title,
         ...extra,
-        mime: audioMime(name, mimeType),
+        mime: opened.mime,
         durationMs,
         trimStartMs: 0,
         trimEndMs: durationMs,

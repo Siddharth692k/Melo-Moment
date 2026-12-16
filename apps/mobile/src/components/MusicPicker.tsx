@@ -77,7 +77,7 @@ export function MusicPicker({
   const [freeQuery, setFreeQuery] = useState('');
   const [tab, setTab] = useState<TabKey | null>(null);
   const { previewing, toggle: preview, stop: stopPreview } = usePreview();
-  const { state: free, search, clear: clearFree, cancel: cancelFree } = useFreeSearch();
+  const { state: free, search, cancel: cancelFree } = useFreeSearch();
 
   useEffect(() => {
     if (!visible) return;
@@ -133,23 +133,31 @@ export function MusicPicker({
     setTab(key);
   }
 
-  function searchFree(q: string, page = 1) {
+  function searchFree(q: string, page = 1, again = false) {
     if (page === 1) stopPreview();
-    return search(q, page);
+    return search(q, page, again);
   }
+
+  // Free music: songs show as soon as the tab opens, and typing searches once you pause
+  // (450 ms), not on every letter. Clearing the box goes back to the songs.
+  const onFree = visible && activeKey === 'free';
+  useEffect(() => {
+    if (!onFree) return;
+    const words = freeQuery.trim();
+    const timer = setTimeout(() => void searchFree(words), words ? 450 : 0);
+    return () => clearTimeout(timer);
+    // searchFree is a plain function; the search itself skips what's already shown.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onFree, freeQuery]);
 
   function pickFree(item: FreeTrack) {
     stopPreview();
     onPickFree(item);
   }
 
-  /** Typing in Free music's search; clearing it goes back to the suggestions. */
+  /** Typing in Free music's search (the search runs once typing pauses). */
   function changeFreeQuery(t: string) {
     setFreeQuery(t);
-    if (!t.trim()) {
-      stopPreview();
-      clearFree();
-    }
   }
 
   function close() {
@@ -184,37 +192,29 @@ export function MusicPicker({
           onSubmit={() => void searchFree(freeQuery)}
         />
 
-        {free.kind === 'idle' && (
-          <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.lg }} keyboardShouldPersistTaps="handled">
-            <Text muted>
-              Songs and sounds you’re free to use, from Jamendo, Freesound and Wikimedia Commons. The artist is credited on the memory.
-            </Text>
-            <View style={styles.suggestions}>
-              {SUGGESTIONS.map((s) => (
-                <Pressable
-                  key={s}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Search ${s}`}
-                  onPress={() => {
-                    setFreeQuery(s);
-                    void searchFree(s);
-                  }}
-                  style={[styles.tab, chip(false)]}
-                >
-                  <Text variant="label">{s}</Text>
-                </Pressable>
-              ))}
-            </View>
+        {!freeQuery.trim() && (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={styles.tabsScroll} contentContainerStyle={styles.tabs}>
+            {SUGGESTIONS.map((s) => (
+              <Pressable
+                key={s}
+                accessibilityRole="button"
+                accessibilityLabel={`Search ${s}`}
+                onPress={() => setFreeQuery(s)}
+                style={[styles.tab, chip(false)]}
+              >
+                <Text variant="label">{s}</Text>
+              </Pressable>
+            ))}
           </ScrollView>
         )}
 
-        {free.kind === 'searching' && (
+        {(free.kind === 'idle' || free.kind === 'searching') && (
           <View style={styles.center}>
             <ActivityIndicator color={colors.accentText} />
           </View>
         )}
 
-        {free.kind === 'error' && <Message title="Couldn’t search" body={free.message} action={{ label: 'Try again', onPress: () => void searchFree(free.query) }} />}
+        {free.kind === 'error' && <Message title="Couldn’t search" body={free.message} action={{ label: 'Try again', onPress: () => void searchFree(free.query, 1, true) }} />}
 
         {free.kind === 'results' && (
           <FlatList
@@ -226,7 +226,18 @@ export function MusicPicker({
             onEndReached={() => {
               if (free.hasMore && !free.more) void searchFree(free.query, free.page + 1);
             }}
-            ListEmptyComponent={<Text muted style={[styles.centerText, { padding: space.xl }]}>{`Nothing found for “${free.query}”. Try another word.`}</Text>}
+            ListHeaderComponent={
+              free.query ? undefined : (
+                <Text variant="caption" muted style={{ paddingHorizontal: space.lg, paddingBottom: space.sm }}>
+                  Songs and sounds you’re free to use, from Jamendo, Freesound and Wikimedia Commons. The artist is credited on the memory.
+                </Text>
+              )
+            }
+            ListEmptyComponent={
+              <Text muted style={[styles.centerText, { padding: space.xl }]}>
+                {free.query ? `Nothing found for “${free.query}”. Try another word.` : 'No songs to show right now. Try a search.'}
+              </Text>
+            }
             ListFooterComponent={
               free.more ? (
                 <ActivityIndicator color={colors.accentText} style={{ padding: space.lg }} />
@@ -434,7 +445,6 @@ const styles = StyleSheet.create({
   tabsScroll: { flexGrow: 0, flexShrink: 0, marginBottom: space.sm },
   tabs: { gap: space.sm, paddingHorizontal: space.lg, paddingVertical: 2, alignItems: 'center' },
   tab: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingHorizontal: space.md, minHeight: 40, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth },
-  suggestions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   search: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginHorizontal: space.lg, marginBottom: space.sm, paddingHorizontal: space.md, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   centerText: { textAlign: 'center' },
