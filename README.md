@@ -27,13 +27,15 @@ Add the song that belongs to a moment, or record a voice, and every time you ope
 ## It’s yours
 
 - **Completely free.** No ads, no subscription, no paid features.
-- **Completely private.** No account and no tracking. Your memories stay on your phone, or in your own Google Drive if you turn on backup. Free music search sends only the words you search for.
+- **Completely private.** No account and no tracking. Your memories stay on your phone, or in your own Google Drive if you turn on backup. Free music search and place suggestions send only the words you type.
 - **Open source.** Every line of code is here, under the MIT licence.
 - **Found a bug?** Please [open an issue](https://github.com/Siddharth692k/Melo-Moment/issues). Ideas are welcome too.
 
 ## Features
 
 - A photo (or several, as slides) with a song, trimmed to the part you love
+- **Edit your photos:** crop to any shape, rotate and flip; ten filters with brightness, contrast, warmth and more; text in six fonts with text and box colours, and emoji you can move, pinch and turn, like on Instagram
+- **Where it happened:** add a place by typing it, picking a suggestion, or using your location. Only the place name is saved, never your position
 - Pick a song from your phone (MP3, M4A, AAC, WAV and more), with your audio in tabs: songs, recordings, WhatsApp, podcasts, ringtones and more, each with search and a preview
 - **Free music:** search openly licensed songs and sounds from Jamendo, Freesound and Wikimedia Commons (through [Openverse](https://openverse.org)). The artist and licence are saved in the memory and shown on the player
 - Your voice on top: record a voice note and the song gets quieter while you speak

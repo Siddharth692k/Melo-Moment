@@ -20,6 +20,7 @@ import {
 } from '@melo/core';
 import * as Crypto from 'expo-crypto';
 import { Directory, File, Paths } from 'expo-file-system';
+import Constants from 'expo-constants';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { Platform } from 'react-native';
 import { audioExtension } from './audio';
@@ -27,7 +28,8 @@ import { backend, filesBackend, mediaStoreBackend, type Backend, type StoredFile
 import { playbackCacheDir } from './storage-paths';
 
 export const IS_SUPPORTED = Platform.OS !== 'web';
-const APP_VERSION = '0.1.0';
+/** Recorded in each memory, from app.json. */
+const APP_VERSION = Constants.expoConfig?.version ?? 'unknown';
 
 export interface Memory extends MemorySummary {
   id: string;
