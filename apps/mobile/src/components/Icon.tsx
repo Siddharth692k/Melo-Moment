@@ -29,7 +29,10 @@ export type IconName =
   | 'rotate'
   | 'flip'
   | 'reset'
-  | 'filter';
+  | 'filter'
+  | 'text'
+  | 'emoji'
+  | 'dropper';
 
 interface Props {
   name: IconName;
@@ -129,6 +132,14 @@ export function Icon({ name, size = 24, color }: Props) {
           <Circle cx={12} cy={14.5} r={5} {...stroke} />
         </>
       )}
+      {name === 'text' && <Path d="M4 18.5L8.5 6l4.5 12.5M5.6 14h5.8M15.5 11.5h4.5M17.75 9v9.5" {...stroke} />}
+      {name === 'emoji' && (
+        <>
+          <Circle cx={12} cy={12} r={8.5} {...stroke} />
+          <Path d="M8.5 14a4 4 0 0 0 7 0M9.5 9.75v.5M14.5 9.75v.5" {...stroke} />
+        </>
+      )}
+      {name === 'dropper' && <Path d="M14.5 5.5l4 4M13 7l4 4-8.5 8.5H4.5v-4zM16.5 3.5a2.1 2.1 0 0 1 3 3l-1.5 1.5-3-3z" {...stroke} />}
       {name === 'reset' && <Path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4v4h4" {...stroke} />}
       {name === 'chevron' && <Path d="M9.5 6l6 6-6 6" {...stroke} />}
       {name === 'trash' && <Path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12M10.5 11v5M13.5 11v5" {...stroke} />}

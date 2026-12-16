@@ -4,7 +4,7 @@ import { Image } from 'expo-image';
 import { Directory, File, FileMode, Paths } from 'expo-file-system';
 import { ImageManipulator, SaveFormat, type ImageRef } from 'expo-image-manipulator';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { ActivityIndicator, Modal, ScrollView, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { GestureDetector, GestureHandlerRootView, usePanGesture, usePinchGesture, useSimultaneousGestures } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
@@ -17,17 +17,19 @@ import { Text } from './ui';
 import { useTheme } from '@/theme/theme';
 import { Slider } from './Slider';
 import { ADJUSTMENTS, FILTERS, PLAIN_LOOK, isPlain, lookMatrix, vignetteAlpha, type AdjustKey, type Look } from '@/lib/photo-filters';
+import { drawOnPhoto, layOut, newEmoji, newText, type Overlay } from '@/lib/photo-overlays';
+import { EmojiPanel, PhotoLayers, TextComposer, TextStage, VIGNETTE_STOPS, fitPhoto, useLaidOut } from './PhotoText';
 import {
   Canvas,
   ColorMatrix,
   ImageFormat,
-  RadialGradient,
-  Rect,
   Image as SkiaImage,
   Skia,
   TileMode,
+  useFonts,
   useImage,
   vec,
+  type SkTypefaceFontProvider,
 } from '@shopify/react-native-skia';
 
 /** Longest side of a saved photo; bigger photos are scaled down when they are edited. */
@@ -42,8 +44,6 @@ const STAGE_PAD = 24;
 const HANDLE = 44;
 /** Filter thumbnail size. */
 const THUMB = 60;
-/** Where the vignette starts darkening, and where it is darkest. */
-const VIGNETTE_STOPS = [0.45, 1];
 
 type Box = { x: number; y: number; w: number; h: number };
 type HandleKind = 'tl' | 'tr' | 'bl' | 'br' | 't' | 'b' | 'l' | 'r';
@@ -71,28 +71,54 @@ interface Loaded {
 }
 
 /**
- * Full-screen photo editor: crop (free or a fixed shape), rotate and flip; filters and adjustments.
+ * Full-screen photo editor: crop (free or a fixed shape), rotate and flip; filters and adjustments;
+ * text and emoji.
  * Done saves a new JPEG and hands it back; the original file is left as it was.
  */
 export function PhotoEditor({ photo, onDone, onClose }: { photo: PickedPhoto | null; onDone(edited: PickedPhoto): void; onClose(): void }) {
+  // The editor decides what Back does (close the composer, ask before discarding...).
+  const back = useRef<(() => void) | null>(null);
   return (
-    <Modal visible={photo !== null} animationType="slide" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
+    <Modal
+      visible={photo !== null}
+      animationType="slide"
+      onRequestClose={() => (back.current ? back.current() : onClose())}
+      statusBarTranslucent
+      navigationBarTranslucent
+    >
       {/* Modals render outside the app's root view, so they need their own gesture root. */}
       <GestureHandlerRootView style={styles.fill}>
         <StatusBar style="light" />
-        {photo && <EditorBody key={photo.uri} photo={photo} onDone={onDone} onClose={onClose} />}
+        {photo && <EditorBody key={photo.uri} photo={photo} onDone={onDone} onClose={onClose} back={back} />}
       </GestureHandlerRootView>
     </Modal>
   );
 }
 
-function EditorBody({ photo, onDone, onClose }: { photo: PickedPhoto; onDone(edited: PickedPhoto): void; onClose(): void }) {
+type Tab = 'crop' | 'filters' | 'text';
+const TABS: { key: Tab; label: string; icon: IconName }[] = [
+  { key: 'crop', label: 'Crop', icon: 'crop' },
+  { key: 'filters', label: 'Filters', icon: 'filter' },
+  { key: 'text', label: 'Text', icon: 'text' },
+];
+
+function EditorBody({
+  photo,
+  onDone,
+  onClose,
+  back,
+}: {
+  photo: PickedPhoto;
+  onDone(edited: PickedPhoto): void;
+  onClose(): void;
+  back: RefObject<(() => void) | null>;
+}) {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [tab, setTab] = useState<'crop' | 'filters'>('crop');
+  const [tab, setTab] = useState<Tab>('crop');
   /** Clockwise turn applied first, then a left-right mirror (as seen on screen). */
   const [rotation, setRotation] = useState(0);
   const [mirrored, setMirrored] = useState(false);
@@ -102,6 +128,13 @@ function EditorBody({ photo, onDone, onClose }: { photo: PickedPhoto; onDone(edi
   const [look, setLook] = useState<Look>(PLAIN_LOOK);
   /** The cropped screen copy the Filters tab shows. */
   const [filterBase, setFilterBase] = useState<{ uri: string; width: number; height: number } | null>(null);
+  const [overlays, setOverlays] = useState<Overlay[]>([]);
+  /** The text being typed or restyled (new or existing). */
+  const [composing, setComposing] = useState<Overlay | null>(null);
+  const [emojiOpen, setEmojiOpen] = useState(false);
+  /** Picking a colour from the photo for this text (its letters or its box). */
+  const [picking, setPicking] = useState<{ item: Overlay; target: 'text' | 'box' } | null>(null);
+  const fonts = useFonts({ Onest: [require('../../assets/fonts/Onest_700Bold.ttf')] });
 
   // Decode once at the saving size, plus a small copy for the screen.
   useEffect(() => {
@@ -207,12 +240,14 @@ function EditorBody({ photo, onDone, onClose }: { photo: PickedPhoto; onDone(edi
   }
 
   const shapeChanged = () => rotation !== 0 || mirrored || (loaded !== null && cropPixels(imgW, imgH) !== null);
-  const changed = () => shapeChanged() || !isPlain(look);
+  const changed = () => shapeChanged() || !isPlain(look) || overlays.length > 0;
 
-  async function showTab(next: 'crop' | 'filters') {
+  async function showTab(next: Tab) {
     if (next === tab || !loaded) return;
+    const fromCrop = tab === 'crop';
     setTab(next);
-    if (next === 'filters') {
+    // The Filters and Text tabs show the cropped photo: make it when leaving the Crop tab.
+    if (next !== 'crop' && (fromCrop || !filterBase)) {
       setFilterBase(null);
       try {
         const base = await cropped(loaded.small, 0.9);
@@ -223,6 +258,47 @@ function EditorBody({ photo, onDone, onClose }: { photo: PickedPhoto; onDone(edi
       }
     }
   }
+
+  function finishText(item: Overlay) {
+    setComposing(null);
+    const text = item.text.replace(/\s+$/, '');
+    setOverlays((list) => {
+      if (!text.trim()) return list.filter((o) => o.id !== item.id);
+      const next = { ...item, text };
+      return list.some((o) => o.id === item.id) ? list.map((o) => (o.id === item.id ? next : o)) : [...list, next];
+    });
+  }
+
+  function pickColour(item: Overlay, target: 'text' | 'box') {
+    setComposing(null);
+    setPicking({ item, target });
+  }
+
+  function colourPicked(colour: string) {
+    if (!picking) return;
+    const { item, target } = picking;
+    setPicking(null);
+    setComposing(target === 'text' ? { ...item, color: colour } : { ...item, bgColor: colour });
+  }
+
+  function addEmoji(emoji: string) {
+    setEmojiOpen(false);
+    // A little off centre each time, so several emoji don't land on top of each other.
+    const nudge = (overlays.length % 5) * 0.04;
+    setOverlays((list) => [...list, { ...newEmoji(emoji), x: 0.5 + nudge, y: 0.5 + nudge }]);
+  }
+
+  // Back: leave the composer or a panel first, then ask before throwing edits away.
+  useEffect(() => {
+    back.current = () => {
+      if (picking) {
+        setComposing(picking.item);
+        setPicking(null);
+      } else if (composing) setComposing(null);
+      else if (emojiOpen) setEmojiOpen(false);
+      else cancel();
+    };
+  });
 
   function cancel() {
     if (!changed()) return onClose();
@@ -237,10 +313,10 @@ function EditorBody({ photo, onDone, onClose }: { photo: PickedPhoto; onDone(edi
     if (!changed()) return onClose();
     setSaving(true);
     try {
-      const plain = isPlain(look);
-      // With a filter still to come, keep this step near lossless.
+      const plain = isPlain(look) && overlays.length === 0;
+      // With drawing still to come, keep this step near lossless.
       let saved = await cropped(loaded.full, plain ? 0.92 : 1);
-      if (!plain) saved = await applyLook(saved.uri, saved.width, saved.height, look);
+      if (!plain) saved = await drawFinal(saved.uri, saved.width, saved.height, look, overlays, fonts);
       onDone({
         uri: saved.uri,
         mimeType: 'image/jpeg',
@@ -291,8 +367,28 @@ function EditorBody({ photo, onDone, onClose }: { photo: PickedPhoto; onDone(edi
             <CropFrame frame={frame} boxW={boxW} boxH={boxH} ratio={ratio} />
           </View>
         )}
-        {tab === 'filters' && filterBase && stage.w > 0 && <FilteredPreview base={filterBase} look={look} stageW={stage.w} stageH={stage.h} />}
-        {(!loaded || saving || (tab === 'filters' && !filterBase)) && !failed && (
+        {tab === 'filters' && filterBase && stage.w > 0 && (
+          <FilteredPreview base={filterBase} look={look} items={overlays} fonts={fonts} stageW={stage.w} stageH={stage.h} />
+        )}
+        {tab === 'text' && filterBase && stage.w > 0 && (
+          <TextStage
+            base={filterBase}
+            look={look}
+            items={overlays}
+            fonts={fonts}
+            stageW={stage.w}
+            stageH={stage.h}
+            picking={picking !== null}
+            onMove={(id, place) => setOverlays((list) => list.map((o) => (o.id === id ? { ...o, ...place } : o)))}
+            onRemove={(id) => setOverlays((list) => list.filter((o) => o.id !== id))}
+            onEdit={(id) => {
+              const item = overlays.find((o) => o.id === id);
+              if (item?.kind === 'text') setComposing(item);
+            }}
+            onPicked={colourPicked}
+          />
+        )}
+        {(!loaded || saving || (tab !== 'crop' && !filterBase)) && !failed && (
           <ActivityIndicator color="#fff" size="large" style={StyleSheet.absoluteFill} />
         )}
         {failed && <Text style={[styles.white, { textAlign: 'center', paddingHorizontal: space.xl }]}>{failed}</Text>}
@@ -311,38 +407,68 @@ function EditorBody({ photo, onDone, onClose }: { photo: PickedPhoto; onDone(edi
             ))}
           </ScrollView>
         </View>
-      ) : (
+      ) : tab === 'filters' ? (
         <FiltersPanel base={filterBase} look={look} onLook={setLook} onReset={reset} />
+      ) : (
+        <View style={styles.panel}>
+          <View style={styles.tools}>
+            <ToolButton icon="text" label="Add text" onPress={() => setComposing(newText(''))} disabled={!filterBase} />
+            <ToolButton icon="emoji" label="Emoji" onPress={() => setEmojiOpen(true)} disabled={!filterBase} />
+          </View>
+          <Text variant="caption" style={styles.hint}>
+            {picking
+              ? 'Tap the photo to pick a colour.'
+              : overlays.length
+                ? 'Drag to move, pinch to resize, twist to turn. Tap text to change it; drag onto the bin to remove.'
+                : 'Add words or emoji, then place them on the photo.'}
+          </Text>
+        </View>
       )}
 
       <View style={styles.tabs}>
-        {(['crop', 'filters'] as const).map((t) => (
+        {TABS.map((t) => (
           <Pressable
-            key={t}
+            key={t.key}
             accessibilityRole="tab"
-            accessibilityState={{ selected: tab === t }}
+            accessibilityState={{ selected: tab === t.key }}
             disabled={!loaded || saving}
-            onPress={() => void showTab(t)}
+            onPress={() => void showTab(t.key)}
             style={styles.tab}
           >
-            <Icon name={t === 'crop' ? 'crop' : 'filter'} size={20} color={tab === t ? colors.primary : '#ffffffb3'} />
-            <Text variant="caption" style={{ color: tab === t ? colors.primary : '#ffffffb3', fontWeight: tab === t ? '700' : '400' }}>
-              {t === 'crop' ? 'Crop' : 'Filters'}
+            <Icon name={t.icon} size={20} color={tab === t.key ? colors.primary : '#ffffffb3'} />
+            <Text variant="caption" style={{ color: tab === t.key ? colors.primary : '#ffffffb3', fontWeight: tab === t.key ? '700' : '400' }}>
+              {t.label}
             </Text>
           </Pressable>
         ))}
       </View>
+
+      {composing && <TextComposer key={composing.id} item={composing} onDone={finishText} onPickColour={pickColour} />}
+      {emojiOpen && <EmojiPanel onPick={addEmoji} onClose={() => setEmojiOpen(false)} />}
     </View>
   );
 }
 
 /** The cropped photo with the look applied, live. Press and hold to see it without. */
-function FilteredPreview({ base, look, stageW, stageH }: { base: { uri: string; width: number; height: number }; look: Look; stageW: number; stageH: number }) {
+function FilteredPreview({
+  base,
+  look,
+  items,
+  fonts,
+  stageW,
+  stageH,
+}: {
+  base: { uri: string; width: number; height: number };
+  look: Look;
+  items: Overlay[];
+  fonts: SkTypefaceFontProvider | null;
+  stageW: number;
+  stageH: number;
+}) {
   const image = useImage(base.uri);
+  const laid = useLaidOut(items, fonts);
   const [comparing, setComparing] = useState(false);
-  const k = Math.min((stageW - STAGE_PAD * 2) / base.width, (stageH - STAGE_PAD * 2) / base.height);
-  const w = Math.max(1, base.width * k);
-  const h = Math.max(1, base.height * k);
+  const { w, h } = fitPhoto(base, stageW, stageH);
   const shown = comparing ? PLAIN_LOOK : look;
   if (!image) return null;
   return (
@@ -354,21 +480,9 @@ function FilteredPreview({ base, look, stageW, stageH }: { base: { uri: string; 
       onPressOut={() => setComparing(false)}
     >
       <Canvas style={{ width: w, height: h }}>
-        <SkiaImage image={image} x={0} y={0} width={w} height={h} fit="fill">
-          <ColorMatrix matrix={lookMatrix(shown)} />
-        </SkiaImage>
-        <Vignette width={w} height={h} alpha={vignetteAlpha(shown)} />
+        <PhotoLayers image={image} look={shown} items={comparing ? [] : items} laid={laid} live={null} w={w} h={h} />
       </Canvas>
     </Pressable>
-  );
-}
-
-function Vignette({ width, height, alpha }: { width: number; height: number; alpha: number }) {
-  if (alpha <= 0) return null;
-  return (
-    <Rect x={0} y={0} width={width} height={height}>
-      <RadialGradient c={vec(width / 2, height / 2)} r={Math.hypot(width, height) / 2} colors={['#00000000', `rgba(0,0,0,${alpha})`]} positions={VIGNETTE_STOPS} />
-    </Rect>
   );
 }
 
@@ -487,8 +601,8 @@ function Chip({ label, a11y, on, onPress }: { label: string; a11y?: string; on: 
   );
 }
 
-/** Draws the look onto the full-size photo and saves it as a new JPEG. */
-async function applyLook(uri: string, width: number, height: number, look: Look) {
+/** Draws the look, text and emoji onto the full-size photo and saves it as a new JPEG. */
+async function drawFinal(uri: string, width: number, height: number, look: Look, overlays: Overlay[], fonts: SkTypefaceFontProvider | null) {
   const data = await Skia.Data.fromURI(uri);
   const image = Skia.Image.MakeImageFromEncoded(data);
   if (!image) throw new Error('Could not read the cropped photo');
@@ -496,7 +610,7 @@ async function applyLook(uri: string, width: number, height: number, look: Look)
   if (!surface) throw new Error('Could not make a drawing surface');
   const canvas = surface.getCanvas();
   const paint = Skia.Paint();
-  paint.setColorFilter(Skia.ColorFilter.MakeMatrix(lookMatrix(look)));
+  if (!isPlain(look)) paint.setColorFilter(Skia.ColorFilter.MakeMatrix(lookMatrix(look)));
   canvas.drawImage(image, 0, 0, paint);
   const alpha = vignetteAlpha(look);
   if (alpha > 0) {
@@ -512,6 +626,7 @@ async function applyLook(uri: string, width: number, height: number, look: Look)
     );
     canvas.drawRect(Skia.XYWHRect(0, 0, width, height), shade);
   }
+  for (const o of overlays) drawOnPhoto(canvas, o, layOut(o, fonts), width, height);
   surface.flush();
   // Skia's own JPEG files can't always be read back on Android, so it hands over a
   // lossless PNG and the image manipulator (which writes every other edit) makes the JPEG.
@@ -775,6 +890,7 @@ const styles = StyleSheet.create({
   mark: { position: 'absolute' },
   panel: { minHeight: 150, justifyContent: 'flex-end' },
   tools: { flexDirection: 'row', justifyContent: 'center', gap: space.xl, paddingTop: space.md },
+  hint: { color: '#ffffffb3', textAlign: 'center', paddingHorizontal: space.xl, paddingVertical: space.md },
   tabs: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#ffffff33' },
   tab: { flex: 1, alignItems: 'center', gap: 2, paddingVertical: space.sm },
   modeRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg, paddingTop: space.sm },
