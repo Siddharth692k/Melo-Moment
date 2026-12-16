@@ -11,6 +11,7 @@ import { showDialog } from './Dialog';
 import { CollectionPicker } from './CollectionPicker';
 import { Icon } from './Icon';
 import { MusicPicker } from './MusicPicker';
+import { PhotoEditor } from './PhotoEditor';
 import { PhotoViewer } from './PhotoViewer';
 import { Recorder } from './Recorder';
 import { RangeSlider, Slider } from './Slider';
@@ -35,6 +36,8 @@ export interface PickedPhoto {
   width: number;
   height: number;
   name: string;
+  /** Set once the photo has been edited: the original's "date taken" (the edited copy has none). */
+  takenAt?: string | null;
 }
 
 export interface SongChoice {
@@ -161,6 +164,8 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [viewing, setViewing] = useState(false);
+  /** The photo open in the photo editor. */
+  const [editingPhoto, setEditingPhoto] = useState<number | null>(null);
   const [sheet, setSheet] = useState<'collection' | 'recorder' | 'recordings' | 'music' | null>(null);
 
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -234,6 +239,12 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
       return next;
     });
     setCurrent(j);
+  }
+
+  /** Swaps in the edited copy of a photo. */
+  function photoEdited(i: number, edited: PickedPhoto) {
+    setPhotos((list) => list.map((p, k) => (k === i ? edited : p)));
+    setEditingPhoto(null);
   }
 
   function makeCover(i: number) {
@@ -438,18 +449,27 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
                 </Pressable>
               )}
             </ScrollView>
-            {photos.length > 1 ? (
-              <View style={styles.photoActions}>
-                <PhotoAction label="Earlier" icon="back" disabled={current === 0} onPress={() => movePhoto(current, -1)} />
-                <PhotoAction label="Later" icon="chevron" disabled={current === photos.length - 1} onPress={() => movePhoto(current, 1)} />
-                <PhotoAction label="Make cover" icon="photo" disabled={current === 0} onPress={() => makeCover(current)} />
-                <PhotoAction label="Remove" icon="trash" onPress={() => removePhoto(current)} />
-              </View>
-            ) : (
+            <View style={styles.photoActions}>
+              <PhotoAction label="Edit" icon="crop" onPress={() => setEditingPhoto(current)} />
+              {photos.length > 1 && (
+                <>
+                  <PhotoAction label="Earlier" icon="back" disabled={current === 0} onPress={() => movePhoto(current, -1)} />
+                  <PhotoAction label="Later" icon="chevron" disabled={current === photos.length - 1} onPress={() => movePhoto(current, 1)} />
+                  <PhotoAction label="Make cover" icon="photo" disabled={current === 0} onPress={() => makeCover(current)} />
+                  <PhotoAction label="Remove" icon="trash" onPress={() => removePhoto(current)} />
+                </>
+              )}
+            </View>
+            {photos.length === 1 && (
               <Text variant="caption" muted>
                 Add more photos to make a slideshow; they change along with the music.
               </Text>
             )}
+            <PhotoEditor
+              photo={editingPhoto !== null ? (photos[editingPhoto] ?? null) : null}
+              onDone={(edited) => editingPhoto !== null && photoEdited(editingPhoto, edited)}
+              onClose={() => setEditingPhoto(null)}
+            />
           </View>
         ) : (
           <ChoiceRow icon="photo" title="Choose photos" detail="From your gallery · one or more" accent={colors.accentText} onPress={addPhotos} />
@@ -681,7 +701,7 @@ function SavedRecordings({ visible, onClose, onPick }: { visible: boolean; onClo
   );
 }
 
-function PhotoAction({ label, icon, disabled, onPress }: { label: string; icon: 'back' | 'chevron' | 'photo' | 'trash'; disabled?: boolean; onPress(): void }) {
+function PhotoAction({ label, icon, disabled, onPress }: { label: string; icon: 'back' | 'chevron' | 'photo' | 'trash' | 'crop'; disabled?: boolean; onPress(): void }) {
   const { colors } = useTheme();
   const tint = icon === 'trash' ? colors.alert : colors.text;
   return (

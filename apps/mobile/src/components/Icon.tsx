@@ -24,7 +24,11 @@ export type IconName =
   | 'expand'
   | 'share'
   | 'fingerprint'
-  | 'sound';
+  | 'sound'
+  | 'crop'
+  | 'rotate'
+  | 'flip'
+  | 'reset';
 
 interface Props {
   name: IconName;
@@ -109,6 +113,15 @@ export function Icon({ name, size = 24, color }: Props) {
           <Path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" {...stroke} />
         </>
       )}
+      {name === 'crop' && <Path d="M7 3v12.5a1.5 1.5 0 0 0 1.5 1.5H21M3 7h12.5A1.5 1.5 0 0 1 17 8.5V21" {...stroke} />}
+      {name === 'rotate' && (
+        <>
+          <Rect x={9.5} y={9.5} width={10} height={10} rx={1.5} {...stroke} />
+          <Path d="M4.5 13A8 8 0 0 1 12.5 5H15M12.5 2.5L15 5l-2.5 2.5" {...stroke} />
+        </>
+      )}
+      {name === 'flip' && <Path d="M12 3v18M9 6.5L3.5 17.5H9zM15 6.5l5.5 11H15z" {...stroke} />}
+      {name === 'reset' && <Path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4v4h4" {...stroke} />}
       {name === 'chevron' && <Path d="M9.5 6l6 6-6 6" {...stroke} />}
       {name === 'trash' && <Path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12M10.5 11v5M13.5 11v5" {...stroke} />}
       {name === 'settings' && (

@@ -153,7 +153,8 @@ export interface NewTrack {
 }
 
 export interface NewMemoryInput {
-  photo: { uri: string; mimeType?: string | null };
+  /** takenAt: the original's date when the photo was edited (undefined = read it from the photo). */
+  photo: { uri: string; mimeType?: string | null; takenAt?: string | null };
   /** A song, a voice note, or both. */
   tracks: NewTrack[];
   caption: string;
@@ -206,7 +207,7 @@ export async function buildNewMemory(input: NewMemoryInput): Promise<{ bytes: Ui
     manifest: {
       id,
       createdAt: now.toISOString(),
-      takenAt: readDateTaken(image),
+      takenAt: input.photo.takenAt !== undefined ? input.photo.takenAt : readDateTaken(image),
       caption: input.caption.trim(),
       // The folder is the source of truth; this is a hint for rebuilding and for other apps.
       collection: input.folder ? { id: input.folder, name: input.folder } : null,
@@ -266,7 +267,7 @@ export async function buildUpdatedMemory(memory: Memory, input: EditMemoryInput)
       ...kept,
       caption: input.caption.trim(),
       updatedAt: new Date().toISOString(),
-      takenAt: input.photoChanged ? readDateTaken(image) : kept.takenAt,
+      takenAt: !input.photoChanged ? kept.takenAt : input.photo.takenAt !== undefined ? input.photo.takenAt : readDateTaken(image),
       collection: input.folder ? { id: input.folder, name: input.folder } : null,
       app: { name: 'Melo Moment', version: APP_VERSION, platform: Platform.OS },
       tracks,
