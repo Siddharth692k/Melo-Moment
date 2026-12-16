@@ -13,3 +13,10 @@ android {
     versionName "0.1.0"
   }
 }
+
+dependencies {
+  // MP4 export (Share as video). Same Media3 version as expo-audio uses.
+  implementation "androidx.media3:media3-transformer:1.9.1"
+  implementation "androidx.media3:media3-effect:1.9.1"
+  implementation "androidx.media3:media3-common:1.9.1"
+}

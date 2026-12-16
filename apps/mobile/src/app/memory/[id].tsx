@@ -28,8 +28,7 @@ import { deleteMemory, extractPhoto, extractTrack, moveMemory, photoIds, saveOpe
 import { findMemory, forgetOpened, memoryIn, refreshLibrary, stillLocked, toggleFavorite, useLibrary } from '@/lib/library-store';
 import { deleteLockedItem, isUnlocked, lockForCollection, lockMemory, moveLockedItem, removeLock } from '@/lib/vault';
 import { useMixPlayer, type MixTrack } from '@/lib/mix-player';
-import { loadSettings, saveSettings } from '@/lib/settings';
-import { shareMemory } from '@/lib/share';
+import { shareWithChoice } from '@/components/ShareMemory';
 import { centredInset } from '@/theme/layout';
 import { playerColors as c } from '@/theme/theme';
 
@@ -248,8 +247,7 @@ export default function Player() {
   }
 
   function share() {
-    const go = () =>
-      shareMemory(memory!).catch((e) => showDialog('Couldn’t share', e instanceof Error ? e.message : String(e)));
+    const go = () => shareWithChoice(memory!);
     if (locked) {
       showDialog(
         'Share a locked memory?',
@@ -257,21 +255,6 @@ export default function Player() {
         [
           { text: 'Cancel', style: 'cancel' },
           { text: 'Share', onPress: () => setGuard({ lockId: locked.lockId, title: 'Confirm to share', run: go }) },
-        ],
-      );
-    } else if (!loadSettings().shareTipSeen) {
-      showDialog(
-        'Keep the song when sharing',
-        'Saving to Drive, emailing, or sending as a document (in WhatsApp: Document) keeps the song inside the photo. Sending it as a photo, like WhatsApp photos or Instagram, removes the song.',
-        [
-          { text: 'Cancel', style: 'cancel' },
-          {
-            text: 'Share',
-            onPress: () => {
-              saveSettings({ ...loadSettings(), shareTipSeen: true });
-              go();
-            },
-          },
         ],
       );
     } else {

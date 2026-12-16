@@ -12,7 +12,7 @@ import { memoryTitle } from './MemoryTile';
 import type { Collection } from '@/lib/collections';
 import { deleteMemory, moveMemory, type Memory } from '@/lib/library';
 import { refreshLibrary, toggleFavorite, useLibrary } from '@/lib/library-store';
-import { shareMemory } from '@/lib/share';
+import { shareWithChoice } from './ShareMemory';
 import { lockForCollection, lockMemory, isUnlocked } from '@/lib/vault';
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -34,7 +34,7 @@ export function useMemoryMenu() {
         {
           text: 'Share',
           onPress: () => {
-            shareMemory(m).catch((e) => showDialog('Couldn’t share', errorText(e)));
+            shareWithChoice(m);
           },
         },
         { text: 'Move to…', onPress: () => setMoving(m) },

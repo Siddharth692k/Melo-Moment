@@ -47,6 +47,11 @@ interface MeloStoreNative {
   prepareClick?(): void;
   /** Copies an AAC sound (e.g. a raw .aac file) into an M4A without re-encoding. False if it isn't AAC. */
   remuxToM4a?(from: string, to: string): Promise<boolean>;
+  /** Makes an MP4 of a memory; `spec` is JSON (see VideoExporter.kt). Resolves with the file path. */
+  exportVideo?(spec: string): Promise<string>;
+  /** Stops the video being made (exportVideo then rejects with "cancelled"). */
+  cancelVideo?(): void;
+  addListener?(event: 'onVideoProgress', listener: (e: { progress: number }) => void): { remove(): void };
   /** Every audio file in the media library, each with a category. */
   listAudio?(): Promise<PhoneSong[]>;
   /** Deletes files this app doesn't own, after Android's confirmation dialog. True if allowed. */

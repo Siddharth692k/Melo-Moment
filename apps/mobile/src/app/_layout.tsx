@@ -10,6 +10,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AnimatedSplash } from '@/components/AnimatedSplash';
 import { DialogHost } from '@/components/Dialog';
+import { VideoProgressHost } from '@/components/ShareMemory';
 import { noteActivity, idleMs } from '@/lib/activity';
 import { hasOpenLocks, refreshLibrary, relockAll } from '@/lib/library-store';
 import { AppLockGate } from '@/components/AppLockGate';
@@ -125,6 +126,7 @@ function App() {
           <Stack.Screen name="guide" />
           <Stack.Screen name="privacy" />
         </Stack>
+        <VideoProgressHost />
         <DialogHost />
         <AppLockGate />
         {!splashDone && <AnimatedSplash scheme={scheme} onDone={() => setSplashDone(true)} />}

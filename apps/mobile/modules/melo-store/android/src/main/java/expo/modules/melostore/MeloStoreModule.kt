@@ -32,6 +32,7 @@ class MeloStoreModule : Module() {
   /** Waiting for Android's "Allow Melo Moment to delete these items?" answer. */
   private var pendingDelete: Promise? = null
 
+  private var videoExporter: VideoExporter? = null
   private var taps: android.media.SoundPool? = null
   private var tapId = 0
   @Volatile private var tapReady = false
@@ -326,6 +327,27 @@ class MeloStoreModule : Module() {
       } finally {
         extractor.release()
       }
+    }
+
+    Events("onVideoProgress")
+
+    /** Makes an MP4 of a memory (see VideoExporter). Resolves with the file's path. */
+    AsyncFunction("exportVideo") { spec: String, promise: Promise ->
+      val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
+      val exporter = videoExporter ?: VideoExporter(context).also { videoExporter = it }
+      exporter.start(
+        spec,
+        { progress -> sendEvent("onVideoProgress", mapOf("progress" to progress)) },
+        { path, error ->
+          if (path != null) promise.resolve(path) else promise.reject(MeloStoreException(error ?: "Couldn’t make the video."))
+        },
+      )
+    }
+
+    /** Stops the video being made. */
+    Function("cancelVideo") {
+      videoExporter?.cancel()
+      Unit
     }
 
     /** Renames a file this app owns (its folder doesn't change). */
