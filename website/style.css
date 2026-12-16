@@ -158,8 +158,21 @@ img, svg { display: block; }
   display: grid; grid-auto-flow: column; grid-auto-columns: min(15.5rem, 70vw);
   gap: clamp(1.25rem, 2.5vw, 2rem); overflow-x: auto; scroll-snap-type: x mandatory; justify-content: safe center;
   padding: 0.5rem max(1.25rem, (100% - 72rem) / 2) 1.5rem;
-  scrollbar-width: thin;
+  scrollbar-width: none;
 }
+.shots::-webkit-scrollbar { display: none; }
+.shots:focus-visible { outline: 2px solid var(--sun); outline-offset: -2px; }
+.shots-nav { display: flex; justify-content: center; gap: 0.75rem; margin-top: 0.25rem; }
+.shots-nav[hidden] { display: none; }
+.shots-arrow {
+  width: 2.9rem; height: 2.9rem; border-radius: 50%; display: grid; place-items: center;
+  border: 1px solid var(--line); background: var(--raised); color: var(--ink); cursor: pointer;
+  transition: border-color 0.15s, opacity 0.15s;
+}
+.shots-arrow svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.shots-arrow:hover:not(:disabled) { border-color: var(--muted); }
+.shots-arrow:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
+.shots-arrow:disabled { opacity: 0.35; cursor: default; }
 .shot { margin: 0; scroll-snap-align: center; display: grid; gap: 0.9rem; }
 .shot figcaption { font-size: 0.92rem; color: var(--muted); text-align: center; text-wrap: balance; }
 .phone {

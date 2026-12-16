@@ -13,7 +13,7 @@
   <link rel="icon" href="img/favicon.png">
   <link rel="apple-touch-icon" href="img/app-icon.png">
   <link rel="preload" href="fonts/Onest_700Bold.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="style.css?v=20261217a">
+  <link rel="stylesheet" href="style.css?v=20261217b">
 </head>
 <body>
   <!--
@@ -85,9 +85,9 @@
     <section id="see" class="section see" aria-labelledby="see-title">
       <div class="wrap">
         <h2 id="see-title">See it</h2>
-        <p class="intro">A memory playing, and a few of the screens around it. Swipe for more.</p>
+        <p class="intro">A memory playing, and a few of the screens around it. Swipe, or use the arrows, for more.</p>
       </div>
-      <div class="shots" role="list">
+      <div class="shots" id="shots" role="list" tabindex="0" aria-label="Screens from the app">
         <figure class="shot" role="listitem">
           <div class="phone">
             <!-- A demo memory, recreated in HTML: an illustration, a made-up caption and song. -->
@@ -130,6 +130,10 @@
           <div class="phone"><img src="img/screens/free-music.png" alt="Choose audio: Free music results for Happy, each with its length, artist, licence and library" loading="lazy"></div>
           <figcaption>Free music you’re allowed to use, credited to the artist.</figcaption>
         </figure>
+      </div>
+      <div class="shots-nav">
+        <button class="shots-arrow" id="shots-prev" type="button" aria-label="Previous screen" aria-controls="shots"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <button class="shots-arrow" id="shots-next" type="button" aria-label="Next screen" aria-controls="shots"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
       </div>
     </section>
 
@@ -249,6 +253,30 @@
     </div>
   </footer>
 
+  <script>
+    // See it: the arrows move one screen at a time and dim at either end.
+    (function () {
+      const row = document.getElementById('shots');
+      const prev = document.getElementById('shots-prev');
+      const next = document.getElementById('shots-next');
+      const step = () => {
+        const shot = row.querySelector('.shot');
+        return shot ? shot.getBoundingClientRect().width + parseFloat(getComputedStyle(row).columnGap || 0) : row.clientWidth;
+      };
+      const update = () => {
+        const end = row.scrollWidth - row.clientWidth - 2;
+        prev.disabled = row.scrollLeft <= 2;
+        next.disabled = row.scrollLeft >= end;
+        // Nothing to scroll (wide screens): no arrows.
+        prev.parentElement.hidden = end <= 0;
+      };
+      prev.addEventListener('click', () => row.scrollBy({ left: -step(), behavior: 'smooth' }));
+      next.addEventListener('click', () => row.scrollBy({ left: step(), behavior: 'smooth' }));
+      row.addEventListener('scroll', update, { passive: true });
+      window.addEventListener('resize', update);
+      update();
+    })();
+  </script>
   <script>
     // "Play a moment": a short, original retro-pop tune (80s synth-pop style), played live
     // with the Web Audio API while the record turns. No audio file: every sound is made here.
