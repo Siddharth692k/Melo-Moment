@@ -17,6 +17,8 @@ const DOUBLE_TAP_SCALE = 2.5;
 
 interface Props {
   uri: string;
+  /** Changes when the picture behind the same uri changes (an edited memory keeps its file). */
+  cacheKey?: string;
   accessibilityLabel: string;
   /** Single tap (after ruling out a double tap): show or hide the controls. */
   onTap?(): void;
@@ -31,7 +33,7 @@ const SWIPE_DISTANCE = 60;
  * A full-screen photo you can pinch to zoom, drag when zoomed, and double-tap to zoom
  * in at that spot (or back out). Gestures run on the UI thread.
  */
-export function ZoomableImage({ uri, accessibilityLabel, onTap, onSwipe }: Props) {
+export function ZoomableImage({ uri, cacheKey, accessibilityLabel, onTap, onSwipe }: Props) {
   const { width, height } = useWindowDimensions();
   const scale = useSharedValue(1);
   const savedScale = useSharedValue(1);
@@ -136,7 +138,7 @@ export function ZoomableImage({ uri, accessibilityLabel, onTap, onSwipe }: Props
     <GestureDetector gesture={gesture}>
       <Animated.View style={[StyleSheet.absoluteFill, style]}>
         <Image
-          source={{ uri }}
+          source={cacheKey ? { uri, cacheKey } : { uri }}
           style={StyleSheet.absoluteFill}
           contentFit="contain"
           transition={250}

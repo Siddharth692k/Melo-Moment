@@ -39,7 +39,7 @@ export function MemoryTile({
     >
       <View>
         <Image
-          source={{ uri: memory.uri }}
+          source={{ uri: memory.uri, cacheKey: `${memory.id}:${memory.manifest.updatedAt ?? memory.manifest.createdAt}` }}
           style={{ width: size, height: size, borderRadius: radius.photo, backgroundColor: colors.border }}
           contentFit="cover"
           transition={150}

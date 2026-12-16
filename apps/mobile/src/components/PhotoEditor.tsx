@@ -1,10 +1,10 @@
 import { radius, space } from '@melo/design';
 import { readDateTaken } from '@melo/core';
 import { Image } from 'expo-image';
-import { File, FileMode } from 'expo-file-system';
+import { Directory, File, FileMode, Paths } from 'expo-file-system';
 import { ImageManipulator, SaveFormat, type ImageRef } from 'expo-image-manipulator';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Modal, ScrollView, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { GestureDetector, GestureHandlerRootView, usePanGesture, usePinchGesture, useSimultaneousGestures } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
@@ -15,6 +15,20 @@ import type { PickedPhoto } from './MemoryEditor';
 import { Pressable } from './Pressable';
 import { Text } from './ui';
 import { useTheme } from '@/theme/theme';
+import { Slider } from './Slider';
+import { ADJUSTMENTS, FILTERS, PLAIN_LOOK, isPlain, lookMatrix, vignetteAlpha, type AdjustKey, type Look } from '@/lib/photo-filters';
+import {
+  Canvas,
+  ColorMatrix,
+  ImageFormat,
+  RadialGradient,
+  Rect,
+  Image as SkiaImage,
+  Skia,
+  TileMode,
+  useImage,
+  vec,
+} from '@shopify/react-native-skia';
 
 /** Longest side of a saved photo; bigger photos are scaled down when they are edited. */
 const MAX_SIDE = 4096;
@@ -26,8 +40,12 @@ const MIN_FRAME = 56;
 const STAGE_PAD = 24;
 /** Touch area of a handle. */
 const HANDLE = 44;
+/** Filter thumbnail size. */
+const THUMB = 60;
+/** Where the vignette starts darkening, and where it is darkest. */
+const VIGNETTE_STOPS = [0.45, 1];
 
-type Rect = { x: number; y: number; w: number; h: number };
+type Box = { x: number; y: number; w: number; h: number };
 type HandleKind = 'tl' | 'tr' | 'bl' | 'br' | 't' | 'b' | 'l' | 'r';
 
 /** Crop shapes: width / height, 0 = free, -1 = the photo's own shape. */
@@ -44,7 +62,8 @@ const SHAPES: { key: string; label: string; ratio: number }[] = [
 interface Loaded {
   /** The photo at the size it will be saved from. */
   full: ImageRef;
-  /** A smaller copy for the screen. */
+  /** A smaller copy for the screen, and its file. */
+  small: ImageRef;
   preview: string;
   width: number;
   height: number;
@@ -52,7 +71,7 @@ interface Loaded {
 }
 
 /**
- * Full-screen photo editor: crop (free or a fixed shape), rotate and flip.
+ * Full-screen photo editor: crop (free or a fixed shape), rotate and flip; filters and adjustments.
  * Done saves a new JPEG and hands it back; the original file is left as it was.
  */
 export function PhotoEditor({ photo, onDone, onClose }: { photo: PickedPhoto | null; onDone(edited: PickedPhoto): void; onClose(): void }) {
@@ -73,12 +92,16 @@ function EditorBody({ photo, onDone, onClose }: { photo: PickedPhoto; onDone(edi
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [tab, setTab] = useState<'crop' | 'filters'>('crop');
   /** Clockwise turn applied first, then a left-right mirror (as seen on screen). */
   const [rotation, setRotation] = useState(0);
   const [mirrored, setMirrored] = useState(false);
   const [shape, setShape] = useState('free');
   const [stage, setStage] = useState({ w: 0, h: 0 });
-  const frame = useSharedValue<Rect>({ x: 0, y: 0, w: 0, h: 0 });
+  const frame = useSharedValue<Box>({ x: 0, y: 0, w: 0, h: 0 });
+  const [look, setLook] = useState<Look>(PLAIN_LOOK);
+  /** The cropped screen copy the Filters tab shows. */
+  const [filterBase, setFilterBase] = useState<{ uri: string; width: number; height: number } | null>(null);
 
   // Decode once at the saving size, plus a small copy for the screen.
   useEffect(() => {
@@ -94,7 +117,7 @@ function EditorBody({ photo, onDone, onClose }: { photo: PickedPhoto; onDone(edi
           .renderAsync();
         const preview = await small.saveAsync({ format: SaveFormat.JPEG, compress: 0.85 });
         const takenAt = photo.takenAt !== undefined ? photo.takenAt : await readTakenAt(photo.uri);
-        if (live) setLoaded({ full, preview: preview.uri, width: full.width, height: full.height, takenAt });
+        if (live) setLoaded({ full, small, preview: preview.uri, width: full.width, height: full.height, takenAt });
       } catch (e) {
         console.warn('Could not open the photo for editing', e);
         if (live) setFailed('This photo couldn’t be opened for editing.');
@@ -117,10 +140,20 @@ function EditorBody({ photo, onDone, onClose }: { photo: PickedPhoto; onDone(edi
   const chosen = SHAPES.find((s) => s.key === shape) ?? SHAPES[0];
   const ratio = chosen.ratio === -1 ? (boxH > 0 ? boxW / boxH : 0) : chosen.ratio;
 
-  // A new shape, a turn, or a new screen size starts the frame over.
+  // A new shape or a turn starts the frame over; a new screen size only rescales it.
+  const lastBox = useRef({ w: 0, shape: '', rotation: -1 });
   useEffect(() => {
-    if (boxW > 0 && boxH > 0) frame.set(startFrame(boxW, boxH, ratio));
-  }, [boxW, boxH, ratio, frame]);
+    if (boxW <= 0 || boxH <= 0) return;
+    const before = lastBox.current;
+    if (before.w > 0 && before.shape === shape && before.rotation === rotation) {
+      const k = boxW / before.w;
+      const f = frame.get();
+      frame.set({ x: f.x * k, y: f.y * k, w: f.w * k, h: f.h * k });
+    } else {
+      frame.set(startFrame(boxW, boxH, ratio));
+    }
+    lastBox.current = { w: boxW, shape, rotation };
+  }, [boxW, boxH, shape, rotation, ratio, frame]);
 
   function rotateLeft() {
     // Turning left on screen; when mirrored, that is a right turn of the photo underneath.
@@ -134,30 +167,62 @@ function EditorBody({ photo, onDone, onClose }: { photo: PickedPhoto; onDone(edi
   }
 
   function reset() {
+    if (tab === 'filters') return setLook(PLAIN_LOOK);
     setRotation(0);
     setMirrored(false);
     setShape('free');
     if (boxW > 0) frame.set(startFrame(boxW, boxH, 0));
   }
 
-  /** The crop in the turned photo's pixels, or null when the whole photo is kept. */
-  function cropPixels() {
+  /** The crop in pixels of a turned image of this size, or null when the whole photo is kept. */
+  function cropPixels(width: number, height: number) {
     if (!loaded || boxW <= 0) return null;
     const f = frame.get();
     const whole = f.x < 1 && f.y < 1 && f.w > boxW - 1 && f.h > boxH - 1;
     if (whole) return null;
-    const scale = imgW / boxW;
+    const scale = width / boxW;
     const originX = Math.max(0, Math.round(f.x * scale));
     const originY = Math.max(0, Math.round(f.y * scale));
     return {
       originX,
       originY,
-      width: Math.max(1, Math.min(imgW - originX, Math.round(f.w * scale))),
-      height: Math.max(1, Math.min(imgH - originY, Math.round(f.h * scale))),
+      width: Math.max(1, Math.min(width - originX, Math.round(f.w * scale))),
+      height: Math.max(1, Math.min(height - originY, Math.round(f.h * scale))),
     };
   }
 
-  const changed = () => rotation !== 0 || mirrored || cropPixels() !== null;
+  /** Crops, turns and mirrors an image the way the Crop tab shows it. */
+  async function cropped(source: ImageRef, compress: number) {
+    const crop = cropPixels(turned ? source.height : source.width, turned ? source.width : source.height);
+    let work = ImageManipulator.manipulate(source);
+    if (rotation) work = work.rotate(rotation);
+    if (mirrored) work = work.flip('horizontal');
+    if (crop) work = work.crop(crop);
+    const rendered = await work.renderAsync();
+    try {
+      return await rendered.saveAsync({ format: SaveFormat.JPEG, compress });
+    } finally {
+      rendered.release();
+    }
+  }
+
+  const shapeChanged = () => rotation !== 0 || mirrored || (loaded !== null && cropPixels(imgW, imgH) !== null);
+  const changed = () => shapeChanged() || !isPlain(look);
+
+  async function showTab(next: 'crop' | 'filters') {
+    if (next === tab || !loaded) return;
+    setTab(next);
+    if (next === 'filters') {
+      setFilterBase(null);
+      try {
+        const base = await cropped(loaded.small, 0.9);
+        setFilterBase({ uri: base.uri, width: base.width, height: base.height });
+      } catch (e) {
+        console.warn('Could not prepare the filter preview', e);
+        setTab('crop');
+      }
+    }
+  }
 
   function cancel() {
     if (!changed()) return onClose();
@@ -172,14 +237,10 @@ function EditorBody({ photo, onDone, onClose }: { photo: PickedPhoto; onDone(edi
     if (!changed()) return onClose();
     setSaving(true);
     try {
-      const crop = cropPixels();
-      let work = ImageManipulator.manipulate(loaded.full);
-      if (rotation) work = work.rotate(rotation);
-      if (mirrored) work = work.flip('horizontal');
-      if (crop) work = work.crop(crop);
-      const rendered = await work.renderAsync();
-      const saved = await rendered.saveAsync({ format: SaveFormat.JPEG, compress: 0.92 });
-      rendered.release();
+      const plain = isPlain(look);
+      // With a filter still to come, keep this step near lossless.
+      let saved = await cropped(loaded.full, plain ? 0.92 : 1);
+      if (!plain) saved = await applyLook(saved.uri, saved.width, saved.height, look);
       onDone({
         uri: saved.uri,
         mimeType: 'image/jpeg',
@@ -211,7 +272,7 @@ function EditorBody({ photo, onDone, onClose }: { photo: PickedPhoto; onDone(edi
       </View>
 
       <View style={styles.stage} onLayout={onStage}>
-        {loaded && boxW > 0 && (
+        {loaded && boxW > 0 && tab === 'crop' && (
           <View style={{ width: boxW, height: boxH }}>
             <Image
               source={{ uri: loaded.preview }}
@@ -230,39 +291,251 @@ function EditorBody({ photo, onDone, onClose }: { photo: PickedPhoto; onDone(edi
             <CropFrame frame={frame} boxW={boxW} boxH={boxH} ratio={ratio} />
           </View>
         )}
-        {(!loaded || saving) && !failed && <ActivityIndicator color="#fff" size="large" style={StyleSheet.absoluteFill} />}
-        {failed && (
-          <Text style={[styles.white, { textAlign: 'center', paddingHorizontal: space.xl }]}>{failed}</Text>
+        {tab === 'filters' && filterBase && stage.w > 0 && <FilteredPreview base={filterBase} look={look} stageW={stage.w} stageH={stage.h} />}
+        {(!loaded || saving || (tab === 'filters' && !filterBase)) && !failed && (
+          <ActivityIndicator color="#fff" size="large" style={StyleSheet.absoluteFill} />
         )}
+        {failed && <Text style={[styles.white, { textAlign: 'center', paddingHorizontal: space.xl }]}>{failed}</Text>}
       </View>
 
-      <View style={styles.tools}>
-        <ToolButton icon="rotate" label="Rotate" onPress={rotateLeft} disabled={!loaded} />
-        <ToolButton icon="flip" label="Flip" onPress={mirror} disabled={!loaded} />
-        <ToolButton icon="reset" label="Reset" onPress={reset} disabled={!loaded} />
-      </View>
+      {tab === 'crop' ? (
+        <View style={styles.panel}>
+          <View style={styles.tools}>
+            <ToolButton icon="rotate" label="Rotate" onPress={rotateLeft} disabled={!loaded} />
+            <ToolButton icon="flip" label="Flip" onPress={mirror} disabled={!loaded} />
+            <ToolButton icon="reset" label="Reset" onPress={reset} disabled={!loaded} />
+          </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.rowScroll} contentContainerStyle={styles.row}>
+            {SHAPES.map((s) => (
+              <Chip key={s.key} label={s.label} a11y={`Crop shape ${s.label}`} on={s.key === shape} onPress={() => setShape(s.key)} />
+            ))}
+          </ScrollView>
+        </View>
+      ) : (
+        <FiltersPanel base={filterBase} look={look} onLook={setLook} onReset={reset} />
+      )}
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.shapesScroll} contentContainerStyle={styles.shapes}>
-        {SHAPES.map((s) => {
-          const on = s.key === shape;
-          return (
-            <Pressable
-              key={s.key}
-              accessibilityRole="button"
-              accessibilityLabel={`Crop shape ${s.label}`}
-              accessibilityState={{ selected: on }}
-              onPress={() => setShape(s.key)}
-              style={[styles.chip, { backgroundColor: on ? colors.primary : '#ffffff1f' }]}
-            >
-              <Text variant="caption" style={{ color: on ? colors.onPrimary : '#fff' }}>
-                {s.label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
+      <View style={styles.tabs}>
+        {(['crop', 'filters'] as const).map((t) => (
+          <Pressable
+            key={t}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: tab === t }}
+            disabled={!loaded || saving}
+            onPress={() => void showTab(t)}
+            style={styles.tab}
+          >
+            <Icon name={t === 'crop' ? 'crop' : 'filter'} size={20} color={tab === t ? colors.primary : '#ffffffb3'} />
+            <Text variant="caption" style={{ color: tab === t ? colors.primary : '#ffffffb3', fontWeight: tab === t ? '700' : '400' }}>
+              {t === 'crop' ? 'Crop' : 'Filters'}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
     </View>
   );
+}
+
+/** The cropped photo with the look applied, live. Press and hold to see it without. */
+function FilteredPreview({ base, look, stageW, stageH }: { base: { uri: string; width: number; height: number }; look: Look; stageW: number; stageH: number }) {
+  const image = useImage(base.uri);
+  const [comparing, setComparing] = useState(false);
+  const k = Math.min((stageW - STAGE_PAD * 2) / base.width, (stageH - STAGE_PAD * 2) / base.height);
+  const w = Math.max(1, base.width * k);
+  const h = Math.max(1, base.height * k);
+  const shown = comparing ? PLAIN_LOOK : look;
+  if (!image) return null;
+  return (
+    <Pressable
+      feedback={false}
+      accessibilityRole="image"
+      accessibilityLabel="Photo with the filter. Press and hold to compare with the original"
+      onPressIn={() => setComparing(true)}
+      onPressOut={() => setComparing(false)}
+    >
+      <Canvas style={{ width: w, height: h }}>
+        <SkiaImage image={image} x={0} y={0} width={w} height={h} fit="fill">
+          <ColorMatrix matrix={lookMatrix(shown)} />
+        </SkiaImage>
+        <Vignette width={w} height={h} alpha={vignetteAlpha(shown)} />
+      </Canvas>
+    </Pressable>
+  );
+}
+
+function Vignette({ width, height, alpha }: { width: number; height: number; alpha: number }) {
+  if (alpha <= 0) return null;
+  return (
+    <Rect x={0} y={0} width={width} height={height}>
+      <RadialGradient c={vec(width / 2, height / 2)} r={Math.hypot(width, height) / 2} colors={['#00000000', `rgba(0,0,0,${alpha})`]} positions={VIGNETTE_STOPS} />
+    </Rect>
+  );
+}
+
+/** Filters (with strength) and fine adjustments. */
+function FiltersPanel({ base, look, onLook, onReset }: { base: { uri: string } | null; look: Look; onLook(l: Look): void; onReset(): void }) {
+  const { colors } = useTheme();
+  const thumb = useImage(base?.uri ?? null);
+  const [mode, setMode] = useState<'filters' | 'adjust'>('filters');
+  const [adjusting, setAdjusting] = useState<AdjustKey>('brightness');
+  const current = ADJUSTMENTS.find((a) => a.key === adjusting) ?? ADJUSTMENTS[0];
+  const signed = (v: number) => (v > 0 ? `+${v}` : `${v}`);
+
+  return (
+    <View style={styles.panel}>
+      <View style={styles.modeRow}>
+        <Chip label="Filters" on={mode === 'filters'} onPress={() => setMode('filters')} />
+        <Chip label="Adjust" on={mode === 'adjust'} onPress={() => setMode('adjust')} />
+        <Pressable accessibilityRole="button" accessibilityLabel="Reset filters and adjustments" onPress={onReset} hitSlop={8} style={styles.resetLink}>
+          <Icon name="reset" size={18} color="#fff" />
+        </Pressable>
+      </View>
+
+      {mode === 'filters' ? (
+        <>
+          <View style={[styles.sliderRow, look.filter === 'original' && { opacity: 0 }]} pointerEvents={look.filter === 'original' ? 'none' : 'auto'}>
+            <Slider
+              value={look.strength}
+              min={0}
+              max={100}
+              color={colors.primary}
+              railColor="#ffffff40"
+              label="Filter strength"
+              format={(v) => `${v}`}
+              onSliding={(v) => onLook({ ...look, strength: v })}
+              onChange={(v) => onLook({ ...look, strength: v })}
+            />
+          </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.rowScroll} contentContainerStyle={styles.row}>
+            {FILTERS.map((f) => {
+              const on = f.key === look.filter;
+              return (
+                <Pressable
+                  key={f.key}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Filter ${f.name}`}
+                  accessibilityState={{ selected: on }}
+                  onPress={() => onLook({ ...look, filter: f.key, strength: 100 })}
+                  style={styles.filter}
+                >
+                  <View style={[styles.thumb, { borderColor: on ? colors.primary : 'transparent' }]}>
+                    {thumb && (
+                      <Canvas style={styles.thumbCanvas}>
+                        <SkiaImage image={thumb} x={0} y={0} width={THUMB} height={THUMB} fit="cover">
+                          <ColorMatrix matrix={f.matrix} />
+                        </SkiaImage>
+                      </Canvas>
+                    )}
+                  </View>
+                  <Text variant="caption" style={{ color: on ? colors.primary : '#fff' }}>
+                    {f.name}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </>
+      ) : (
+        <>
+          <View style={styles.sliderRow}>
+            <Slider
+              value={look.adjust[adjusting]}
+              min={current.min}
+              max={100}
+              color={colors.primary}
+              railColor="#ffffff40"
+              label={current.name}
+              format={signed}
+              onSliding={(v) => onLook({ ...look, adjust: { ...look.adjust, [adjusting]: v } })}
+              onChange={(v) => onLook({ ...look, adjust: { ...look.adjust, [adjusting]: v } })}
+            />
+          </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.rowScroll} contentContainerStyle={styles.row}>
+            {ADJUSTMENTS.map((a) => {
+              const v = look.adjust[a.key];
+              return (
+                <Chip
+                  key={a.key}
+                  label={v ? `${a.name} ${signed(v)}` : a.name}
+                  a11y={`${a.name}, ${signed(v)}`}
+                  on={a.key === adjusting}
+                  onPress={() => setAdjusting(a.key)}
+                />
+              );
+            })}
+          </ScrollView>
+        </>
+      )}
+    </View>
+  );
+}
+
+function Chip({ label, a11y, on, onPress }: { label: string; a11y?: string; on: boolean; onPress(): void }) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={a11y ?? label}
+      accessibilityState={{ selected: on }}
+      onPress={onPress}
+      style={[styles.chip, { backgroundColor: on ? colors.primary : '#ffffff1f' }]}
+    >
+      <Text variant="caption" style={{ color: on ? colors.onPrimary : '#fff' }}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+/** Draws the look onto the full-size photo and saves it as a new JPEG. */
+async function applyLook(uri: string, width: number, height: number, look: Look) {
+  const data = await Skia.Data.fromURI(uri);
+  const image = Skia.Image.MakeImageFromEncoded(data);
+  if (!image) throw new Error('Could not read the cropped photo');
+  const surface = Skia.Surface.Make(width, height);
+  if (!surface) throw new Error('Could not make a drawing surface');
+  const canvas = surface.getCanvas();
+  const paint = Skia.Paint();
+  paint.setColorFilter(Skia.ColorFilter.MakeMatrix(lookMatrix(look)));
+  canvas.drawImage(image, 0, 0, paint);
+  const alpha = vignetteAlpha(look);
+  if (alpha > 0) {
+    const shade = Skia.Paint();
+    shade.setShader(
+      Skia.Shader.MakeRadialGradient(
+        vec(width / 2, height / 2),
+        Math.hypot(width, height) / 2,
+        [Skia.Color('#00000000'), Skia.Color(`rgba(0,0,0,${alpha})`)],
+        VIGNETTE_STOPS,
+        TileMode.Clamp,
+      ),
+    );
+    canvas.drawRect(Skia.XYWHRect(0, 0, width, height), shade);
+  }
+  surface.flush();
+  // Skia's own JPEG files can't always be read back on Android, so it hands over a
+  // lossless PNG and the image manipulator (which writes every other edit) makes the JPEG.
+  const bytes = surface.makeImageSnapshot().encodeToBytes(ImageFormat.PNG, 100);
+  if (!bytes || bytes.length === 0) throw new Error('The filtered photo came out empty');
+  const folder = new Directory(Paths.cache, 'ImageManipulator');
+  folder.create({ intermediates: true, idempotent: true });
+  const png = new File(folder, `filtered-${Date.now()}.png`);
+  png.create();
+  png.write(bytes);
+  const rendered = await ImageManipulator.manipulate(png.uri).renderAsync();
+  try {
+    if (rendered.width !== width || rendered.height !== height) throw new Error('The filtered photo has the wrong size');
+    return await rendered.saveAsync({ format: SaveFormat.JPEG, compress: 0.92 });
+  } finally {
+    rendered.release();
+    for (const temp of [png.uri, uri]) {
+      try {
+        new File(temp).delete();
+      } catch {
+        // only cache files
+      }
+    }
+  }
 }
 
 /** Reads the photo's "date taken" so an edited copy keeps it (the copy has no EXIF). */
@@ -285,7 +558,7 @@ async function readTakenAt(uri: string): Promise<string | null> {
 }
 
 /** The largest frame of the given shape, centred (the whole photo when free). */
-function startFrame(bw: number, bh: number, ratio: number): Rect {
+function startFrame(bw: number, bh: number, ratio: number): Box {
   if (!ratio) return { x: 0, y: 0, w: bw, h: bh };
   let w = bw;
   let h = w / ratio;
@@ -302,7 +575,7 @@ function clamp(v: number, lo: number, hi: number) {
 }
 
 /** The frame after dragging one of its handles by (dx, dy). */
-function resized(kind: HandleKind, s: Rect, dx: number, dy: number, ratio: number, bw: number, bh: number): Rect {
+function resized(kind: HandleKind, s: Box, dx: number, dy: number, ratio: number, bw: number, bh: number): Box {
   'worklet';
   const L = kind === 'l' || kind === 'tl' || kind === 'bl';
   const R = kind === 'r' || kind === 'tr' || kind === 'br';
@@ -331,8 +604,8 @@ function resized(kind: HandleKind, s: Rect, dx: number, dy: number, ratio: numbe
 }
 
 /** The crop frame: drag inside to move it, pinch to resize it, or drag a handle. */
-function CropFrame({ frame, boxW, boxH, ratio }: { frame: SharedValue<Rect>; boxW: number; boxH: number; ratio: number }) {
-  const start = useSharedValue<Rect>({ x: 0, y: 0, w: 0, h: 0 });
+function CropFrame({ frame, boxW, boxH, ratio }: { frame: SharedValue<Box>; boxW: number; boxH: number; ratio: number }) {
+  const start = useSharedValue<Box>({ x: 0, y: 0, w: 0, h: 0 });
 
   const move = usePanGesture({
     onBegin: () => start.set(frame.get()),
@@ -403,8 +676,8 @@ const BAR = 3;
 const ARM = 22;
 const EDGE = 28;
 
-function Handle({ kind, frame, boxW, boxH, ratio }: { kind: HandleKind; frame: SharedValue<Rect>; boxW: number; boxH: number; ratio: number }) {
-  const start = useSharedValue<Rect>({ x: 0, y: 0, w: 0, h: 0 });
+function Handle({ kind, frame, boxW, boxH, ratio }: { kind: HandleKind; frame: SharedValue<Box>; boxW: number; boxH: number; ratio: number }) {
+  const start = useSharedValue<Box>({ x: 0, y: 0, w: 0, h: 0 });
   const pan = usePanGesture({
     onBegin: () => start.set(frame.get()),
     onUpdate: (e) => frame.set(resized(kind, start.get(), e.translationX, e.translationY, ratio, boxW, boxH)),
@@ -500,9 +773,18 @@ const styles = StyleSheet.create({
   gridLine: { position: 'absolute', backgroundColor: '#ffffff80' },
   handle: { position: 'absolute', width: HANDLE, height: HANDLE },
   mark: { position: 'absolute' },
+  panel: { minHeight: 150, justifyContent: 'flex-end' },
   tools: { flexDirection: 'row', justifyContent: 'center', gap: space.xl, paddingTop: space.md },
+  tabs: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#ffffff33' },
+  tab: { flex: 1, alignItems: 'center', gap: 2, paddingVertical: space.sm },
+  modeRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg, paddingTop: space.sm },
+  resetLink: { marginLeft: 'auto', padding: space.xs },
+  sliderRow: { paddingHorizontal: space.lg },
+  filter: { alignItems: 'center', gap: 4 },
+  thumb: { width: THUMB + 4, height: THUMB + 4, borderRadius: 10, borderWidth: 2, overflow: 'hidden', padding: 0 },
+  thumbCanvas: { width: THUMB, height: THUMB },
   tool: { alignItems: 'center', gap: 4, minWidth: 64, paddingVertical: space.xs, borderRadius: radius.photo },
-  shapesScroll: { flexGrow: 0, flexShrink: 0 },
-  shapes: { gap: space.sm, paddingHorizontal: space.lg, paddingVertical: space.md },
+  rowScroll: { flexGrow: 0, flexShrink: 0 },
+  row: { gap: space.sm, paddingHorizontal: space.lg, paddingVertical: space.md, alignItems: 'center' },
   chip: { paddingHorizontal: space.md, paddingVertical: space.sm, borderRadius: 999 },
 });

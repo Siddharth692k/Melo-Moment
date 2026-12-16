@@ -72,7 +72,8 @@ export function Slider({
   label,
   format,
   railColor,
-}: Common & { value: number; onChange(v: number): void }) {
+  onSliding,
+}: Common & { value: number; onChange(v: number): void; /** Every new value while dragging, for live previews. */ onSliding?(v: number): void }) {
   const { colors } = useTheme();
   const t = useTrack(min, max, step);
   // While dragging, the dot follows the finger instead of `value`.
@@ -81,7 +82,10 @@ export function Slider({
 
   const dragTo = (x: number) => {
     const v = t.toValue(x);
-    if (v !== last.current) tick();
+    if (v !== last.current) {
+      tick();
+      onSliding?.(v);
+    }
     last.current = v;
     setDragging(last.current);
   };

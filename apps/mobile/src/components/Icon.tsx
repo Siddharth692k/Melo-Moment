@@ -28,7 +28,8 @@ export type IconName =
   | 'crop'
   | 'rotate'
   | 'flip'
-  | 'reset';
+  | 'reset'
+  | 'filter';
 
 interface Props {
   name: IconName;
@@ -121,6 +122,13 @@ export function Icon({ name, size = 24, color }: Props) {
         </>
       )}
       {name === 'flip' && <Path d="M12 3v18M9 6.5L3.5 17.5H9zM15 6.5l5.5 11H15z" {...stroke} />}
+      {name === 'filter' && (
+        <>
+          <Circle cx={9} cy={9.5} r={5} {...stroke} />
+          <Circle cx={15} cy={9.5} r={5} {...stroke} />
+          <Circle cx={12} cy={14.5} r={5} {...stroke} />
+        </>
+      )}
       {name === 'reset' && <Path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4v4h4" {...stroke} />}
       {name === 'chevron' && <Path d="M9.5 6l6 6-6 6" {...stroke} />}
       {name === 'trash' && <Path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12M10.5 11v5M13.5 11v5" {...stroke} />}

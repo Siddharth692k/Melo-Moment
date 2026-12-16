@@ -340,6 +340,7 @@ export default function Player() {
       <ZoomableImage
         key={slide}
         uri={slideUris[slide]!}
+        cacheKey={slideUris[slide] === memory.uri ? `${memory.id}:${memory.manifest.updatedAt ?? memory.manifest.createdAt}` : undefined}
         accessibilityLabel={`${memory.caption || 'Photo'}${slideCount > 1 ? `, photo ${slide + 1} of ${slideCount}` : ''}`}
         onTap={() => setChrome((v) => !v)}
         onSwipe={slideCount > 1 ? (d) => goToSlide(slide + d) : undefined}
