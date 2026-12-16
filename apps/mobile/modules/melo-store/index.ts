@@ -48,6 +48,8 @@ interface MeloStoreNative {
   /** Copies an AAC sound (e.g. a raw .aac file) into an M4A without re-encoding. False if it isn't AAC. */
   remuxToM4a?(from: string, to: string): Promise<boolean>;
   /** Makes an MP4 of a memory; `spec` is JSON (see VideoExporter.kt). Resolves with the file path. */
+  /** Places matching typed words, from the phone's address lookup (names only). */
+  searchPlaces?(query: string, max: number): Promise<PhoneAddress[]>;
   exportVideo?(spec: string): Promise<string>;
   /** Stops the video being made (exportVideo then rejects with "cancelled"). */
   cancelVideo?(): void;
@@ -62,3 +64,15 @@ interface MeloStoreNative {
 
 /** Android-only MediaStore access. null on iOS, web, and in Expo Go. */
 export const MeloStore = requireOptionalNativeModule<MeloStoreNative>('MeloStore');
+
+/** One place from the phone's address lookup. */
+export interface PhoneAddress {
+  name: string | null;
+  street: string | null;
+  streetNumber: string | null;
+  district: string | null;
+  city: string | null;
+  subregion: string | null;
+  region: string | null;
+  country: string | null;
+}

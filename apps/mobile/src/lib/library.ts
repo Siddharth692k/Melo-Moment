@@ -158,6 +158,8 @@ export interface NewMemoryInput {
   /** A song, a voice note, or both. */
   tracks: NewTrack[];
   caption: string;
+  /** Place name; empty or missing for none. Only the name is stored, never coordinates. */
+  location?: string;
   /** Collection folder, "" for Unsorted. */
   folder: string;
   /** More photos after the first, shown as slides. */
@@ -209,6 +211,7 @@ export async function buildNewMemory(input: NewMemoryInput): Promise<{ bytes: Ui
       createdAt: now.toISOString(),
       takenAt: input.photo.takenAt !== undefined ? input.photo.takenAt : readDateTaken(image),
       caption: input.caption.trim(),
+      ...(input.location?.trim() ? { location: { name: input.location.trim() } } : {}),
       // The folder is the source of truth; this is a hint for rebuilding and for other apps.
       collection: input.folder ? { id: input.folder, name: input.folder } : null,
       app: { name: 'Melo Moment', version: APP_VERSION, platform: Platform.OS },
@@ -266,6 +269,7 @@ export async function buildUpdatedMemory(memory: Memory, input: EditMemoryInput)
     manifest: {
       ...kept,
       caption: input.caption.trim(),
+      location: input.location?.trim() ? { name: input.location.trim() } : undefined,
       updatedAt: new Date().toISOString(),
       takenAt: !input.photoChanged ? kept.takenAt : input.photo.takenAt !== undefined ? input.photo.takenAt : readDateTaken(image),
       collection: input.folder ? { id: input.folder, name: input.folder } : null,

@@ -32,6 +32,7 @@ import Animated, { useAnimatedStyle, useDerivedValue, useSharedValue, withTiming
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 import { Icon } from './Icon';
+import { longPress, tick } from '@/lib/feedback';
 import { Pressable } from './Pressable';
 import { Text } from './ui';
 import { EMOJI_GROUPS } from '@/lib/emoji-data';
@@ -58,15 +59,43 @@ const BIN_FROM_BOTTOM = 56;
 const BIN_REACH = 48;
 /** How close (in points) to the middle before an item snaps to it. */
 const SNAP = 8;
+/** Emoji cell size in the panel. */
+const CELL = 48;
 /** Where the vignette starts darkening, and where it is darkest. */
 export const VIGNETTE_STOPS = [0.45, 1];
 
 type Live = { id: string; x: number; y: number; scale: number; rotation: number };
 type Base = { uri: string; width: number; height: number };
 
-/** Lays out every overlay (memoised on the list and the font provider). */
+/** What changes an overlay's layout (moving, resizing and turning it don't). */
+function styleKey(o: Overlay) {
+  return `${o.kind}|${o.text}|${o.font}|${o.color}|${o.background}|${o.bgColor}|${o.align}`;
+}
+
+/** Layouts by style, per font provider, so moving one item doesn't lay them all out again. */
+const layouts = new WeakMap<object, Map<string, Laid>>();
+const NO_FONTS = {};
+
+function laidFor(o: Overlay, fonts: SkTypefaceFontProvider | null) {
+  const owner = fonts ?? NO_FONTS;
+  let cache = layouts.get(owner);
+  if (!cache) {
+    cache = new Map();
+    layouts.set(owner, cache);
+  }
+  const key = styleKey(o);
+  let laid = cache.get(key);
+  if (!laid) {
+    if (cache.size > 200) cache.clear();
+    laid = layOut(o, fonts);
+    cache.set(key, laid);
+  }
+  return laid;
+}
+
+/** Lays out every overlay, reusing layouts whose style hasn't changed. */
 export function useLaidOut(items: Overlay[], fonts: SkTypefaceFontProvider | null) {
-  return useMemo(() => new Map(items.map((o) => [o.id, layOut(o, fonts)])), [items, fonts]);
+  return useMemo(() => new Map(items.map((o) => [o.id, laidFor(o, fonts)])), [items, fonts]);
 }
 
 /** The photo's size on screen: fitted into the stage with room around it. */
@@ -82,6 +111,7 @@ export function PhotoLayers({
   items,
   laid,
   live,
+  binned = null,
   w,
   h,
 }: {
@@ -90,6 +120,7 @@ export function PhotoLayers({
   items: Overlay[];
   laid: Map<string, Laid>;
   live: SharedValue<Live | null> | null;
+  binned?: SharedValue<boolean> | null;
   w: number;
   h: number;
 }) {
@@ -108,25 +139,49 @@ export function PhotoLayers({
       )}
       {items.map((o) => {
         const l = laid.get(o.id);
-        return l ? <OverlayDrawing key={o.id} item={o} laid={l} live={live} w={w} h={h} /> : null;
+        return l ? <OverlayDrawing key={o.id} item={o} laid={l} live={live} binned={binned} w={w} h={h} /> : null;
       })}
     </>
   );
 }
 
-function OverlayDrawing({ item, laid, live, w, h }: { item: Overlay; laid: Laid; live: SharedValue<Live | null> | null; w: number; h: number }) {
+function OverlayDrawing({
+  item,
+  laid,
+  live,
+  binned,
+  w,
+  h,
+}: {
+  item: Overlay;
+  laid: Laid;
+  live: SharedValue<Live | null> | null;
+  /** True while the held item is over the bin. */
+  binned: SharedValue<boolean> | null;
+  w: number;
+  h: number;
+}) {
+  // Only the style changes the drawing; moving reuses the same picture.
+  const { kind, background, bgColor } = item;
   const picture = useMemo(() => {
     const m = laid.width + laid.height + 400;
-    return createPicture((canvas) => drawLocal(canvas, item, laid), Skia.XYWHRect(-m, -m, m * 2, m * 2));
-  }, [item, laid]);
+    return createPicture((canvas) => drawLocal(canvas, { kind, background, bgColor }, laid), Skia.XYWHRect(-m, -m, m * 2, m * 2));
+  }, [kind, background, bgColor, laid]);
   const still = { id: item.id, x: item.x, y: item.y, scale: item.scale, rotation: item.rotation };
   const transform = useDerivedValue(() => {
     const l = live?.get();
-    const o = l && l.id === still.id ? l : still;
-    return [{ translateX: o.x * w }, { translateY: o.y * h }, { rotate: o.rotation }, { scale: (w / REF) * o.scale }];
+    const held = l !== null && l !== undefined && l.id === still.id;
+    const o = held ? l : still;
+    // Over the bin, the held item shrinks like it's about to drop in.
+    const shrink = held && binned?.get() ? 0.45 : 1;
+    return [{ translateX: o.x * w }, { translateY: o.y * h }, { rotate: o.rotation }, { scale: (w / REF) * o.scale * shrink }];
+  });
+  const opacity = useDerivedValue(() => {
+    const l = live?.get();
+    return l && l.id === still.id && binned?.get() ? 0.6 : 1;
   });
   return (
-    <Group transform={transform}>
+    <Group transform={transform} opacity={opacity}>
       <Picture picture={picture} />
     </Group>
   );
@@ -222,6 +277,8 @@ export function TextStage({
   const pan = usePanGesture({
     minPointers: 1,
     maxPointers: 2,
+    // Start moving almost at once (a tap still edits; it moves less than this).
+    minDistance: 3,
     enabled: !picking,
     onBegin: (e) => {
       const l = grab(e.x, e.y);
@@ -240,9 +297,13 @@ export function TextStage({
       const snapY = Math.abs(y - 0.5) * h < SNAP;
       if (snapX) x = 0.5;
       if (snapY) y = 0.5;
+      // A light tick when it lines up with the middle or reaches the bin.
+      if ((snapX && guideX.get() < 1) || (snapY && guideY.get() < 1)) scheduleOnRN(tick);
       guideX.set(snapX ? 1 : 0);
       guideY.set(snapY ? 1 : 0);
-      overBin.set(Math.hypot(e.x - binX, e.y - binY) < BIN_REACH);
+      const inBin = Math.hypot(e.x - binX, e.y - binY) < BIN_REACH;
+      if (inBin && !overBin.get()) scheduleOnRN(longPress);
+      overBin.set(inBin);
       live.set({ ...l, x, y });
     },
     onDeactivate: () => finish(),
@@ -311,7 +372,7 @@ export function TextStage({
     <GestureDetector gesture={gesture}>
       <View style={StyleSheet.absoluteFill} accessibilityLabel="Photo with text and emoji. Drag to move, pinch to resize, tap text to edit">
         <Canvas style={{ position: 'absolute', left: ox, top: oy, width: w, height: h }}>
-          <PhotoLayers image={image} look={look} items={items} laid={laid} live={live} w={w} h={h} />
+          <PhotoLayers image={image} look={look} items={items} laid={laid} live={live} binned={overBin} w={w} h={h} />
         </Canvas>
         <Animated.View pointerEvents="none" style={[styles.guide, { left: ox + w / 2, top: oy, height: h, width: 1 }, vGuide]} />
         <Animated.View pointerEvents="none" style={[styles.guide, { top: oy + h / 2, left: ox, width: w, height: 1 }, hGuide]} />
@@ -543,7 +604,7 @@ export function EmojiPanel({ onPick, onClose }: { onPick(emoji: string): void; o
     return groups.flatMap((g) => g.items).filter((it) => words.every((w) => it.name.includes(w)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [group, query]);
-  const columns = Math.max(6, Math.floor((screen.width - space.lg * 2) / 48));
+  const columns = Math.max(6, Math.floor((screen.width - space.lg * 2) / CELL));
 
   return (
     <View style={[styles.emojiSheet, { height: screen.height * 0.6, paddingBottom: insets.bottom }]}>
@@ -576,7 +637,11 @@ export function EmojiPanel({ onPick, onClose }: { onPick(emoji: string): void; o
         keyExtractor={(it) => it.e}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingHorizontal: space.lg }}
-        initialNumToRender={60}
+        initialNumToRender={columns * 6}
+        maxToRenderPerBatch={columns * 4}
+        windowSize={5}
+        removeClippedSubviews
+        getItemLayout={(_, index) => ({ length: CELL, offset: CELL * Math.floor(index / columns), index })}
         renderItem={({ item }) => (
           <Pressable accessibilityRole="button" accessibilityLabel={item.name} onPress={() => onPick(item.e)} style={styles.emojiCell}>
             <Text style={styles.emoji}>{item.e}</Text>
@@ -612,6 +677,6 @@ const styles = StyleSheet.create({
   emojiTop: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg },
   search: { flex: 1, backgroundColor: '#ffffff1a', borderRadius: 999, paddingHorizontal: space.md },
   searchInput: { color: '#fff', paddingVertical: space.sm, fontSize: 16 },
-  emojiCell: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  emojiCell: { width: CELL, height: CELL, alignItems: 'center', justifyContent: 'center' },
   emoji: { fontSize: 30, lineHeight: 38 },
 });

@@ -86,6 +86,11 @@ const manifestObject = z.object({
     /** Wall-clock time the photo was taken (from EXIF), or null. */
     takenAt: z.string().nullable(),
     caption: z.string().default(''),
+    /**
+     * Where the moment happened, as the person named it ("Goa, India"). Only the name is
+     * kept, never coordinates: memories are shared as files. Absent when not set.
+     */
+    location: z.object({ name: z.string().min(1) }).passthrough().optional(),
     collection: collectionRefSchema.nullable().default(null),
     durationMs: ms,
     tracks: z.array(trackSchema),
@@ -111,6 +116,7 @@ export type TrackSource = z.infer<typeof trackSourceSchema>;
 export type Track = z.infer<typeof trackObject>;
 export type TrackCredit = NonNullable<Track['credit']>;
 export type CollectionRef = z.infer<typeof collectionRefSchema>;
+export type MemoryLocation = NonNullable<Manifest['location']>;
 export type ExtraPhoto = z.infer<typeof photoObject>;
 export type Manifest = z.infer<typeof manifestObject>;
 

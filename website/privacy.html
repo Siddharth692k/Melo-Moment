@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#f6f4f8" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#1a1420" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="img/favicon.png">
-  <link rel="stylesheet" href="style.css?v=20261216c">
+  <link rel="stylesheet" href="style.css?v=20261216d">
 </head>
 <body>
   <!-- Same text as the app (apps/mobile/src/lib/privacy.ts): change both together, and the date. -->
@@ -44,8 +44,9 @@
         <li><strong>Microphone:</strong> only while you record a voice note.</li>
         <li><strong>Audio files:</strong> to list the songs and recordings on your phone so you can pick one. Nothing is uploaded.</li>
         <li><strong>Fingerprint or face:</strong> only if you turn on fingerprint unlock. Android checks it; the app never sees your fingerprint, only whether the check passed.</li>
-        <li><strong>Internet:</strong> only for Google Drive backup, if you turn it on, and for searching and downloading Free music when you use it.</li>
+        <li><strong>Internet:</strong> only for Google Drive backup, if you turn it on, for searching and downloading Free music when you use it, and for finding or suggesting a place’s name when you add a location.</li>
         <li><strong>Vibration:</strong> for the small vibration on taps, which you can turn off in Settings › Sound and vibration.</li>
+        <li><strong>Location:</strong> only when you tap “Use my location” while adding a place to a memory, to find the place’s name. Never in the background.</li>
       </ul>
     </section>
 
@@ -66,8 +67,14 @@
     </section>
 
     <section>
+      <h2>Location (optional)</h2>
+      <p>If you tap “Use my location”, the phone finds where you are and asks Android’s address lookup (on most phones run by Google) for the name of that place. Melo Moment keeps only the name you choose, such as “Baga Beach, Goa”. Your position is never saved in the memory, never kept by the app and never sent to the developer.</p>
+      <p>You can also type a place. While you type, the words in the place box (and nothing else) are sent to Android’s address lookup (on most phones run by Google) and to Photon, an OpenStreetMap search run by komoot, to suggest matching places. Like any website, these services can see your phone’s internet address. Typing a place never uses your location. The place name is saved inside the memory, so it goes along when you share it. You can change or remove it any time by editing the memory.</p>
+    </section>
+
+    <section>
       <h2>Sharing</h2>
-      <p>When you share a memory, the app hands the file to the app you choose (Drive, Gmail, WhatsApp…). The file contains the photo, its sound and its caption. What happens next is up to that app and the people you send it to.</p>
+      <p>When you share a memory, the app hands the file to the app you choose (Drive, Gmail, WhatsApp…). The file contains the photo, its sound, its caption and its place name, if you added one. What happens next is up to that app and the people you send it to.</p>
     </section>
 
     <section>
@@ -92,6 +99,7 @@
       <span>© 2026 Siddharth. Open source under the MIT licence.</span>
       <nav aria-label="Footer">
         <a href="/">Home</a>
+        <a href="updates">What’s new</a>
         <a href="https://github.com/Siddharth692k/Melo-Moment">Source code</a>
         <a href="https://github.com/Siddharth692k/Melo-Moment/issues">Report a bug</a>
       </nav>

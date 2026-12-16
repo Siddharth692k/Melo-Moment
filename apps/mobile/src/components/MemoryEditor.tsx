@@ -10,6 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { showDialog } from './Dialog';
 import { CollectionPicker } from './CollectionPicker';
 import { Icon } from './Icon';
+import { LocationSheet } from './LocationSheet';
 import { MusicPicker } from './MusicPicker';
 import { PhotoEditor } from './PhotoEditor';
 import { PhotoViewer } from './PhotoViewer';
@@ -116,6 +117,8 @@ export interface EditorInitial {
   song: SongChoice | null;
   voice: VoiceChoice | null;
   caption: string;
+  /** Place name, "" when none. */
+  location?: string;
   folder: string;
 }
 
@@ -127,6 +130,8 @@ export interface EditorResult {
   morePhotos: { uri: string }[];
   tracks: NewTrack[];
   caption: string;
+  /** Place name, "" when none. */
+  location: string;
   folder: string;
 }
 
@@ -140,7 +145,7 @@ interface EditorProps {
 
 /** A comparable snapshot of the editor's choices, to know whether anything changed. */
 function signature(e: EditorInitial): string {
-  return JSON.stringify([e.photo?.uri ?? null, (e.morePhotos ?? []).map((p) => p.uri), e.song, e.voice && { ...e.voice, recording: e.voice.recording.id }, e.caption.trim(), e.folder]);
+  return JSON.stringify([e.photo?.uri ?? null, (e.morePhotos ?? []).map((p) => p.uri), e.song, e.voice && { ...e.voice, recording: e.voice.recording.id }, e.caption.trim(), (e.location ?? '').trim(), e.folder]);
 }
 
 /** The memory editor, used for new memories and for editing saved ones. */
@@ -158,6 +163,7 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
   const [song, setSong] = useState<SongChoice | null>(initial.song);
   const [voice, setVoice] = useState<VoiceChoice | null>(initial.voice);
   const [caption, setCaption] = useState(initial.caption);
+  const [location, setLocation] = useState(initial.location ?? '');
   const [aspect, setAspect] = useState(1);
   const [initialSig] = useState(() => signature(initial));
   const [busy, setBusy] = useState<'audio' | 'save' | null>(null);
@@ -166,7 +172,7 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
   const [viewing, setViewing] = useState(false);
   /** The photo open in the photo editor. */
   const [editingPhoto, setEditingPhoto] = useState<number | null>(null);
-  const [sheet, setSheet] = useState<'collection' | 'recorder' | 'recordings' | 'music' | null>(null);
+  const [sheet, setSheet] = useState<'collection' | 'recorder' | 'recordings' | 'music' | 'location' | null>(null);
 
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const tracks = useMemo(() => buildTracks(song, voice), [song, voice]);
@@ -175,7 +181,7 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
   // Leaving with unsaved changes asks first (Back, the close button, the back gesture).
   // After "Discard": the leave action waits here until the guard is off, then runs.
   const [leaving, setLeaving] = useState<Parameters<typeof navigation.dispatch>[0] | null>(null);
-  const dirty = !saved && !leaving && signature({ photo, morePhotos: photos.slice(1), song, voice, caption, folder }) !== initialSig;
+  const dirty = !saved && !leaving && signature({ photo, morePhotos: photos.slice(1), song, voice, caption, location, folder }) !== initialSig;
   useEffect(() => {
     if (leaving) navigation.dispatch(leaving);
   }, [leaving, navigation]);
@@ -374,6 +380,7 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
         morePhotos: photos.slice(1).map((p) => ({ uri: p.uri })),
         tracks: tracks.map(({ id: _id, ...t }) => t),
         caption,
+        location: location.trim(),
         folder,
       });
       setSaved(true);
@@ -604,6 +611,16 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
           onPress={() => setSheet('collection')}
         />
 
+        <ChoiceRow
+          icon="pin"
+          title={location || 'Add a location'}
+          detail={location ? 'Location · tap to change' : 'Type a place, or use your location'}
+          accent={colors.textMuted}
+          onPress={() => setSheet('location')}
+        >
+          {location ? <IconButton icon="close" label="Remove location" size={40} onPress={() => setLocation('')} /> : null}
+        </ChoiceRow>
+
         <View style={{ gap: space.sm }}>
           <Text variant="label">Caption</Text>
           <TextInput
@@ -645,6 +662,15 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
         onClose={() => setSheet(null)}
         onPick={(f) => {
           setFolder(f);
+          setSheet(null);
+        }}
+      />
+      <LocationSheet
+        visible={sheet === 'location'}
+        initial={location}
+        onClose={() => setSheet(null)}
+        onSave={(name) => {
+          setLocation(name);
           setSheet(null);
         }}
       />

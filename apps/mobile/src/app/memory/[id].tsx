@@ -431,6 +431,14 @@ export default function Player() {
           {memory.caption ? (
             <Caption key={memory.id} text={memory.caption} color={c.text} linkColor={c.primary} />
           ) : null}
+          {memory.manifest.location ? (
+            <View style={styles.place} accessibilityLabel={`Location: ${memory.manifest.location.name}`}>
+              <Icon name="pin" size={14} color={c.textMuted} />
+              <Text variant="caption" color={c.textMuted} numberOfLines={1} style={{ flexShrink: 1 }}>
+                {memory.manifest.location.name}
+              </Text>
+            </View>
+          ) : null}
           <Text variant="caption" color={c.textMuted}>
             {formatMemoryDate(memory)}
             {memory.folder ? ` · ${memory.folder}` : ''}
@@ -550,6 +558,7 @@ export default function Player() {
 }
 
 const styles = StyleSheet.create({
+  place: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   dots: { position: 'absolute', left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', gap: 5 },
   dot: { height: 6, borderRadius: 3 },
   fill: { flex: 1 },

@@ -136,7 +136,7 @@ export function layOut(o: Overlay, fonts: SkTypefaceFontProvider | null): Laid {
 }
 
 /** Draws a laid-out overlay centred on (0, 0), in units. */
-export function drawLocal(canvas: SkCanvas, o: Overlay, laid: Laid) {
+export function drawLocal(canvas: SkCanvas, o: Pick<Overlay, 'kind' | 'background' | 'bgColor'>, laid: Laid) {
   const left = -laid.width / 2;
   const top = -laid.height / 2;
   if (o.kind === 'text' && o.background !== 'none') {

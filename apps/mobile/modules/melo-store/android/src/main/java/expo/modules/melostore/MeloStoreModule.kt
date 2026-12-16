@@ -332,6 +332,42 @@ class MeloStoreModule : Module() {
     Events("onVideoProgress")
 
     /** Makes an MP4 of a memory (see VideoExporter). Resolves with the file's path. */
+    // Places matching typed words, from the phone's own address lookup (Google's on most
+    // phones). Only the names are returned; coordinates are not.
+    AsyncFunction("searchPlaces") { query: String, max: Int, promise: Promise ->
+      val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
+      if (!android.location.Geocoder.isPresent()) {
+        promise.resolve(emptyList<Map<String, String?>>())
+        return@AsyncFunction
+      }
+      val geocoder = android.location.Geocoder(context, java.util.Locale.getDefault())
+      fun names(list: List<android.location.Address>) = list.map { a ->
+        mapOf(
+          "name" to a.featureName,
+          "street" to a.thoroughfare,
+          "streetNumber" to a.subThoroughfare,
+          "district" to a.subLocality,
+          "city" to a.locality,
+          "subregion" to a.subAdminArea,
+          "region" to a.adminArea,
+          "country" to a.countryName,
+        )
+      }
+      try {
+        if (Build.VERSION.SDK_INT >= 33) {
+          geocoder.getFromLocationName(query, max, object : android.location.Geocoder.GeocodeListener {
+            override fun onGeocode(addresses: MutableList<android.location.Address>) = promise.resolve(names(addresses))
+            override fun onError(errorMessage: String?) = promise.reject("ERR_PLACES", errorMessage ?: "Place search failed", null)
+          })
+        } else {
+          @Suppress("DEPRECATION")
+          promise.resolve(names(geocoder.getFromLocationName(query, max) ?: emptyList()))
+        }
+      } catch (e: Exception) {
+        promise.reject("ERR_PLACES", e.message ?: "Place search failed", e)
+      }
+    }
+
     AsyncFunction("exportVideo") { spec: String, promise: Promise ->
       val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
       val exporter = videoExporter ?: VideoExporter(context).also { videoExporter = it }

@@ -90,6 +90,14 @@ describe('Melo photo', () => {
     expect(photo.manifest.tracks[1]!.credit).toBeUndefined();
   });
 
+  it('keeps a location name, and leaves it out when not set', () => {
+    const d = { ...draft(), location: { name: 'Baga Beach, Goa' } };
+    const { bytes } = writeMelo({ image: fakeJpeg(), manifest: d, audio: { t1: music, t2: voice } });
+    expect(readMelo(bytes)!.manifest.location).toEqual({ name: 'Baga Beach, Goa' });
+    const plain = writeMelo({ image: fakeJpeg(), manifest: draft(), audio: { t1: music, t2: voice } });
+    expect(readMelo(plain.bytes)!.manifest.location).toBeUndefined();
+  });
+
   it('detects from the last 32 bytes only', () => {
     const { bytes } = writeMelo({ image: fakeJpeg(), manifest: draft(), audio: { t1: music, t2: voice } });
     const footer = readFooter(bytes.subarray(bytes.length - FOOTER_SIZE));

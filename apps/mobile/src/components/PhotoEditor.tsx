@@ -379,7 +379,13 @@ function EditorBody({
             stageW={stage.w}
             stageH={stage.h}
             picking={picking !== null}
-            onMove={(id, place) => setOverlays((list) => list.map((o) => (o.id === id ? { ...o, ...place } : o)))}
+            onMove={(id, place) =>
+              // The item you just moved comes to the front, like Instagram.
+              setOverlays((list) => {
+                const moved = list.find((o) => o.id === id);
+                return moved ? [...list.filter((o) => o.id !== id), { ...moved, ...place }] : list;
+              })
+            }
             onRemove={(id) => setOverlays((list) => list.filter((o) => o.id !== id))}
             onEdit={(id) => {
               const item = overlays.find((o) => o.id === id);

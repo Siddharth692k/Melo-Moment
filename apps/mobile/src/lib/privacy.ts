@@ -31,8 +31,9 @@ export const PRIVACY: PrivacySection[] = [
       'Microphone: only while you record a voice note.',
       'Audio files: to list the songs and recordings on your phone so you can pick one. Nothing is uploaded.',
       'Fingerprint or face: only if you turn on fingerprint unlock. Android checks it; the app never sees your fingerprint, only whether the check passed.',
-      'Internet: only for Google Drive backup, if you turn it on, and for searching and downloading Free music when you use it.',
+      'Internet: only for Google Drive backup, if you turn it on, for searching and downloading Free music when you use it, and for finding or suggesting a place’s name when you add a location.',
       'Vibration: for the small vibration on taps, which you can turn off in Settings › Sound and vibration.',
+      'Location: only when you tap “Use my location” while adding a place to a memory, to find the place’s name. Never in the background.',
     ],
   },
   {
@@ -54,9 +55,16 @@ export const PRIVACY: PrivacySection[] = [
     ],
   },
   {
+    title: 'Location (optional)',
+    paragraphs: [
+      'If you tap “Use my location”, the phone finds where you are and asks Android’s address lookup (on most phones run by Google) for the name of that place. Melo Moment keeps only the name you choose, such as “Baga Beach, Goa”. Your position is never saved in the memory, never kept by the app and never sent to the developer.',
+      'You can also type a place. While you type, the words in the place box (and nothing else) are sent to Android’s address lookup (on most phones run by Google) and to Photon, an OpenStreetMap search run by komoot, to suggest matching places. Like any website, these services can see your phone’s internet address. Typing a place never uses your location. The place name is saved inside the memory, so it goes along when you share it. You can change or remove it any time by editing the memory.',
+    ],
+  },
+  {
     title: 'Sharing',
     paragraphs: [
-      'When you share a memory, the app hands the file to the app you choose (Drive, Gmail, WhatsApp…). The file contains the photo, its sound and its caption. What happens next is up to that app and the people you send it to.',
+      'When you share a memory, the app hands the file to the app you choose (Drive, Gmail, WhatsApp…). The file contains the photo, its sound, its caption and its place name, if you added one. What happens next is up to that app and the people you send it to.',
     ],
   },
   {
