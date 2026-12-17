@@ -38,7 +38,7 @@ Legend: **Free** = no running cost. **Paid** = needs a server, storage or accoun
 
 | # | Item |
 |---|---|
-| W1 | SEO: meta description, Open Graph and Twitter cards (link previews), JSON-LD `SoftwareApplication`, `sitemap.xml`, `robots.txt`, canonical URLs. Google Search Console needs the owner's Google account (free). |
+| W1 | ✅ Done (17 Dec 2026, commit 9bf6117). SEO: meta description, Open Graph and Twitter cards (link previews), JSON-LD `SoftwareApplication`, `sitemap.xml`, `robots.txt`, canonical URLs. Google Search Console needs the owner's Google account (free). |
 | W2 | Click sounds on the website (the app's synthesized clap, Web Audio), with an off switch. |
 | W3 | A LinkedIn post about the app. Draft text and image prepared here; the owner posts it. |
 
