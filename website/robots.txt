@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://melo-moment.pages.dev/sitemap.xml
