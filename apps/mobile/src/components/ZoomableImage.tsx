@@ -9,7 +9,7 @@ import {
   useSimultaneousGestures,
   useTapGesture,
 } from 'react-native-gesture-handler';
-import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
 const MAX_SCALE = 5;
@@ -24,6 +24,16 @@ interface Props {
   onTap?(): void;
   /** A sideways swipe while not zoomed: +1 = next photo, -1 = previous. */
   onSwipe?(direction: 1 | -1): void;
+  /** An up (+1) or down (-1) swipe while not zoomed: the next or previous memory. */
+  onSwipeVertical?(direction: 1 | -1): void;
+  /**
+   * Follows the finger up and down (the player moves the photos with it, Reels-style).
+   * When a swipe is far enough it slides the rest of the way, then onSwipeVertical runs.
+   */
+  dragY?: SharedValue<number>;
+  /** Whether there's a memory before or after; without one the drag only gives a little. */
+  hasPrev?: boolean;
+  hasNext?: boolean;
 }
 
 /** How far (in points) a sideways swipe must go to change the photo. */
@@ -33,7 +43,7 @@ const SWIPE_DISTANCE = 60;
  * A full-screen photo you can pinch to zoom, drag when zoomed, and double-tap to zoom
  * in at that spot (or back out). Gestures run on the UI thread.
  */
-export function ZoomableImage({ uri, cacheKey, accessibilityLabel, onTap, onSwipe }: Props) {
+export function ZoomableImage({ uri, cacheKey, accessibilityLabel, onTap, onSwipe, onSwipeVertical, dragY, hasPrev = false, hasNext = false }: Props) {
   const { width, height } = useWindowDimensions();
   const scale = useSharedValue(1);
   const savedScale = useSharedValue(1);
@@ -45,6 +55,8 @@ export function ZoomableImage({ uri, cacheKey, accessibilityLabel, onTap, onSwip
   const swipeY = useSharedValue(0);
   const canSwipe = onSwipe !== undefined;
   const swipe = (direction: 1 | -1) => onSwipe?.(direction);
+  const canSwipeVertical = onSwipeVertical !== undefined;
+  const swipeVertical = (direction: 1 | -1) => onSwipeVertical?.(direction);
 
   // How far the zoomed photo may move before an edge comes into view.
   const bound = (s: number, size: number) => {
@@ -77,7 +89,13 @@ export function ZoomableImage({ uri, cacheKey, accessibilityLabel, onTap, onSwip
       const s = scale.get();
       swipeX.set(e.translationX);
       swipeY.set(e.translationY);
-      if (s <= 1) return; // nothing to move when not zoomed
+      if (s <= 1 && dragY && canSwipeVertical && Math.abs(e.translationY) > Math.abs(e.translationX)) {
+        // Up shows the next memory, down the previous; past the ends it only gives a little.
+        const dy = e.translationY;
+        const free = dy < 0 ? hasNext : hasPrev;
+        dragY.set(free ? dy : dy * 0.2);
+      }
+      if (s <= 1) return; // nothing else to move when not zoomed
       tx.set(clamp(savedTx.get() + e.translationX, bound(s, width)));
       ty.set(clamp(savedTy.get() + e.translationY, bound(s, height)));
     },
@@ -91,6 +109,19 @@ export function ZoomableImage({ uri, cacheKey, accessibilityLabel, onTap, onSwip
       swipeY.set(0);
       if (canSwipe && scale.get() <= 1 && Math.abs(dx) > SWIPE_DISTANCE && Math.abs(dx) > Math.abs(dy) * 1.5) {
         scheduleOnRN(swipe, dx < 0 ? 1 : -1);
+      } else if (dragY && canSwipeVertical) {
+        const dir = dy < 0 ? 1 : -1;
+        const allowed = dir > 0 ? hasNext : hasPrev;
+        if (scale.get() <= 1 && allowed && Math.abs(dy) > height * 0.28 && Math.abs(dy) > Math.abs(dx)) {
+          // Finish the slide, then hand over to the next memory (already on screen).
+          dragY.set(
+            withTiming(-dir * height, { duration: 170 }, (done) => {
+              if (done) scheduleOnRN(swipeVertical, dir);
+            }),
+          );
+        } else {
+          dragY.set(withSpring(0, { damping: 20, stiffness: 260 }));
+        }
       }
     },
   });

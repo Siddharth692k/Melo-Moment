@@ -1,3 +1,4 @@
+import { setHand, useHand } from '@/lib/hand';
 import { radius, space } from '@melo/design';
 import * as DocumentPicker from 'expo-document-picker';
 import { useEffect, useState } from 'react';
@@ -13,7 +14,7 @@ import { connectGoogle, disconnectGoogle, googleEmail, isGoogleConnected } from 
 import { clearCache, storageUse, type StorageUse } from '@/lib/cache';
 import { formatBytes } from '@/lib/format';
 import { refreshLibrary, relockAll, useLibrary } from '@/lib/library-store';
-import { AUTO_LOCK_CHOICES, FEEDBACK_LEVELS, loadSettings, saveSettings, type Appearance, type AutoLockMinutes, type FeedbackLevel, type Rotation } from '@/lib/settings';
+import { AUTO_LOCK_CHOICES, FEEDBACK_LEVELS, loadSettings, saveSettings, type Appearance, type AutoLockMinutes, type FeedbackLevel, type Rotation, type Hand } from '@/lib/settings';
 import { prepare, sample, setFeedbackLevels } from '@/lib/feedback';
 import { AppLockConfirmSheet, AppLockSetupSheet } from '@/components/LockSheets';
 import { appLockStatus, removeAppLock, setAppLockEnabled, type AppLockStatus } from '@/lib/app-lock';
@@ -84,7 +85,26 @@ export function AppearancePage() {
         ))}
       </Group>
       <RotationSection />
+      <HandSection />
     </>
+  );
+}
+
+const HANDS: { value: Hand; label: string; detail: string }[] = [
+  { value: 'both', label: 'Both hands', detail: 'The + button on the right, play on the left' },
+  { value: 'right', label: 'Right hand', detail: 'The + button and play on the right, easy to reach with your right thumb' },
+  { value: 'left', label: 'Left hand', detail: 'The + button and play on the left, easy to reach with your left thumb' },
+];
+
+/** Settings › Appearance › Buttons for: which side the main buttons sit on. */
+function HandSection() {
+  const hand = useHand();
+  return (
+    <Group title="Buttons for">
+      {HANDS.map((o, i) => (
+        <Choice key={o.value} first={i === 0} label={o.label} detail={o.detail} selected={hand === o.value} onPress={() => setHand(o.value)} />
+      ))}
+    </Group>
   );
 }
 

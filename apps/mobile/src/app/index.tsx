@@ -1,3 +1,4 @@
+import { fabSide, useHand } from '@/lib/hand';
 import { onThisDay } from '@melo/core';
 import { radius, space } from '@melo/design';
 import { Image } from 'expo-image';
@@ -47,6 +48,7 @@ export default function Home() {
   const favIds = new Set(library?.favorites ?? []);
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
+  const hand = useHand();
   const { width } = useWindowDimensions();
   const columns = gridColumns(width);
   const tile = (width - SIDE * 2 - GAP * (columns - 1)) / columns;
@@ -136,7 +138,7 @@ export default function Home() {
         }
         renderItem={({ item }) =>
           item.memory ? (
-            <MemoryTile memory={item.memory} size={tile} favorite={favIds.has(item.memory.id)} onLongPress={() => memoryMenu.open(item.memory!)} />
+            <MemoryTile list="all" memory={item.memory} size={tile} favorite={favIds.has(item.memory.id)} onLongPress={() => memoryMenu.open(item.memory!)} />
           ) : (
             <LockedTile size={tile} onPress={() => setUnlocking({ lockId: item.lockId!, memoryId: item.memoryId! })} />
           )
@@ -146,7 +148,7 @@ export default function Home() {
         accessibilityRole="button"
         accessibilityLabel="Add a memory"
         onPress={() => router.push('/create')}
-        style={({ pressed }) => [styles.fab, { bottom: insets.bottom + space.xl, opacity: pressed ? 0.85 : 1 }]}
+        style={({ pressed }) => [styles.fab, fabSide(hand), { bottom: insets.bottom + space.xl, opacity: pressed ? 0.85 : 1 }]}
       >
         <View style={[styles.fabInner, { backgroundColor: colors.primary }]}>
           <Icon name="plus" size={30} color={colors.onPrimary} />
@@ -391,6 +393,6 @@ const styles = StyleSheet.create({
   coverEmpty: { alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
   dashed: { borderStyle: 'dashed', borderWidth: 1.5 },
   favBadge: { position: 'absolute', top: space.sm, left: space.sm, width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
-  fab: { position: 'absolute', right: space.xl, width: 64, height: 64, borderRadius: 32, overflow: 'hidden', elevation: 6 },
+  fab: { position: 'absolute', width: 64, height: 64, borderRadius: 32, overflow: 'hidden', elevation: 6 },
   fabInner: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 });

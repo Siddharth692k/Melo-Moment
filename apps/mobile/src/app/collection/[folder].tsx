@@ -1,3 +1,4 @@
+import { fabSide, useHand } from '@/lib/hand';
 import { space } from '@melo/design';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
@@ -37,6 +38,7 @@ export default function CollectionScreen() {
   const memoryMenu = useMemoryMenu();
   const library = useLibrary();
   const { colors } = useTheme();
+  const hand = useHand();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const columns = gridColumns(width);
@@ -276,6 +278,7 @@ export default function CollectionScreen() {
           renderItem={({ item }) =>
             item.memory ? (
               <MemoryTile
+                list={`c:${folder}`}
                 memory={item.memory}
                 size={tile}
                 favorite={library?.favorites.includes(item.memory.id)}
@@ -305,7 +308,7 @@ export default function CollectionScreen() {
           accessibilityRole="button"
           accessibilityLabel={`Add a memory to ${folder}`}
           onPress={() => router.push({ pathname: '/create', params: { folder } })}
-          style={({ pressed }) => [styles.fab, { bottom: insets.bottom + space.xl, opacity: pressed ? 0.85 : 1 }]}
+          style={({ pressed }) => [styles.fab, fabSide(hand), { bottom: insets.bottom + space.xl, opacity: pressed ? 0.85 : 1 }]}
         >
           <View style={[styles.fabInner, { backgroundColor: colors.primary }]}>
             <Icon name="plus" size={30} color={colors.onPrimary} />
@@ -369,6 +372,6 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   center: { alignItems: 'center', justifyContent: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingHorizontal: space.sm, paddingBottom: space.sm },
-  fab: { position: 'absolute', right: space.xl, width: 64, height: 64, borderRadius: 32, overflow: 'hidden', elevation: 6 },
+  fab: { position: 'absolute', width: 64, height: 64, borderRadius: 32, overflow: 'hidden', elevation: 6 },
   fabInner: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 });

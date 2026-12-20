@@ -1,6 +1,7 @@
 import { motion, radius, space } from '@melo/design';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { Image } from 'expo-image';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Pressable } from '@/components/Pressable';
@@ -24,22 +25,41 @@ import { ZoomableImage } from '@/components/ZoomableImage';
 import { IconButton, PrimaryButton, Text } from '@/components/ui';
 import { formatDuration, formatMemoryDate } from '@/lib/format';
 import { creditLine } from '@/lib/free-music';
-import { deleteMemory, extractPhoto, extractTrack, moveMemory, photoIds, saveOpenedMemory } from '@/lib/library';
+import { deleteMemory, extractPhoto, extractTrack, moveMemory, photoIds, saveOpenedMemory, type Memory } from '@/lib/library';
 import { findMemory, forgetOpened, memoryIn, refreshLibrary, stillLocked, toggleFavorite, useLibrary } from '@/lib/library-store';
 import { deleteLockedItem, isUnlocked, lockForCollection, lockMemory, moveLockedItem, removeLock } from '@/lib/vault';
 import { useMixPlayer, type MixTrack } from '@/lib/mix-player';
 import { shareWithChoice } from '@/components/ShareMemory';
 import { centredInset } from '@/theme/layout';
+import { useHand } from '@/lib/hand';
+import { neighbour } from '@/lib/memory-lists';
 import { playerColors as c } from '@/theme/theme';
 
 /** The player's mute button, kept while the app runs. */
 let sessionMuted = false;
 
-export default function Player() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+/**
+ * The player for one memory. Swiping the photo up or down opens the next or previous memory
+ * of the list it was opened from; each memory gets a fresh player (remounted by its id).
+ */
+export default function PlayerScreen() {
+  const { id, list } = useLocalSearchParams<{ id: string; list?: string }>();
+  return <Player key={id} id={id} list={list} />;
+}
+
+function Player({ id, list }: { id: string; list?: string }) {
+  const hand = useHand();
+  // Reels-style: the photo follows the finger up and down, with the next and previous
+  // memories' photos just below and above it.
+  const screenH = useWindowDimensions().height;
+  const drag = useSharedValue(0);
+  const dragStyle = useAnimatedStyle(() => ({ transform: [{ translateY: drag.get() }] }));
+  const panelFade = useAnimatedStyle(() => ({ opacity: 1 - Math.min(1, Math.abs(drag.get()) / 160) }))
   // Read from the subscribed list (not a module lookup) so the React Compiler sees it change.
   const library = useLibrary();
   const memory = memoryIn(library, id);
+  const prevMemory = memory ? neighbour(library, list, memory.id, -1) : undefined;
+  const nextMemory = memory ? neighbour(library, list, memory.id, 1) : undefined;
   const favorite = library?.favorites.includes(id) ?? false;
   const insets = useSafeAreaInsets();
   // On tablets the controls stay a readable width, centred over the photo.
@@ -347,17 +367,33 @@ export default function Player() {
     ]);
   }
 
+  /** Up: the next memory in the list; down: the previous one (its photo is already showing). */
+  function goToMemory(by: 1 | -1) {
+    const next = by > 0 ? nextMemory : prevMemory;
+    if (!next) return;
+    mix.player?.pause();
+    router.setParams({ id: next.id });
+  }
+
   return (
     <View style={[styles.fill, { backgroundColor: '#000' }]}>
       <StatusBar style="light" hidden={!chrome} />
+      <Animated.View style={[StyleSheet.absoluteFill, dragStyle]}>
+      {prevMemory && <NeighbourPhoto memory={prevMemory} offset={-screenH} />}
       <ZoomableImage
         key={slide}
+        dragY={memory.opened ? undefined : drag}
+        hasPrev={!!prevMemory}
+        hasNext={!!nextMemory}
         uri={slideUris[slide]!}
         cacheKey={slideUris[slide] === memory.uri ? `${memory.id}:${memory.manifest.updatedAt ?? memory.manifest.createdAt}` : undefined}
         accessibilityLabel={`${memory.caption || 'Photo'}${slideCount > 1 ? `, photo ${slide + 1} of ${slideCount}` : ''}`}
         onTap={() => setChrome((v) => !v)}
         onSwipe={slideCount > 1 ? (d) => goToSlide(slide + d) : undefined}
+        onSwipeVertical={memory.opened ? undefined : goToMemory}
       />
+      {nextMemory && <NeighbourPhoto memory={nextMemory} offset={screenH} />}
+      </Animated.View>
       {slideCount > 1 && chrome && (
         <View pointerEvents="none" style={[styles.dots, { top: insets.top + space.sm + 56 }]}>
           {slideUris.map((u, i) => (
@@ -431,8 +467,9 @@ export default function Player() {
       )}
 
       {chrome && (
-        <View
+        <Animated.View
           style={[
+            panelFade,
             styles.panel,
             { left: side, right: side },
             {
@@ -466,7 +503,7 @@ export default function Player() {
             <PrimaryButton label="Save to my library" icon="check" onPress={saveOpened} busy={saving} />
           )}
 
-          <View style={styles.row}>
+          <View style={[styles.row, hand === 'right' && { flexDirection: 'row-reverse' }]}>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={playing ? 'Pause' : 'Play'}
@@ -539,7 +576,7 @@ export default function Player() {
               The audio in this photo couldn’t be read.
             </Text>
           )}
-        </View>
+        </Animated.View>
       )}
       <CollectionPicker
         visible={moving}
@@ -579,6 +616,18 @@ export default function Player() {
         onUnlocked={afterConfirm}
       />
     </View>
+  );
+}
+
+/** A neighbouring memory's photo, waiting just above or below the current one. */
+function NeighbourPhoto({ memory, offset }: { memory: Memory; offset: number }) {
+  return (
+    <Image
+      source={{ uri: memory.uri, cacheKey: `${memory.id}:${memory.manifest.updatedAt ?? memory.manifest.createdAt}` }}
+      style={[StyleSheet.absoluteFill, { transform: [{ translateY: offset }] }]}
+      contentFit="contain"
+      accessible={false}
+    />
   );
 }
 
