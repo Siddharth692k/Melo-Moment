@@ -21,10 +21,13 @@ export function MemoryTile({
   favorite,
   onLongPress,
   list,
+  onPress,
 }: {
   memory: Memory;
   /** The list it's shown in ('all', 'fav', 'c:<folder>'), so the player can swipe through it. */
   list?: string;
+  /** Instead of opening the memory's own player (a collection with its own song). */
+  onPress?(): void;
   size: number;
   favorite?: boolean;
   onLongPress?(): void;
@@ -36,7 +39,7 @@ export function MemoryTile({
       accessibilityRole="button"
       accessibilityLabel={`${title}, ${formatMemoryDate(memory)}${memory.manifest.photos.length ? `, ${memory.manifest.photos.length + 1} photos` : ''}${favorite ? ', favourite' : ''}. Play memory`}
       accessibilityHint={onLongPress ? 'Long press for more options' : undefined}
-      onPress={() => router.push({ pathname: '/memory/[id]', params: list ? { id: memory.id, list } : { id: memory.id } })}
+      onPress={onPress ?? (() => router.push({ pathname: '/memory/[id]', params: list ? { id: memory.id, list } : { id: memory.id } }))}
       onLongPress={onLongPress}
       style={({ pressed }) => [{ width: size, gap: space.xs, opacity: pressed ? 0.8 : 1 }]}
     >

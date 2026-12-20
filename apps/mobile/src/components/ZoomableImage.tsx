@@ -99,7 +99,7 @@ export function ZoomableImage({ uri, cacheKey, accessibilityLabel, onTap, onSwip
       tx.set(clamp(savedTx.get() + e.translationX, bound(s, width)));
       ty.set(clamp(savedTy.get() + e.translationY, bound(s, height)));
     },
-    onDeactivate: () => {
+    onDeactivate: (e) => {
       savedTx.set(tx.get());
       savedTy.set(ty.get());
       // Not zoomed: a clear sideways swipe changes the photo.
@@ -112,10 +112,12 @@ export function ZoomableImage({ uri, cacheKey, accessibilityLabel, onTap, onSwip
       } else if (dragY && canSwipeVertical) {
         const dir = dy < 0 ? 1 : -1;
         const allowed = dir > 0 ? hasNext : hasPrev;
-        if (scale.get() <= 1 && allowed && Math.abs(dy) > height * 0.28 && Math.abs(dy) > Math.abs(dx)) {
+        // Like Reels: a quick flick is enough, or a slower drag past about an eighth of the screen.
+        const flick = Math.abs(e.velocityY) > 600 && Math.sign(e.velocityY) === Math.sign(dy);
+        if (scale.get() <= 1 && allowed && (flick || Math.abs(dy) > height * 0.12) && Math.abs(dy) > Math.abs(dx)) {
           // Finish the slide, then hand over to the next memory (already on screen).
           dragY.set(
-            withTiming(-dir * height, { duration: 170 }, (done) => {
+            withTiming(-dir * height, { duration: 160 }, (done) => {
               if (done) scheduleOnRN(swipeVertical, dir);
             }),
           );

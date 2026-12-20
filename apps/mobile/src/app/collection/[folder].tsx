@@ -1,6 +1,6 @@
 import { fabSide, useHand } from '@/lib/hand';
 import { space } from '@melo/design';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { FlatList, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Pressable } from '@/components/Pressable';
@@ -13,7 +13,9 @@ import { useMemoryMenu } from '@/components/MemoryMenu';
 import { MemoryTile } from '@/components/MemoryTile';
 import { LockSetupSheet, UnlockSheet } from '@/components/LockSheets';
 import { NameDialog } from '@/components/NameDialog';
-import { IconButton, PrimaryButton, Text } from '@/components/ui';
+import { ChoiceRow, IconButton, PrimaryButton, Text } from '@/components/ui';
+import { MusicPicker } from '@/components/MusicPicker';
+import { getCollectionSong, removeCollectionSong, renameCollectionSong, songFromFiles, songFromFreeMusic, songFromPhone, type CollectionSong } from '@/lib/collection-song';
 import { deleteCollection, rememberCollection, renameCollection, setCollectionCover } from '@/lib/collections';
 import { backend } from '@/lib/backend';
 import { moveMemory, type Memory } from '@/lib/library';
@@ -60,6 +62,29 @@ export default function CollectionScreen() {
   const [sorting, setSorting] = useState<{ folder: string; sort: SortKey; order: string[] }>(() => ({ folder, ...collectionSort(folder) }));
   const current = sorting.folder === folder ? sorting : { folder, ...collectionSort(folder) };
   const [arranging, setArranging] = useState(false);
+  // The collection's own song, for Play collection.
+  const [song, setSong] = useState<{ folder: string; song: CollectionSong | null }>(() => ({ folder, song: getCollectionSong(folder) }));
+  const collectionSong = song.folder === folder ? song.song : getCollectionSong(folder);
+  const [pickingSong, setPickingSong] = useState(false);
+  const [songBusy, setSongBusy] = useState(false);
+
+  async function chooseSong(get: () => Promise<CollectionSong | null>) {
+    setPickingSong(false);
+    setSongBusy(true);
+    try {
+      const s = await get();
+      if (s) setSong({ folder, song: s });
+    } catch (e) {
+      showDialog('Couldn’t use that song', e instanceof Error ? e.message : String(e));
+    } finally {
+      setSongBusy(false);
+    }
+  }
+
+  function removeSong() {
+    removeCollectionSong(folder);
+    setSong({ folder, song: null });
+  }
   const shown = sortMemories([...memories, ...ownLocked], current.sort, current.order);
   const cells: Cell[] = [
     ...shown.map((m) => ({ key: m.lock && m.lock.lockId !== lockId ? `u-${m.id}` : m.id, memory: m })),
@@ -100,6 +125,7 @@ export default function CollectionScreen() {
     try {
       const to = await renameCollection(folder, name, allFolders);
       renameCollectionSort(folder, to);
+      renameCollectionSong(folder, to);
       await refreshLibrary();
       router.setParams({ folder: to });
     } catch (e) {
@@ -119,6 +145,7 @@ export default function CollectionScreen() {
     const done = async (mode: 'keep' | 'delete') => {
       try {
         await deleteCollection(folder, library?.memories ?? [], mode);
+        removeCollectionSong(folder);
         await refreshLibrary();
         router.back();
       } catch (e) {
@@ -261,6 +288,31 @@ export default function CollectionScreen() {
           columnWrapperStyle={{ gap: GAP, paddingHorizontal: SIDE }}
           contentContainerStyle={{ gap: space.xl, paddingTop: space.md, paddingBottom: insets.bottom + 120 }}
           ListHeaderComponent={
+            <View style={{ gap: space.md }}>
+            <View style={{ paddingHorizontal: SIDE }}>
+              <ChoiceRow
+                icon="music"
+                title={songBusy ? 'Opening song…' : collectionSong ? collectionSong.title : 'Add a collection song'}
+                detail={collectionSong ? 'Plays over every memory here · tap to change' : 'One song for a slideshow of every memory here'}
+                accent={colors.music}
+                onPress={() => setPickingSong(true)}
+              >
+                {collectionSong ? (
+                  <>
+                    <IconButton icon="close" label="Remove the collection song" size={40} onPress={removeSong} />
+                    <IconButton
+                      icon="play"
+                      label="Play collection"
+                      size={44}
+                      color={colors.onPrimary}
+                      background={colors.primary}
+                      // A new route: typed-route names are regenerated at build time.
+                      onPress={() => router.push({ pathname: '/collection-play/[folder]', params: { folder } } as unknown as Href)}
+                    />
+                  </>
+                ) : null}
+              </ChoiceRow>
+            </View>
             <View style={styles.listHead}>
               <Text variant="caption" muted style={{ flex: 1 }}>
                 {cells.length} {cells.length === 1 ? 'memory' : 'memories'} · long-press a photo for more
@@ -274,11 +326,18 @@ export default function CollectionScreen() {
                 onArrange={() => setArranging(true)}
               />
             </View>
+            </View>
           }
           renderItem={({ item }) =>
             item.memory ? (
               <MemoryTile
                 list={`c:${folder}`}
+                // With a collection song, memories play in the collection player, under that song.
+                onPress={
+                  collectionSong
+                    ? () => router.push({ pathname: '/collection-play/[folder]', params: { folder, start: item.memory!.id } } as unknown as Href)
+                    : undefined
+                }
                 memory={item.memory}
                 size={tile}
                 favorite={library?.favorites.includes(item.memory.id)}
@@ -292,6 +351,13 @@ export default function CollectionScreen() {
         />
       )}
 
+      <MusicPicker
+        visible={pickingSong}
+        onClose={() => setPickingSong(false)}
+        onPick={(p) => void chooseSong(() => songFromPhone(folder, p))}
+        onPickFree={(t) => void chooseSong(() => songFromFreeMusic(folder, t))}
+        onBrowse={() => void chooseSong(() => songFromFiles(folder))}
+      />
       <ArrangeSheet
         visible={arranging}
         memories={shown}
