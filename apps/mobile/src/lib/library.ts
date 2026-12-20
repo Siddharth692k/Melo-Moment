@@ -9,6 +9,7 @@ import {
   meloFileName,
   parseManifest,
   readDateTaken,
+  updateMelo,
   readFooter,
   readMelo,
   utf8Decode,
@@ -162,6 +163,8 @@ export interface NewMemoryInput {
   caption: string;
   /** Place name; empty or missing for none. Only the name is stored, never coordinates. */
   location?: string;
+  /** The memory's name; empty or missing for none. */
+  title?: string;
   /** Collection folder, "" for Unsorted. */
   folder: string;
   /** More photos after the first, shown as slides. */
@@ -214,6 +217,7 @@ export async function buildNewMemory(input: NewMemoryInput): Promise<{ bytes: Ui
       takenAt: input.photo.takenAt !== undefined ? input.photo.takenAt : readDateTaken(image),
       caption: input.caption.trim(),
       ...(input.location?.trim() ? { location: { name: input.location.trim() } } : {}),
+      ...(input.title?.trim() ? { title: input.title.trim() } : {}),
       // The folder is the source of truth; this is a hint for rebuilding and for other apps.
       collection: input.folder ? { id: input.folder, name: input.folder } : null,
       app: { name: 'Melo Moment', version: APP_VERSION, platform: Platform.OS },
@@ -272,6 +276,7 @@ export async function buildUpdatedMemory(memory: Memory, input: EditMemoryInput)
       ...kept,
       caption: input.caption.trim(),
       location: input.location?.trim() ? { name: input.location.trim() } : undefined,
+      title: input.title?.trim() || undefined,
       updatedAt: new Date().toISOString(),
       takenAt: !input.photoChanged ? kept.takenAt : input.photo.takenAt !== undefined ? input.photo.takenAt : readDateTaken(image),
       collection: input.folder ? { id: input.folder, name: input.folder } : null,
@@ -307,6 +312,16 @@ export async function saveOpenedMemory(m: Memory): Promise<void> {
 // ---- Organising ------------------------------------------------------------
 
 /** Moves a memory to another collection ("" = Unsorted). The photo and audio don't change. */
+/** Names (or with "", un-names) a memory in place, keeping everything else in the file. */
+export async function renameMemory(memory: Memory, title: string): Promise<void> {
+  const store = storeFor(memory.file);
+  const bytes = await store.readRange(memory.file, 0, await store.size(memory.file));
+  const next = title.trim();
+  const { bytes: out } = updateMelo(bytes, (d) => ({ ...d, title: next || undefined, updatedAt: new Date().toISOString() }));
+  clearPlaybackCache(memory);
+  await backend.overwrite(memory.file, out);
+}
+
 export async function moveMemory(memory: Memory, folder: string): Promise<void> {
   if (memory.folder === folder) return;
   await backend.move(memory.file, folder);

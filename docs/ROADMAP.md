@@ -25,9 +25,9 @@ Legend: **Free** = no running cost. **Paid** = needs a server, storage or accoun
 | F2 | ✅ Done (20 Dec 2026). Swipe between photos while creating a memory (the editor now uses tap-on-thumbnail) | S |
 | F3 | ✅ Done (20 Dec 2026). Mute / unmute button in the player | S |
 | F4 | ✅ Done (20 Dec 2026). Longer captions: 280 → about 2,200 characters (`maxLength` in `MemoryEditor.tsx`), with "more" to expand in the player | S |
-| F5 | Name / rename a memory: a title separate from the caption, saved in the manifest | S–M |
-| F6 | Sorting (date taken, date added, recently edited, name, newest or oldest first) and manual drag-to-reorder per collection. Today the order is fixed in `lib/library.ts`: newest first by date taken | M |
-| F7 | Instagram-style part picker: a scrolling waveform under a fixed window, 15s / 30s / full lengths, plays while dragging | M |
+| F5 | ✅ Done (20 Dec 2026). Name / rename a memory: a title separate from the caption, saved in the manifest | S–M |
+| F6 | ✅ Done (20 Dec 2026). Sorting (date taken, date added, recently edited, name, newest or oldest first) and manual drag-to-reorder per collection. Today the order is fixed in `lib/library.ts`: newest first by date taken | M |
+| F7 | ✅ Done (20 Dec 2026). Instagram-style part picker: a scrolling waveform under a fixed window, 15s / 30s / full lengths, plays while dragging | M |
 | F8 | Swipe up and down between memories, like Reels (collection, All, Favourites, On this day); left and right stays for photos | M |
 | F9 | One song for a whole collection, with a **Play collection** slideshow that mutes each memory's own sound. The song is kept with the collection's details on the phone and included in backups | M |
 | F10 | Left-hand / right-hand / both-hands layout setting: moves the main buttons (+, play, editor actions) to the chosen side | M |

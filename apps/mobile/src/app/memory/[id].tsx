@@ -441,8 +441,13 @@ export default function Player() {
             },
           ]}
         >
+          {memory.manifest.title ? (
+            <Text variant="title" color={c.text} numberOfLines={2}>
+              {memory.manifest.title}
+            </Text>
+          ) : null}
           {memory.caption ? (
-            <Caption key={memory.id} text={memory.caption} color={c.text} linkColor={c.primary} />
+            <Caption key={memory.id} text={memory.caption} color={c.text} linkColor={c.primary} small={!!memory.manifest.title} />
           ) : null}
           {memory.manifest.location ? (
             <View style={styles.place} accessibilityLabel={`Location: ${memory.manifest.location.name}`}>

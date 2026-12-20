@@ -85,6 +85,8 @@ const manifestObject = z.object({
     updatedAt: z.string().optional(),
     /** Wall-clock time the photo was taken (from EXIF), or null. */
     takenAt: z.string().nullable(),
+    /** A short name for the memory, set by the person (absent when not named). */
+    title: z.string().max(120).optional(),
     caption: z.string().default(''),
     /**
      * Where the moment happened, as the person named it ("Goa, India"). Only the name is

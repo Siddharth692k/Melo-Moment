@@ -39,6 +39,7 @@ async function initialFrom(m: Memory): Promise<EditorInitial> {
     ),
     caption: m.caption,
     location: m.manifest.location?.name ?? '',
+    title: m.manifest.title ?? '',
     folder: m.folder,
     song: music
       ? {

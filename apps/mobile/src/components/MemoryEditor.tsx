@@ -9,6 +9,7 @@ import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, TextInpu
 import { Pressable } from '@/components/Pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { showDialog } from './Dialog';
+import { ClipPicker } from './ClipPicker';
 import { CollectionPicker } from './CollectionPicker';
 import { Icon } from './Icon';
 import { LocationSheet } from './LocationSheet';
@@ -120,6 +121,8 @@ export interface EditorInitial {
   caption: string;
   /** Place name, "" when none. */
   location?: string;
+  /** The memory's name, "" when none. */
+  title?: string;
   folder: string;
 }
 
@@ -133,6 +136,8 @@ export interface EditorResult {
   caption: string;
   /** Place name, "" when none. */
   location: string;
+  /** The memory's name, "" when none. */
+  title: string;
   folder: string;
 }
 
@@ -146,7 +151,7 @@ interface EditorProps {
 
 /** A comparable snapshot of the editor's choices, to know whether anything changed. */
 function signature(e: EditorInitial): string {
-  return JSON.stringify([e.photo?.uri ?? null, (e.morePhotos ?? []).map((p) => p.uri), e.song, e.voice && { ...e.voice, recording: e.voice.recording.id }, e.caption.trim(), (e.location ?? '').trim(), e.folder]);
+  return JSON.stringify([e.photo?.uri ?? null, (e.morePhotos ?? []).map((p) => p.uri), e.song, e.voice && { ...e.voice, recording: e.voice.recording.id }, e.caption.trim(), (e.location ?? '').trim(), (e.title ?? '').trim(), e.folder]);
 }
 
 /** The memory editor, used for new memories and for editing saved ones. */
@@ -165,6 +170,7 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
   const [voice, setVoice] = useState<VoiceChoice | null>(initial.voice);
   const [caption, setCaption] = useState(initial.caption);
   const [location, setLocation] = useState(initial.location ?? '');
+  const [title, setTitle] = useState(initial.title ?? '');
   const [aspect, setAspect] = useState(1);
   const [initialSig] = useState(() => signature(initial));
   const [busy, setBusy] = useState<'audio' | 'save' | null>(null);
@@ -206,7 +212,7 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
   // Leaving with unsaved changes asks first (Back, the close button, the back gesture).
   // After "Discard": the leave action waits here until the guard is off, then runs.
   const [leaving, setLeaving] = useState<Parameters<typeof navigation.dispatch>[0] | null>(null);
-  const dirty = !saved && !leaving && signature({ photo, morePhotos: photos.slice(1), song, voice, caption, location, folder }) !== initialSig;
+  const dirty = !saved && !leaving && signature({ photo, morePhotos: photos.slice(1), song, voice, caption, location, title, folder }) !== initialSig;
   useEffect(() => {
     if (leaving) navigation.dispatch(leaving);
   }, [leaving, navigation]);
@@ -408,6 +414,7 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
         tracks: tracks.map(({ id: _id, ...t }) => t),
         caption,
         location: location.trim(),
+        title: title.trim(),
         folder,
       });
       setSaved(true);
@@ -532,17 +539,18 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
           {song && (
             <View style={[card(colors), styles.editor]}>
               <EditorRow label="Part to play" value={`${formatDuration(song.trimStartMs)} – ${formatDuration(song.trimEndMs)} · ${formatDuration(songClip)}`} />
-              <RangeSlider
-                min={0}
-                max={song.durationMs}
-                step={STEP_MS}
-                minGap={Math.min(3000, song.durationMs)}
-                start={song.trimStartMs}
-                end={song.trimEndMs}
-                onChange={(s, e) => setSong({ ...song, trimStartMs: s, trimEndMs: e })}
+              <ClipPicker
+                uri={song.uri}
+                durationMs={song.durationMs}
+                startMs={song.trimStartMs}
+                endMs={song.trimEndMs}
                 color={colors.music}
-                label="Part of the song to play"
-                format={formatDuration}
+                onChange={(s, e) => setSong({ ...song, trimStartMs: s, trimEndMs: e })}
+                onSettled={() => {
+                  // Hear the chosen part from its start.
+                  mix.player?.seek(0);
+                  mix.player?.play();
+                }}
               />
               <EditorRow label="Song volume" value={`${Math.round(song.gain * 100)}%`} />
               <Slider
@@ -656,6 +664,25 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
         >
           {location ? <IconButton icon="close" label="Remove location" size={40} onPress={() => setLocation('')} /> : null}
         </ChoiceRow>
+
+        <View style={{ gap: space.sm }}>
+          <Text variant="label">Name</Text>
+          <TextInput
+            value={title}
+            onChangeText={(t) => setTitle(t.replace(/\n/g, ' '))}
+            placeholder="Give it a name (optional)"
+            placeholderTextColor={colors.textMuted}
+            accessibilityLabel="Memory name"
+            maxLength={80}
+            returnKeyType="done"
+            style={[
+              styles.input,
+              styles.oneLine,
+              typeScale.body,
+              { color: colors.text, backgroundColor: colors.surface, borderColor: colors.border, fontFamily: fonts.regular },
+            ]}
+          />
+        </View>
 
         <View style={{ gap: space.sm }}>
           <Text variant="label">Caption</Text>
@@ -803,6 +830,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     borderWidth: StyleSheet.hairlineWidth,
   },
+  oneLine: { minHeight: 0, paddingVertical: space.md },
   input: { minHeight: 88, borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth, padding: space.lg, textAlignVertical: 'top' },
   sheet: { borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, paddingTop: space.xl, gap: space.md },
   sheetRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 60, paddingHorizontal: space.xl },

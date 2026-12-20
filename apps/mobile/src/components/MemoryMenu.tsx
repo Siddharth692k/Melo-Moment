@@ -1,4 +1,4 @@
-// Long-press menus. Memories: open, favourite, share, move, delete. Collections: open,
+// Long-press menus. Memories: open, favourite, rename, share, move, delete. Collections: open,
 // rename, delete (done on the collection screen, so its checks for locked memories apply).
 //
 // Locked memories offer only Open and favourite here: sharing, moving and deleting them
@@ -7,10 +7,11 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { CollectionPicker } from './CollectionPicker';
+import { NameDialog } from './NameDialog';
 import { showDialog, type DialogButton } from './Dialog';
 import { memoryTitle } from './MemoryTile';
 import type { Collection } from '@/lib/collections';
-import { deleteMemory, moveMemory, type Memory } from '@/lib/library';
+import { deleteMemory, moveMemory, renameMemory, type Memory } from '@/lib/library';
 import { refreshLibrary, toggleFavorite, useLibrary } from '@/lib/library-store';
 import { shareWithChoice } from './ShareMemory';
 import { lockForCollection, lockMemory, isUnlocked } from '@/lib/vault';
@@ -21,6 +22,7 @@ const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 export function useMemoryMenu() {
   const library = useLibrary();
   const [moving, setMoving] = useState<Memory | null>(null);
+  const [renaming, setRenaming] = useState<Memory | null>(null);
 
   function open(m: Memory, extra: DialogButton[] = []) {
     const favorite = library?.favorites.includes(m.id) ?? false;
@@ -31,6 +33,7 @@ export function useMemoryMenu() {
     if (!m.lock && !m.opened) {
       buttons.push(
         ...extra,
+        { text: m.manifest.title ? 'Rename' : 'Name it', onPress: () => setRenaming(m) },
         {
           text: 'Share',
           onPress: () => {
@@ -82,8 +85,31 @@ export function useMemoryMenu() {
     }
   }
 
+  async function rename(title: string) {
+    const m = renaming;
+    setRenaming(null);
+    if (!m) return;
+    try {
+      await renameMemory(m, title);
+      await refreshLibrary();
+    } catch (e) {
+      showDialog('Couldn’t rename the memory', errorText(e));
+    }
+  }
+
   const element = (
-    <CollectionPicker visible={moving !== null} title="Move to" selected={moving?.folder ?? ''} onClose={() => setMoving(null)} onPick={move} />
+    <>
+      <CollectionPicker visible={moving !== null} title="Move to" selected={moving?.folder ?? ''} onClose={() => setMoving(null)} onPick={move} />
+      <NameDialog
+        visible={renaming !== null}
+        title={renaming?.manifest.title ? 'Rename memory' : 'Name this memory'}
+        confirmLabel="Save"
+        initial={renaming?.manifest.title ?? ''}
+        placeholder="Goa sunset, Amma’s birthday…"
+        onCancel={() => setRenaming(null)}
+        onConfirm={(name) => void rename(name)}
+      />
+    </>
   );
   return { open, element };
 }

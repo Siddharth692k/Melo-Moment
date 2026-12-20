@@ -18,7 +18,7 @@ function shareDir(): Directory {
 
 /** "Goa, last sunset of the trip!" → "Goa last sunset of the trip.jpg" */
 export function shareFileName(m: Memory): string {
-  const base = (m.caption || m.manifest.tracks.find((t) => t.title)?.title || '')
+  const base = (m.manifest.title || m.caption || m.manifest.tracks.find((t) => t.title)?.title || '')
     .replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ')
     .replace(/[,.!]+/g, ' ')
     .replace(/\s+/g, ' ')

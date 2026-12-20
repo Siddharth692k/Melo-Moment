@@ -11,7 +11,7 @@ import { SunMark } from './SunMark';
 import { Text } from './ui';
 
 export function memoryTitle(m: Memory): string {
-  return m.caption || m.manifest.tracks[0]?.title || formatMemoryDate(m);
+  return m.manifest.title || m.caption || m.manifest.tracks[0]?.title || formatMemoryDate(m);
 }
 
 /** A square photo with its title and date. Tapping plays the memory. */

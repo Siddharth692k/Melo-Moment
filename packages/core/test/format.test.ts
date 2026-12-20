@@ -90,6 +90,16 @@ describe('Melo photo', () => {
     expect(photo.manifest.tracks[1]!.credit).toBeUndefined();
   });
 
+  it('keeps a name, and can change or remove it in place', () => {
+    const { bytes } = writeMelo({ image: fakeJpeg(), manifest: { ...draft(), title: 'Goa sunset' }, audio: { t1: music, t2: voice } });
+    expect(readMelo(bytes)!.manifest.title).toBe('Goa sunset');
+    const renamed = updateMelo(bytes, (d) => ({ ...d, title: 'Last day' }));
+    expect(readMelo(renamed.bytes)!.manifest.title).toBe('Last day');
+    expect(bytesEqual(readMelo(renamed.bytes)!.trackData('t1'), music)).toBe(true);
+    const cleared = updateMelo(bytes, (d) => ({ ...d, title: undefined }));
+    expect(readMelo(cleared.bytes)!.manifest.title).toBeUndefined();
+  });
+
   it('keeps a location name, and leaves it out when not set', () => {
     const d = { ...draft(), location: { name: 'Baga Beach, Goa' } };
     const { bytes } = writeMelo({ image: fakeJpeg(), manifest: d, audio: { t1: music, t2: voice } });

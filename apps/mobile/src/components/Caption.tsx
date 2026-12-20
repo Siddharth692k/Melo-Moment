@@ -10,14 +10,14 @@ const COLLAPSED_LINES = 2;
  * Tap to expand (a very long caption scrolls inside, so the photo stays visible) and
  * "less" to collapse again.
  */
-export function Caption({ text, color, linkColor }: { text: string; color: string; linkColor: string }) {
+export function Caption({ text, color, linkColor, small = false }: { text: string; color: string; linkColor: string; /** Body size, under the memory's name. */ small?: boolean }) {
   const { height } = useWindowDimensions();
   const [expanded, setExpanded] = useState(false);
   // Measured from an invisible copy laid out without a line limit.
   const [lines, setLines] = useState(0);
   const long = lines > COLLAPSED_LINES;
   const toggle = () => long && setExpanded((v) => !v);
-  const style = [typeScale.title, { color }];
+  const style = [small ? typeScale.body : typeScale.title, { color }];
 
   return (
     <View>

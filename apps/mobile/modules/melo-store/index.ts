@@ -42,6 +42,8 @@ interface MeloStoreNative {
   rename?(uri: string, name: string): Promise<void>;
   /** The phone's music (audio permission needed). */
   /** The app's tap sound at volume 0..1 (follows system volume; silent on silent mode; never interrupts music). */
+  /** Loudness of a song in `buckets` slices, 0..1 (for the clip picker). */
+  waveform?(uri: string, buckets: number): Promise<number[]>;
   /** Pauses other music while a memory plays (nothing during a call). */
   holdAudioFocus?(): boolean;
   releaseAudioFocus?(): void;

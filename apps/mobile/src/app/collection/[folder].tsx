@@ -20,6 +20,8 @@ import { refreshLibrary, stillLocked, useLibrary, type LockedEntry } from '@/lib
 import { lockMemory, removeLock } from '@/lib/vault';
 import { gridColumns } from '@/theme/layout';
 import { useTheme } from '@/theme/theme';
+import { ArrangeSheet, SortButton } from '@/components/SortControls';
+import { collectionSort, renameCollectionSort, setCollectionSort, sortMemories, type SortKey } from '@/lib/sorting';
 
 interface Cell {
   key: string;
@@ -52,9 +54,13 @@ export default function CollectionScreen() {
   // Memories in this collection locked one by one: open ones as photos, the rest as lock tiles.
   const ownLocked = lockId ? [] : (library?.unlocked.filter((m) => m.folder === folder && m.lock && m.lock.lockId !== lockId) ?? []);
   const lockedHere = lockId ? [] : stillLocked(library, folder);
+  // The order chosen for this collection (or arranged by hand).
+  const [sorting, setSorting] = useState<{ folder: string; sort: SortKey; order: string[] }>(() => ({ folder, ...collectionSort(folder) }));
+  const current = sorting.folder === folder ? sorting : { folder, ...collectionSort(folder) };
+  const [arranging, setArranging] = useState(false);
+  const shown = sortMemories([...memories, ...ownLocked], current.sort, current.order);
   const cells: Cell[] = [
-    ...memories.map((m) => ({ key: m.id, memory: m })),
-    ...ownLocked.map((m) => ({ key: `u-${m.id}`, memory: m })),
+    ...shown.map((m) => ({ key: m.lock && m.lock.lockId !== lockId ? `u-${m.id}` : m.id, memory: m })),
     ...lockedHere.map((e) => ({ key: `l-${e.lockId}-${e.memoryId}`, locked: e })),
   ];
   const [unlockingItem, setUnlockingItem] = useState<LockedEntry | null>(null);
@@ -91,6 +97,7 @@ export default function CollectionScreen() {
     setRenaming(false);
     try {
       const to = await renameCollection(folder, name, allFolders);
+      renameCollectionSort(folder, to);
       await refreshLibrary();
       router.setParams({ folder: to });
     } catch (e) {
@@ -252,9 +259,19 @@ export default function CollectionScreen() {
           columnWrapperStyle={{ gap: GAP, paddingHorizontal: SIDE }}
           contentContainerStyle={{ gap: space.xl, paddingTop: space.md, paddingBottom: insets.bottom + 120 }}
           ListHeaderComponent={
-            <Text variant="caption" muted style={{ paddingHorizontal: SIDE }}>
-              {cells.length} {cells.length === 1 ? 'memory' : 'memories'} · long-press a photo for more
-            </Text>
+            <View style={styles.listHead}>
+              <Text variant="caption" muted style={{ flex: 1 }}>
+                {cells.length} {cells.length === 1 ? 'memory' : 'memories'} · long-press a photo for more
+              </Text>
+              <SortButton
+                value={current.sort}
+                onChange={(k) => {
+                  setSorting({ ...current, sort: k });
+                  setCollectionSort(folder, k);
+                }}
+                onArrange={() => setArranging(true)}
+              />
+            </View>
           }
           renderItem={({ item }) =>
             item.memory ? (
@@ -271,6 +288,17 @@ export default function CollectionScreen() {
           }
         />
       )}
+
+      <ArrangeSheet
+        visible={arranging}
+        memories={shown}
+        onCancel={() => setArranging(false)}
+        onDone={(order) => {
+          setArranging(false);
+          setSorting({ folder, sort: 'custom', order });
+          setCollectionSort(folder, 'custom', order);
+        }}
+      />
 
       {cells.length > 0 && (!lockId || isOpen) && (
         <Pressable
@@ -337,6 +365,7 @@ export default function CollectionScreen() {
 }
 
 const styles = StyleSheet.create({
+  listHead: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: SIDE },
   fill: { flex: 1 },
   center: { alignItems: 'center', justifyContent: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingHorizontal: space.sm, paddingBottom: space.sm },

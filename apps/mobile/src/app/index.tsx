@@ -22,6 +22,8 @@ import { showDialog } from '@/components/Dialog';
 import { favoriteMemories, refreshLibrary, stillLocked, useLibrary } from '@/lib/library-store';
 import { gridColumns } from '@/theme/layout';
 import { useTheme } from '@/theme/theme';
+import { SortButton } from '@/components/SortControls';
+import { homeSort, setHomeSort, sortMemories, type SortKey } from '@/lib/sorting';
 
 const GAP = space.md;
 const SIDE = space.lg;
@@ -29,11 +31,12 @@ const SIDE = space.lg;
 export default function Home() {
   const library = useLibrary();
   const memories = library?.memories ?? null;
-  // Grid: library memories, unlocked locked ones, and a locked tile for each still-locked memory lock.
+  const [sort, setSort] = useState<SortKey>(() => homeSort());
+  // Grid: library memories and unlocked locked ones, in the chosen order, then a locked tile
+  // for each still-locked memory lock.
   const cells: Cell[] = library
     ? [
-        ...library.memories.map((m) => ({ key: m.id, memory: m })),
-        ...library.unlocked.map((m) => ({ key: `u-${m.id}`, memory: m })),
+        ...sortMemories([...library.memories, ...library.unlocked], sort).map((m) => ({ key: m.lock ? `u-${m.id}` : m.id, memory: m })),
         // Every still-locked memory, also those in a locked collection.
         ...stillLocked(library).map((e) => ({ key: `l-${e.lockId}-${e.memoryId}`, lockId: e.lockId, memoryId: e.memoryId })),
       ]
@@ -114,9 +117,16 @@ export default function Home() {
             <Collections collections={collections} favorites={favorites} onNew={() => setNaming(true)} />
             {library && library.plain.length > 0 && <WithoutSound photos={library.plain} />}
             {library && maybeAfterReinstall(library.collections) && <AfterReinstall />}
-            <Text variant="title" style={{ paddingHorizontal: SIDE }}>
-              All memories
-            </Text>
+            <View style={styles.titleRow}>
+              <Text variant="title">All memories</Text>
+              <SortButton
+                value={sort}
+                onChange={(k) => {
+                  setSort(k);
+                  setHomeSort(k);
+                }}
+              />
+            </View>
           </View>
         }
         ListEmptyComponent={
@@ -364,6 +374,7 @@ function OnThisDay({ groups }: { groups: ReturnType<typeof onThisDay<Memory>> })
 }
 
 const styles = StyleSheet.create({
+  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: SIDE },
   notice: { borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth, padding: space.lg, gap: space.xs },
   fill: { flex: 1 },
   header: {

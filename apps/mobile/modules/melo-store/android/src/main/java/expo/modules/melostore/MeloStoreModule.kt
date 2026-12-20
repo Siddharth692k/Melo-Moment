@@ -288,6 +288,83 @@ class MeloStoreModule : Module() {
     // asking). Outside a call it pauses other music; during a phone or VoIP call it asks for
     // nothing, so the memory plays mixed over the call. Losing focus (a call starts, another
     // app plays) sends onAudioFocusLost so the memory pauses.
+    // The loudness of a song in `buckets` slices (0..1, the loudest slice is 1), for the
+    // clip picker's waveform. Decodes the audio on this thread; the first 12 minutes at most.
+    AsyncFunction("waveform") { uri: String, buckets: Int ->
+      val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
+      val extractor = android.media.MediaExtractor()
+      var codec: android.media.MediaCodec? = null
+      try {
+        if (uri.startsWith("content://")) extractor.setDataSource(context, Uri.parse(uri), null)
+        else extractor.setDataSource(Uri.parse(uri).path ?: uri)
+        var format: android.media.MediaFormat? = null
+        for (i in 0 until extractor.trackCount) {
+          val f = extractor.getTrackFormat(i)
+          if (f.getString(android.media.MediaFormat.KEY_MIME)?.startsWith("audio/") == true) {
+            extractor.selectTrack(i)
+            format = f
+            break
+          }
+        }
+        val fmt = format ?: return@AsyncFunction emptyList<Double>()
+        val durationUs = if (fmt.containsKey(android.media.MediaFormat.KEY_DURATION)) fmt.getLong(android.media.MediaFormat.KEY_DURATION) else 0L
+        if (durationUs <= 0 || buckets <= 0) return@AsyncFunction emptyList<Double>()
+        val limitUs = minOf(durationUs, 12L * 60 * 1_000_000)
+        val decoder = android.media.MediaCodec.createDecoderByType(fmt.getString(android.media.MediaFormat.KEY_MIME)!!)
+        codec = decoder
+        decoder.configure(fmt, null, null, 0)
+        decoder.start()
+        val peaks = FloatArray(buckets)
+        val info = android.media.MediaCodec.BufferInfo()
+        var inputDone = false
+        var outputDone = false
+        while (!outputDone) {
+          if (!inputDone) {
+            val inIndex = decoder.dequeueInputBuffer(10_000)
+            if (inIndex >= 0) {
+              val input = decoder.getInputBuffer(inIndex)!!
+              val size = extractor.readSampleData(input, 0)
+              if (size < 0 || extractor.sampleTime > limitUs) {
+                decoder.queueInputBuffer(inIndex, 0, 0, 0, android.media.MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                inputDone = true
+              } else {
+                decoder.queueInputBuffer(inIndex, 0, size, extractor.sampleTime, 0)
+                extractor.advance()
+              }
+            }
+          }
+          val outIndex = decoder.dequeueOutputBuffer(info, 10_000)
+          if (outIndex >= 0) {
+            if (info.size > 0) {
+              val out = decoder.getOutputBuffer(outIndex)!!
+              out.position(info.offset)
+              out.limit(info.offset + info.size)
+              val samples = out.order(java.nio.ByteOrder.nativeOrder()).asShortBuffer()
+              var peak = 0
+              while (samples.hasRemaining()) {
+                val v = kotlin.math.abs(samples.get().toInt())
+                if (v > peak) peak = v
+              }
+              val b = ((info.presentationTimeUs.toDouble() / limitUs) * buckets).toInt().coerceIn(0, buckets - 1)
+              val level = peak / 32768f
+              if (level > peaks[b]) peaks[b] = level
+            }
+            decoder.releaseOutputBuffer(outIndex, false)
+            if (info.flags and android.media.MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) outputDone = true
+          }
+        }
+        val loudest = peaks.maxOrNull() ?: 0f
+        peaks.map { if (loudest > 0f) (it / loudest).toDouble() else 0.0 }
+      } finally {
+        try {
+          codec?.stop()
+        } catch (_: Exception) {
+        }
+        codec?.release()
+        extractor.release()
+      }
+    }
+
     Function("holdAudioFocus") {
       val audio = audioManager() ?: return@Function false
       if (audio.mode == android.media.AudioManager.MODE_IN_CALL || audio.mode == android.media.AudioManager.MODE_IN_COMMUNICATION) {
