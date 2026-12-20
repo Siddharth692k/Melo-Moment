@@ -42,6 +42,9 @@ interface MeloStoreNative {
   rename?(uri: string, name: string): Promise<void>;
   /** The phone's music (audio permission needed). */
   /** The app's tap sound at volume 0..1 (follows system volume; silent on silent mode; never interrupts music). */
+  /** Pauses other music while a memory plays (nothing during a call). */
+  holdAudioFocus?(): boolean;
+  releaseAudioFocus?(): void;
   playClick?(volume: number): void;
   /** Loads the tap sound ahead of the first tap. */
   prepareClick?(): void;
@@ -54,6 +57,7 @@ interface MeloStoreNative {
   /** Stops the video being made (exportVideo then rejects with "cancelled"). */
   cancelVideo?(): void;
   addListener?(event: 'onVideoProgress', listener: (e: { progress: number }) => void): { remove(): void };
+  addListener?(event: 'onAudioFocusLost', listener: () => void): { remove(): void };
   /** Every audio file in the media library, each with a category. */
   listAudio?(): Promise<PhoneSong[]>;
   /** Deletes files this app doesn't own, after Android's confirmation dialog. True if allowed. */

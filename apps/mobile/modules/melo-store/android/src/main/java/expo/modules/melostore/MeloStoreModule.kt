@@ -61,6 +61,27 @@ class MeloStoreModule : Module() {
   private val images: Uri
     get() = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
 
+  private var focusHeld = false
+  private var focusRequest: android.media.AudioFocusRequest? = null
+  private var focusListener: android.media.AudioManager.OnAudioFocusChangeListener? = null
+
+  private fun audioManager(): android.media.AudioManager? =
+    appContext.reactContext?.getSystemService(android.content.Context.AUDIO_SERVICE) as? android.media.AudioManager
+
+  private fun dropAudioFocus() {
+    val audio = audioManager()
+    if (audio != null) {
+      if (Build.VERSION.SDK_INT >= 26) focusRequest?.let { audio.abandonAudioFocusRequest(it) }
+      else focusListener?.let {
+        @Suppress("DEPRECATION")
+        audio.abandonAudioFocus(it)
+      }
+    }
+    focusRequest = null
+    focusListener = null
+    focusHeld = false
+  }
+
   override fun definition() = ModuleDefinition {
     Name("MeloStore")
 
@@ -263,6 +284,45 @@ class MeloStoreModule : Module() {
      * 0..1. SoundPool on the sonification channel: it doesn't take audio focus, so a memory's
      * song keeps playing, it follows the system volume, and it's silent on silent or vibrate.
      */
+    // Audio focus for a playing memory, held here instead of by expo-audio (which plays without
+    // asking). Outside a call it pauses other music; during a phone or VoIP call it asks for
+    // nothing, so the memory plays mixed over the call. Losing focus (a call starts, another
+    // app plays) sends onAudioFocusLost so the memory pauses.
+    Function("holdAudioFocus") {
+      val audio = audioManager() ?: return@Function false
+      if (audio.mode == android.media.AudioManager.MODE_IN_CALL || audio.mode == android.media.AudioManager.MODE_IN_COMMUNICATION) {
+        return@Function false
+      }
+      if (focusHeld) return@Function true
+      val listener = android.media.AudioManager.OnAudioFocusChangeListener { change ->
+        if (change == android.media.AudioManager.AUDIOFOCUS_LOSS || change == android.media.AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
+          dropAudioFocus()
+          sendEvent("onAudioFocusLost", mapOf<String, Any>())
+        }
+      }
+      val granted = if (Build.VERSION.SDK_INT >= 26) {
+        val request = android.media.AudioFocusRequest.Builder(android.media.AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+          .setAudioAttributes(
+            android.media.AudioAttributes.Builder()
+              .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+              .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC)
+              .build(),
+          )
+          .setOnAudioFocusChangeListener(listener)
+          .build()
+        focusRequest = request
+        audio.requestAudioFocus(request)
+      } else {
+        focusListener = listener
+        @Suppress("DEPRECATION")
+        audio.requestAudioFocus(listener, android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+      }
+      focusHeld = granted == android.media.AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+      focusHeld
+    }
+
+    Function("releaseAudioFocus") { dropAudioFocus() }
+
     Function("playClick") { volume: Double ->
       val pool = tapPool() ?: return@Function
       if (!tapReady) return@Function
@@ -329,7 +389,7 @@ class MeloStoreModule : Module() {
       }
     }
 
-    Events("onVideoProgress")
+    Events("onVideoProgress", "onAudioFocusLost")
 
     /** Makes an MP4 of a memory (see VideoExporter). Resolves with the file's path. */
     // Places matching typed words, from the phone's own address lookup (Google's on most

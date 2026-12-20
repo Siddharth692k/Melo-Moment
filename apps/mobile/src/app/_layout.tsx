@@ -61,8 +61,9 @@ export default function RootLayout() {
       const minutes = loadSettings().autoLockMinutes;
       if (minutes > 0 && hasOpenLocks() && idleMs() > minutes * 60_000) relockAll();
     }, 15_000);
-    // Memories should play even when the phone is on silent.
-    setAudioModeAsync({ playsInSilentMode: true }).catch(() => {});
+    // Memories should play even when the phone is on silent. They play without asking Android
+    // for audio focus, so calls never block them; lib/audio-focus.ts pauses other music.
+    setAudioModeAsync({ playsInSilentMode: true, interruptionMode: 'mixWithOthers' }).catch(() => {});
     return () => {
       sub.remove();
       clearInterval(timer);

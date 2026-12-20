@@ -2,6 +2,7 @@
 // plays its trimmed part, and gets its volume from the shared timeline maths
 // (fades, and the song lowered while a voice note plays). Same rules as the MP4 export.
 
+import { holdFocus, releaseFocus } from './audio-focus';
 import { noteActivity } from './activity';
 import { gainAt, mixDurationMs, sourcePositionMs, trackEndMs, type TimelineTrack } from '@melo/core';
 import { createAudioPlayer, type AudioPlayer } from 'expo-audio';
@@ -81,6 +82,7 @@ export class MixPlayer {
 
   play(): void {
     if (!this.state.ready || this.state.playing) return;
+    holdFocus(this.focusLost);
     const from = this.state.positionMs >= this.state.durationMs ? 0 : this.state.positionMs;
     this.startedAt = Date.now() - from;
     this.started.clear();
@@ -92,7 +94,11 @@ export class MixPlayer {
     this.timer = setInterval(() => this.tick(), TICK_MS);
   }
 
+  /** Another app or a call took the sound. */
+  private focusLost = () => this.pause();
+
   pause(): void {
+    releaseFocus(this.focusLost);
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
     this.started.clear();

@@ -14,8 +14,8 @@ Legend: **Free** = no running cost. **Paid** = needs a server, storage or accoun
 
 | # | Bug | Cause and fix |
 |---|---|---|
-| B1 | A memory shared through WhatsApp and similar apps arrives as a plain photo, losing the song, voice, caption and place | The app shares it as `image/jpeg`, so chat apps send it as a photo and recompress it, throwing away the data after the image. Fix: share it so chat apps send it as a file ("Document" in WhatsApp). Keep the `.jpg` name so galleries still show it; Melo Moment's existing "Open with" support then opens it with everything. Code: `apps/mobile/src/components/ShareMemory.tsx`. |
-| B2 | No sound during a phone call (WhatsApp media still plays then) | Audio mode is set in `src/app/_layout.tsx` (`setAudioModeAsync`), and Android audio focus is denied during calls. Fix: an interruption mode that plays quietly over the call. Needs testing on a phone. |
+| B1 | ✅ Fixed (20 Dec 2026). A memory shared through WhatsApp and similar apps arrives as a plain photo, losing the song, voice, caption and place | The app shares it as `image/jpeg`, so chat apps send it as a photo and recompress it, throwing away the data after the image. Fix: share it so chat apps send it as a file ("Document" in WhatsApp). Keep the `.jpg` name so galleries still show it; Melo Moment's existing "Open with" support then opens it with everything. Code: `apps/mobile/src/components/ShareMemory.tsx`. |
+| B2 | ✅ Fixed (20 Dec 2026). No sound during a phone call (WhatsApp media still plays then) | Audio mode is set in `src/app/_layout.tsx` (`setAudioModeAsync`), and Android audio focus is denied during calls. Fix: an interruption mode that plays quietly over the call. Needs testing on a phone. |
 
 ## Features: build now, free
 

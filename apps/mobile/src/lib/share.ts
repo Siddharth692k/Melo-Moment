@@ -33,8 +33,14 @@ export async function shareMemory(m: Memory): Promise<void> {
   const store = storeFor(m.file);
   const size = await store.size(m.file);
   const bytes = await store.readRange(m.file, 0, size);
-  const out = new File(shareDir(), shareFileName(m));
+  // A .melo name, not .jpg: Android reports any .jpg as a photo, and chat apps then send it as
+  // one, recompressed and stripped of its sound. Melo Moment knows a memory by its contents.
+  const out = new File(shareDir(), shareFileName(m).replace(/\.jpg$/i, '.melo'));
   out.create();
   out.writeSync(bytes);
-  await Sharing.shareAsync(out.uri, { mimeType: 'image/jpeg', UTI: 'public.jpeg', dialogTitle: 'Share memory' });
+  // Shared as a plain file, not an image: chat apps (WhatsApp, Telegram…) then send it as a
+  // document, untouched. As an image they recompress it and drop the song, voice, caption and
+  // place stored after the picture. It keeps its .jpg name, so galleries still show the photo,
+  // and Melo Moment recognises it by its contents when it's opened.
+  await Sharing.shareAsync(out.uri, { mimeType: 'application/octet-stream', UTI: 'public.data', dialogTitle: 'Share memory' });
 }
