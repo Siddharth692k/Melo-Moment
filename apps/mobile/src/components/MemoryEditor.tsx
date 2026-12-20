@@ -4,6 +4,7 @@ import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useNavigation, usePreventRemove } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
 import { Pressable } from '@/components/Pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -177,6 +178,30 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const tracks = useMemo(() => buildTracks(song, voice), [song, voice]);
   const mix = useMixPlayer(tracks.length ? tracks : null, tracks.map((t) => t.uri).join('|'));
+  // A song or voice note you just placed plays at once (the player is new, so wait until it's ready).
+  const autoPlay = useRef(false);
+  useEffect(() => {
+    if (autoPlay.current && mix.state.ready && mix.player) {
+      autoPlay.current = false;
+      mix.player.play();
+    }
+  }, [mix.state.ready, mix.player]);
+  // Swiping the big photo left or right shows the next or previous one.
+  const swipeX = useRef(0);
+  const swipePhotos = usePanGesture({
+    runOnJS: true,
+    activeOffsetX: [-20, 20],
+    failOffsetY: [-15, 15],
+    onUpdate: (e) => {
+      swipeX.current = e.translationX;
+    },
+    onDeactivate: () => {
+      const dx = swipeX.current;
+      swipeX.current = 0;
+      if (Math.abs(dx) < 50) return;
+      setCurrent((c) => Math.min(photos.length - 1, Math.max(0, c + (dx < 0 ? 1 : -1))));
+    },
+  });
 
   // Leaving with unsaved changes asks first (Back, the close button, the back gesture).
   // After "Discard": the leave action waits here until the guard is off, then runs.
@@ -340,12 +365,14 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
         gain: 1,
       });
       setVoice((v) => (v ? { ...v, startAtMs: Math.min(v.startAtMs, Math.max(0, durationMs - 1000)) } : v));
+      autoPlay.current = true;
     }
   }
 
   function pickRecording(r: Recording) {
     mix.player?.pause();
     setSheet(null);
+    autoPlay.current = true;
     setVoice({
       recording: r,
       trimStartMs: 0,
@@ -411,12 +438,19 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
       >
         {shown ? (
           <View style={{ gap: space.sm }}>
-            <Pressable accessibilityRole="imagebutton" accessibilityLabel="Chosen photo. View full screen" onPress={() => setViewing(true)}>
+            <GestureDetector gesture={swipePhotos}>
+              <View collapsable={false}>
+            <Pressable
+              accessibilityRole="imagebutton"
+              accessibilityLabel={photos.length > 1 ? 'Chosen photo. View full screen; swipe for the others' : 'Chosen photo. View full screen'}
+              onPress={() => setViewing(true)}
+            >
               <Image
                 source={{ uri: shown.uri }}
                 // Never taller than about half the screen (tablets in landscape).
                 style={{ width: '100%', aspectRatio: Math.min(Math.max(aspect, 0.66), 1.8), maxHeight: screen.height * 0.55, borderRadius: radius.photo }}
                 contentFit="cover"
+                transition={150}
                 // The real shape, also for photos that came from a saved memory.
                 onLoad={(e) => e.source.width > 0 && setAspect(e.source.width / e.source.height)}
               />
@@ -429,6 +463,8 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
                 </View>
               )}
             </Pressable>
+              </View>
+            </GestureDetector>
             <PhotoViewer uri={shown.uri} visible={viewing} onClose={() => setViewing(false)} />
 
             {/* All photos: tap to select; the selected one can be moved, made the cover, or removed. */}
@@ -632,7 +668,7 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
             // Bring the caption box above the keyboard once it has opened.
             onFocus={() => setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 300)}
             multiline
-            maxLength={280}
+            maxLength={2200}
             style={[
               styles.input,
               typeScale.body,

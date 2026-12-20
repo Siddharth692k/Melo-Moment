@@ -21,10 +21,10 @@ Legend: **Free** = no running cost. **Paid** = needs a server, storage or accoun
 
 | # | Feature | Size |
 |---|---|---|
-| F1 | Auto-play the chosen part as soon as a song is placed in the editor | S |
-| F2 | Swipe between photos while creating a memory (the editor now uses tap-on-thumbnail) | S |
-| F3 | Mute / unmute button in the player | S |
-| F4 | Longer captions: 280 → about 2,200 characters (`maxLength` in `MemoryEditor.tsx`), with "more" to expand in the player | S |
+| F1 | ✅ Done (20 Dec 2026). Auto-play the chosen part as soon as a song is placed in the editor | S |
+| F2 | ✅ Done (20 Dec 2026). Swipe between photos while creating a memory (the editor now uses tap-on-thumbnail) | S |
+| F3 | ✅ Done (20 Dec 2026). Mute / unmute button in the player | S |
+| F4 | ✅ Done (20 Dec 2026). Longer captions: 280 → about 2,200 characters (`maxLength` in `MemoryEditor.tsx`), with "more" to expand in the player | S |
 | F5 | Name / rename a memory: a title separate from the caption, saved in the manifest | S–M |
 | F6 | Sorting (date taken, date added, recently edited, name, newest or oldest first) and manual drag-to-reorder per collection. Today the order is fixed in `lib/library.ts`: newest first by date taken | M |
 | F7 | Instagram-style part picker: a scrolling waveform under a fixed window, 15s / 30s / full lengths, plays while dragging | M |

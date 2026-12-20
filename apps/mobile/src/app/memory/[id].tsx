@@ -32,6 +32,9 @@ import { shareWithChoice } from '@/components/ShareMemory';
 import { centredInset } from '@/theme/layout';
 import { playerColors as c } from '@/theme/theme';
 
+/** The player's mute button, kept while the app runs. */
+let sessionMuted = false;
+
 export default function Player() {
   const { id } = useLocalSearchParams<{ id: string }>();
   // Read from the subscribed list (not a module lookup) so the React Compiler sees it change.
@@ -109,6 +112,16 @@ export default function Player() {
     }));
   }, [memory, sources, contentKey]);
   const mix = useMixPlayer(tracks, sources ? `${contentKey}|${Object.values(sources.uris).join('|')}` : '');
+  // Mute stays on from memory to memory until you turn it off (or the app restarts).
+  const [muted, setMutedState] = useState(sessionMuted);
+  const setMuted = (next: (m: boolean) => boolean) =>
+    setMutedState((m) => {
+      sessionMuted = next(m);
+      return sessionMuted;
+    });
+  useEffect(() => {
+    mix.player?.setMuted(muted);
+  }, [mix.player, muted]);
   const playing = mix.state.playing;
 
   // Start playing as soon as the audio is ready: once per version of the memory, so it
@@ -469,6 +482,13 @@ export default function Player() {
                 <Text variant="label" color={c.text} numberOfLines={1} style={{ flex: 1 }}>
                   {trackLabel}
                 </Text>
+                <IconButton
+                  icon={muted ? 'muted' : 'sound'}
+                  label={muted ? 'Unmute' : 'Mute'}
+                  size={40}
+                  color={c.text}
+                  onPress={() => setMuted((m) => !m)}
+                />
                 <IconButton icon="share" label="Share or save to Drive" size={40} color={c.text} onPress={share} />
                 {/* Hides the controls; tap the photo to bring them back. */}
                 <IconButton

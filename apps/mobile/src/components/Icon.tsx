@@ -33,7 +33,8 @@ export type IconName =
   | 'text'
   | 'emoji'
   | 'dropper'
-  | 'pin';
+  | 'pin'
+  | 'muted';
 
 interface Props {
   name: IconName;
@@ -145,6 +146,12 @@ export function Icon({ name, size = 24, color }: Props) {
         <>
           <Path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z" {...stroke} />
           <Circle cx={12} cy={10} r={2.3} {...stroke} />
+        </>
+      )}
+      {name === 'muted' && (
+        <>
+          <Path d="M4.5 9.5h3l4.5-4v13l-4.5-4h-3z" {...stroke} />
+          <Path d="M16 9.5l5 5M21 9.5l-5 5" {...stroke} />
         </>
       )}
       {name === 'reset' && <Path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4v4h4" {...stroke} />}

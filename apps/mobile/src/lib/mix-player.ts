@@ -42,6 +42,7 @@ export class MixPlayer {
   private lastResync = 0;
   /** Play again from the start when the end is reached (the memory player). */
   private loop = false;
+  private muted = false;
   /** The master track's last position and when it last moved (see clock). */
   private lastMasterPos = -1;
   private lastMasterMove = 0;
@@ -92,6 +93,13 @@ export class MixPlayer {
     this.set({ playing: true, positionMs: from });
     this.tick();
     this.timer = setInterval(() => this.tick(), TICK_MS);
+  }
+
+  /** Silences the memory without pausing it (the player's mute button). */
+  setMuted(on: boolean): void {
+    this.muted = on;
+    if (on) for (const p of this.players.values()) p.volume = 0;
+    // Unmuting: the next tick sets each track's volume again.
   }
 
   /** Another app or a call took the sound. */
@@ -226,7 +234,7 @@ export class MixPlayer {
         continue;
       }
       // Volume changes only when it needs to (fades, lowering under the voice).
-      const vol = gainAt(this.tracks, track, t);
+      const vol = this.muted ? 0 : gainAt(this.tracks, track, t);
       if (Math.abs(p.volume - vol) > 0.02) p.volume = vol;
       if (!this.started.has(track.id)) {
         this.started.add(track.id);
