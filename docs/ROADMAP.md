@@ -33,7 +33,7 @@ Legend: **Free** = no running cost. **Paid** = needs a server, storage or accoun
 | F8 | ✅ Done (20 Dec 2026). Swipe up and down between memories, like Reels (collection, All, Favourites, On this day); left and right stays for photos | M |
 | F9 | ✅ Done (21 Dec 2026; collection songs in backups since v0.5.0). One song for a whole collection, with a **Play collection** slideshow that mutes each memory's own sound. The song is kept with the collection's details on the phone and included in backups | M |
 | F10 | ✅ Done (20 Dec 2026). Left-hand / right-hand / both-hands layout setting: moves the main buttons (+, play, editor actions) to the chosen side | M |
-| F11 | Simpler, guided creation in 3 steps (Photos → Sound → Details). The whole photo stays in view, same place and size, on every step. Mock-up: `docs/mockups/guided-creation.html`. **Waiting for design approval** | L |
+| F11 | ✅ Done (21 Dec 2026). Guided creation in 3 steps (Photos → Sound → Details); the whole photo stays in view, same place and size, on every step. Editing a saved memory keeps one screen. Mock-up: `docs/mockups/guided-creation.html` | L |
 | F12 | ✅ Done (21 Dec 2026). A QR code to get the app: on the website (wide screens) and in Settings | S |
 | F13 | Videos in a memory, with a switch to mute the video's own sound. **Plan below, waiting for approval** | L |
 
@@ -85,5 +85,5 @@ How to avoid becoming "another Instagram": keep sharing small, private and invit
 3. W1, W3
 4. F5, F6, F7
 5. F8, F9, F10
-6. F11, once a design is approved; W2 ✅
+6. F11 ✅, W2 ✅
 7. F13 (videos), once its plan is approved

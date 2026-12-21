@@ -33,6 +33,9 @@ import type { TrackCredit } from '@melo/core';
 import { downloadFreeTrack, type FreeTrack } from '@/lib/free-music';
 import { success } from '@/lib/feedback';
 
+/** The steps of making a new memory (editing a saved one stays on one screen). */
+const STEPS = ['Photos', 'Sound', 'Details'] as const;
+
 export interface PickedPhoto {
   uri: string;
   mimeType?: string | null;
@@ -180,6 +183,12 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
   /** The photo open in the photo editor. */
   const [editingPhoto, setEditingPhoto] = useState<number | null>(null);
   const [sheet, setSheet] = useState<'collection' | 'recorder' | 'recordings' | 'music' | 'location' | null>(null);
+  // A new memory is made in steps: photos, then sound, then details. A photo opened from
+  // another app is already chosen, so that starts at the sound.
+  const guided = !editing;
+  const [step, setStep] = useState(() => (guided && initial.photo ? 1 : 0));
+  /** Steps already shown, so each picker opens by itself only the first time. */
+  const visited = useRef(new Set<number>());
 
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const tracks = useMemo(() => buildTracks(song, voice), [song, voice]);
@@ -216,7 +225,12 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
   useEffect(() => {
     if (leaving) navigation.dispatch(leaving);
   }, [leaving, navigation]);
-  usePreventRemove(dirty, ({ data }) => {
+  // In the steps, Back (button or gesture) goes to the previous step first.
+  usePreventRemove(dirty || (guided && step > 0 && !saved && !leaving), ({ data }) => {
+    if (guided && step > 0) {
+      goTo(step - 1);
+      return;
+    }
     showDialog(
       editing ? 'Discard your changes?' : 'Discard this memory?',
       editing ? 'The memory stays as it was.' : 'The photo and sounds you chose won’t be saved.',
@@ -233,6 +247,20 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
       },
       ],
     );
+  });
+
+  function goTo(n: number) {
+    setError(null);
+    setStep(n);
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+  }
+
+  // On arriving at a step for the first time: photos open the gallery, sound opens the song list.
+  useEffect(() => {
+    if (!guided || visited.current.has(step)) return;
+    visited.current.add(step);
+    if (step === 0 && photos.length === 0) void addPhotos();
+    if (step === 1 && !song && !voice) chooseSong();
   });
 
   /** Picks photos from the gallery and adds them after the ones already chosen. */
@@ -430,6 +458,387 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
   const songClip = song ? song.trimEndMs - song.trimStartMs : 0;
   const missing = !photo && tracks.length === 0 ? 'a photo and a song or voice note' : !photo ? 'a photo' : tracks.length === 0 ? 'a song or a voice note' : null;
 
+  const sheets = (
+    <>
+    <CollectionPicker
+      visible={sheet === 'collection'}
+      title="Save to"
+      selected={folder}
+      onClose={() => setSheet(null)}
+      onPick={(f) => {
+        setFolder(f);
+        setSheet(null);
+      }}
+    />
+    <LocationSheet
+      visible={sheet === 'location'}
+      initial={location}
+      onClose={() => setSheet(null)}
+      onSave={(name) => {
+        setLocation(name);
+        setSheet(null);
+      }}
+    />
+    <Recorder visible={sheet === 'recorder'} onClose={() => setSheet(null)} onDone={pickRecording} />
+    <SavedRecordings visible={sheet === 'recordings'} onClose={() => setSheet(null)} onPick={pickRecording} />
+    <MusicPicker visible={sheet === 'music'} onClose={() => setSheet(null)} onPick={pickPhoneSong} onPickFree={pickFreeTrack} onBrowse={browseSongFile} />
+    </>
+  );
+
+  const photoTools = shown ? (
+    <>
+      {/* All photos: tap to select; the selected one can be moved, made the cover, or removed. */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }}>
+        {photos.map((p, i) => (
+          <Pressable
+            key={`${p.uri}-${i}`}
+            accessibilityRole="button"
+            accessibilityLabel={`Photo ${i + 1}${i === 0 ? ', cover' : ''}`}
+            accessibilityState={{ selected: i === current }}
+            onPress={() => setCurrent(i)}
+            style={[styles.thumb, { borderColor: i === current ? colors.primary : 'transparent' }]}
+          >
+            <Image source={{ uri: p.uri }} style={styles.thumbImage} contentFit="cover" />
+          </Pressable>
+        ))}
+        {photos.length < MAX_PHOTOS && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Add photos"
+            onPress={addPhotos}
+            style={[styles.thumb, styles.addThumb, { backgroundColor: colors.surface, borderColor: colors.border }]}
+          >
+            <Icon name="plus" size={22} color={colors.accentText} />
+          </Pressable>
+        )}
+      </ScrollView>
+      <View style={styles.photoActions}>
+        <PhotoAction label="Edit" icon="crop" onPress={() => setEditingPhoto(current)} />
+        {photos.length > 1 && (
+          <>
+            <PhotoAction label="Earlier" icon="back" disabled={current === 0} onPress={() => movePhoto(current, -1)} />
+            <PhotoAction label="Later" icon="chevron" disabled={current === photos.length - 1} onPress={() => movePhoto(current, 1)} />
+            <PhotoAction label="Make cover" icon="photo" disabled={current === 0} onPress={() => makeCover(current)} />
+            <PhotoAction label="Remove" icon="trash" onPress={() => removePhoto(current)} />
+          </>
+        )}
+      </View>
+      {photos.length === 1 && (
+        <Text variant="caption" muted>
+          Add more photos to make a slideshow; they change along with the music.
+        </Text>
+      )}
+      <PhotoEditor
+        photo={editingPhoto !== null ? (photos[editingPhoto] ?? null) : null}
+        onDone={(edited) => editingPhoto !== null && photoEdited(editingPhoto, edited)}
+        onClose={() => setEditingPhoto(null)}
+      />
+    </>
+  ) : null;
+
+  const soundSection = (
+    <>
+    {/* Song */}
+    <View style={{ gap: space.sm }}>
+      <ChoiceRow
+        icon="music"
+        title={song ? song.title : busy === 'audio' ? 'Opening song…' : 'Choose a song'}
+        detail={song ? `${formatDuration(song.durationMs)} · tap to change` : 'An audio file on this device (MP3, M4A, WAV)'}
+        accent={colors.music}
+        onPress={chooseSong}
+      >
+        {song && <IconButton icon="close" label="Remove song" size={40} onPress={() => setSong(null)} />}
+      </ChoiceRow>
+      {song && (
+        <View style={[card(colors), styles.editor]}>
+          <EditorRow label="Part to play" value={`${formatDuration(song.trimStartMs)} – ${formatDuration(song.trimEndMs)} · ${formatDuration(songClip)}`} />
+          <ClipPicker
+            uri={song.uri}
+            durationMs={song.durationMs}
+            startMs={song.trimStartMs}
+            endMs={song.trimEndMs}
+            color={colors.music}
+            onChange={(s, e) => setSong({ ...song, trimStartMs: s, trimEndMs: e })}
+            onSettled={() => {
+              // Hear the chosen part from its start.
+              mix.player?.seek(0);
+              mix.player?.play();
+            }}
+          />
+          <EditorRow label="Song volume" value={`${Math.round(song.gain * 100)}%`} />
+          <Slider
+            min={0.1}
+            max={1}
+            step={0.05}
+            value={song.gain}
+            onChange={(g) => setSong({ ...song, gain: g })}
+            color={colors.music}
+            label="Song volume"
+            format={(g) => `${Math.round(g * 100)} percent`}
+          />
+        </View>
+      )}
+    </View>
+
+    {/* Voice note */}
+    <View style={{ gap: space.sm }}>
+      <ChoiceRow
+        icon="mic"
+        title={voice ? voice.recording.title : 'Add a voice note'}
+        detail={voice ? `${formatDuration(voice.recording.durationMs)} · tap to change` : 'Record your voice, or use a saved recording'}
+        accent={colors.voice}
+        onPress={chooseVoice}
+      >
+        {voice && <IconButton icon="close" label="Remove voice note" size={40} onPress={() => setVoice(null)} />}
+      </ChoiceRow>
+      {voice && (
+        <View style={[card(colors), styles.editor]}>
+          <EditorRow
+            label="Part to play"
+            value={`${formatDuration(voice.trimStartMs)} – ${formatDuration(voice.trimEndMs)}`}
+          />
+          {/* Like the song's part picker: the recording's waveform with a window over the part that plays. */}
+          <VoiceClipPicker
+            uri={voice.recording.uri}
+            durationMs={voice.recording.durationMs}
+            startMs={voice.trimStartMs}
+            endMs={voice.trimEndMs}
+            color={colors.voice}
+            onChange={(s, e) => setVoice({ ...voice, trimStartMs: s, trimEndMs: e })}
+            onSettled={() => {
+              mix.player?.seek(0);
+              mix.player?.play();
+            }}
+          />
+          {song && songClip > 1000 && (
+            <>
+              <EditorRow label="Voice starts at" value={`${formatDuration(voice.startAtMs)} into the song`} />
+              <Slider
+                min={0}
+                max={Math.max(0, songClip - 1000)}
+                step={STEP_MS}
+                value={Math.min(voice.startAtMs, Math.max(0, songClip - 1000))}
+                onChange={(ms) => setVoice({ ...voice, startAtMs: ms })}
+                color={colors.voice}
+                label="When the voice note starts"
+                format={formatDuration}
+              />
+              <Text variant="caption" muted>
+                The song gets quieter while you speak.
+              </Text>
+            </>
+          )}
+        </View>
+      )}
+    </View>
+
+    {tracks.length > 0 && (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={mix.state.playing ? 'Pause preview' : tracks.length > 1 ? 'Play together' : 'Play preview'}
+        disabled={!mix.state.ready}
+        onPress={() => mix.player?.toggle()}
+        style={({ pressed }) => [styles.preview, { borderColor: colors.border, backgroundColor: colors.surface, opacity: !mix.state.ready ? 0.5 : pressed ? 0.8 : 1 }]}
+      >
+        <Icon name={mix.state.playing ? 'pause' : 'play'} size={22} color={colors.accentText} />
+        <Text variant="label">{mix.state.playing ? 'Pause' : tracks.length > 1 ? 'Play together' : 'Play preview'}</Text>
+        <Text variant="caption" muted>
+          {formatDuration(mix.state.positionMs)} / {formatDuration(mix.state.durationMs)}
+        </Text>
+      </Pressable>
+    )}
+
+    {tracks.length > 0 && mix.state.durationMs > 0 && (
+      <Slider
+        min={0}
+        max={mix.state.durationMs}
+        step={100}
+        value={Math.min(mix.state.positionMs, mix.state.durationMs)}
+        onChange={(ms) => mix.player?.seek(ms)}
+        color={colors.accentText}
+        label="Preview position"
+        format={formatDuration}
+      />
+    )}
+    </>
+  );
+
+  const detailsSection = (
+    <>
+    <ChoiceRow
+      icon="folder"
+      title={folder ? folder : 'Unsorted'}
+      detail={folder ? 'Collection · tap to change' : 'Not in a collection. Tap to choose one'}
+      accent={colors.textMuted}
+      onPress={() => setSheet('collection')}
+    />
+
+    <ChoiceRow
+      icon="pin"
+      title={location || 'Add a location'}
+      detail={location ? 'Location · tap to change' : 'Type a place, or use your location'}
+      accent={colors.textMuted}
+      onPress={() => setSheet('location')}
+    >
+      {location ? <IconButton icon="close" label="Remove location" size={40} onPress={() => setLocation('')} /> : null}
+    </ChoiceRow>
+
+    <View style={{ gap: space.sm }}>
+      <Text variant="label">Name</Text>
+      <TextInput
+        value={title}
+        onChangeText={(t) => setTitle(t.replace(/\n/g, ' '))}
+        placeholder="Give it a name (optional)"
+        placeholderTextColor={colors.textMuted}
+        accessibilityLabel="Memory name"
+        maxLength={80}
+        returnKeyType="done"
+        style={[
+          styles.input,
+          styles.oneLine,
+          typeScale.body,
+          { color: colors.text, backgroundColor: colors.surface, borderColor: colors.border, fontFamily: fonts.regular },
+        ]}
+      />
+    </View>
+
+    <View style={{ gap: space.sm }}>
+      <Text variant="label">Caption</Text>
+      <TextInput
+        value={caption}
+        onChangeText={setCaption}
+        placeholder="Where was this? Who was there?"
+        placeholderTextColor={colors.textMuted}
+        accessibilityLabel="Caption"
+        // Bring the caption box above the keyboard once it has opened.
+        onFocus={() => setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 300)}
+        multiline
+        maxLength={2200}
+        style={[
+          styles.input,
+          typeScale.body,
+          { color: colors.text, backgroundColor: colors.surface, borderColor: colors.border, fontFamily: fonts.regular },
+        ]}
+      />
+    </View>
+    </>
+  );
+
+  const errorText = (
+    <>
+    {error && (
+      <Text accessibilityLiveRegion="polite" color={colors.alert}>
+        {error}
+      </Text>
+    )}
+    </>
+  );
+
+  if (guided) {
+    const stepName = STEPS[step];
+    const next =
+      step === 0
+        ? { label: 'Next: add sound', icon: 'chevron' as const, disabled: !photo, hint: photo ? null : 'Choose at least one photo.', go: () => goTo(1) }
+        : step === 1
+          ? { label: 'Next: details', icon: 'chevron' as const, disabled: tracks.length === 0 || busy === 'audio', hint: tracks.length === 0 ? 'Choose a song or add your voice.' : null, go: () => goTo(2) }
+          : { label: 'Save memory', icon: 'check' as const, disabled: missing !== null || busy === 'audio', hint: missing ? `Choose ${missing} to save.` : null, go: save };
+    return (
+      <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.background }} behavior="padding">
+        <View style={[styles.header, { paddingTop: Platform.OS === 'ios' ? space.md : insets.top + space.sm }]}>
+          <IconButton icon={step === 0 ? 'close' : 'back'} label={step === 0 ? 'Close' : 'Back'} onPress={() => (step === 0 ? router.back() : goTo(step - 1))} />
+          <Text variant="title" accessibilityRole="header">
+            {stepName}
+          </Text>
+          <Text variant="caption" muted style={styles.stepCount} accessibilityLabel={`Step ${step + 1} of ${STEPS.length}`}>
+            {step + 1} of {STEPS.length}
+          </Text>
+        </View>
+        <View style={[styles.progress, readable]} accessible={false} importantForAccessibility="no-hide-descendants">
+          {STEPS.map((n, i) => (
+            <View key={n} style={[styles.progressBar, { backgroundColor: i <= step ? colors.primary : colors.border }]} />
+          ))}
+        </View>
+
+        {/* The photo stays here, whole and the same size, on every step; only the panel below changes. */}
+        <View style={[styles.stage, readable, { height: screen.height * 0.4 }]}>
+          {shown ? (
+            <GestureDetector gesture={swipePhotos}>
+              <View collapsable={false} style={styles.stageInner}>
+                <Pressable
+                  accessibilityRole="imagebutton"
+                  accessibilityLabel={photos.length > 1 ? 'Chosen photo. View full screen; swipe for the others' : 'Chosen photo. View full screen'}
+                  onPress={() => setViewing(true)}
+                  style={styles.stageInner}
+                >
+                  <Image source={{ uri: shown.uri }} style={styles.stageImage} contentFit="contain" transition={150} />
+                  {photos.length > 1 && (
+                    <View style={[styles.counter, { backgroundColor: '#0008' }]}>
+                      <Text variant="caption" style={{ color: '#fff' }}>
+                        {current === 0 ? 'Cover · ' : ''}
+                        {current + 1} / {photos.length}
+                      </Text>
+                    </View>
+                  )}
+                </Pressable>
+              </View>
+            </GestureDetector>
+          ) : (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Choose photos"
+              onPress={addPhotos}
+              style={[styles.stageInner, styles.stageEmpty, { backgroundColor: colors.surface, borderColor: colors.border }]}
+            >
+              <Icon name="photo" size={36} color={colors.accentText} />
+              <Text variant="label">Choose photos</Text>
+              <Text variant="caption" muted>
+                From your gallery · one or more
+              </Text>
+            </Pressable>
+          )}
+        </View>
+        {shown && <PhotoViewer uri={shown.uri} visible={viewing} onClose={() => setViewing(false)} />}
+
+        <ScrollView
+          ref={scrollRef}
+          style={styles.panel}
+          contentContainerStyle={[styles.body, readable, { paddingTop: space.md, paddingBottom: space.lg }]}
+          keyboardShouldPersistTaps="handled"
+        >
+          {step === 0 && photoTools && <View style={{ gap: space.sm }}>{photoTools}</View>}
+          {step === 1 && soundSection}
+          {step === 2 && detailsSection}
+          {errorText}
+        </ScrollView>
+
+        <View style={[styles.footer, readable, { paddingBottom: insets.bottom + space.md }]}>
+          {next.hint && (
+            <Text variant="caption" muted style={{ textAlign: 'center' }}>
+              {next.hint}
+            </Text>
+          )}
+          <View style={styles.footerRow}>
+            {step > 0 && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Back"
+                onPress={() => goTo(step - 1)}
+                style={({ pressed }) => [styles.backButton, { borderColor: colors.border, backgroundColor: colors.surface, opacity: pressed ? 0.7 : 1 }]}
+              >
+                <Text variant="label">Back</Text>
+              </Pressable>
+            )}
+            <View style={{ flex: 1 }}>
+              <PrimaryButton label={next.label} icon={next.icon} onPress={next.go} busy={step === 2 && busy === 'save'} disabled={next.disabled} />
+            </View>
+          </View>
+        </View>
+
+        {sheets}
+      </KeyboardAvoidingView>
+    );
+  }
+
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.background }} behavior="padding">
       <View style={[styles.header, { paddingTop: Platform.OS === 'ios' ? space.md : insets.top + space.sm }]}>
@@ -474,242 +883,17 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
             </GestureDetector>
             <PhotoViewer uri={shown.uri} visible={viewing} onClose={() => setViewing(false)} />
 
-            {/* All photos: tap to select; the selected one can be moved, made the cover, or removed. */}
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }}>
-              {photos.map((p, i) => (
-                <Pressable
-                  key={`${p.uri}-${i}`}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Photo ${i + 1}${i === 0 ? ', cover' : ''}`}
-                  accessibilityState={{ selected: i === current }}
-                  onPress={() => setCurrent(i)}
-                  style={[styles.thumb, { borderColor: i === current ? colors.primary : 'transparent' }]}
-                >
-                  <Image source={{ uri: p.uri }} style={styles.thumbImage} contentFit="cover" />
-                </Pressable>
-              ))}
-              {photos.length < MAX_PHOTOS && (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Add photos"
-                  onPress={addPhotos}
-                  style={[styles.thumb, styles.addThumb, { backgroundColor: colors.surface, borderColor: colors.border }]}
-                >
-                  <Icon name="plus" size={22} color={colors.accentText} />
-                </Pressable>
-              )}
-            </ScrollView>
-            <View style={styles.photoActions}>
-              <PhotoAction label="Edit" icon="crop" onPress={() => setEditingPhoto(current)} />
-              {photos.length > 1 && (
-                <>
-                  <PhotoAction label="Earlier" icon="back" disabled={current === 0} onPress={() => movePhoto(current, -1)} />
-                  <PhotoAction label="Later" icon="chevron" disabled={current === photos.length - 1} onPress={() => movePhoto(current, 1)} />
-                  <PhotoAction label="Make cover" icon="photo" disabled={current === 0} onPress={() => makeCover(current)} />
-                  <PhotoAction label="Remove" icon="trash" onPress={() => removePhoto(current)} />
-                </>
-              )}
-            </View>
-            {photos.length === 1 && (
-              <Text variant="caption" muted>
-                Add more photos to make a slideshow; they change along with the music.
-              </Text>
-            )}
-            <PhotoEditor
-              photo={editingPhoto !== null ? (photos[editingPhoto] ?? null) : null}
-              onDone={(edited) => editingPhoto !== null && photoEdited(editingPhoto, edited)}
-              onClose={() => setEditingPhoto(null)}
-            />
+            {photoTools}
           </View>
         ) : (
           <ChoiceRow icon="photo" title="Choose photos" detail="From your gallery · one or more" accent={colors.accentText} onPress={addPhotos} />
         )}
 
-        {/* Song */}
-        <View style={{ gap: space.sm }}>
-          <ChoiceRow
-            icon="music"
-            title={song ? song.title : busy === 'audio' ? 'Opening song…' : 'Choose a song'}
-            detail={song ? `${formatDuration(song.durationMs)} · tap to change` : 'An audio file on this device (MP3, M4A, WAV)'}
-            accent={colors.music}
-            onPress={chooseSong}
-          >
-            {song && <IconButton icon="close" label="Remove song" size={40} onPress={() => setSong(null)} />}
-          </ChoiceRow>
-          {song && (
-            <View style={[card(colors), styles.editor]}>
-              <EditorRow label="Part to play" value={`${formatDuration(song.trimStartMs)} – ${formatDuration(song.trimEndMs)} · ${formatDuration(songClip)}`} />
-              <ClipPicker
-                uri={song.uri}
-                durationMs={song.durationMs}
-                startMs={song.trimStartMs}
-                endMs={song.trimEndMs}
-                color={colors.music}
-                onChange={(s, e) => setSong({ ...song, trimStartMs: s, trimEndMs: e })}
-                onSettled={() => {
-                  // Hear the chosen part from its start.
-                  mix.player?.seek(0);
-                  mix.player?.play();
-                }}
-              />
-              <EditorRow label="Song volume" value={`${Math.round(song.gain * 100)}%`} />
-              <Slider
-                min={0.1}
-                max={1}
-                step={0.05}
-                value={song.gain}
-                onChange={(g) => setSong({ ...song, gain: g })}
-                color={colors.music}
-                label="Song volume"
-                format={(g) => `${Math.round(g * 100)} percent`}
-              />
-            </View>
-          )}
-        </View>
+        {soundSection}
 
-        {/* Voice note */}
-        <View style={{ gap: space.sm }}>
-          <ChoiceRow
-            icon="mic"
-            title={voice ? voice.recording.title : 'Add a voice note'}
-            detail={voice ? `${formatDuration(voice.recording.durationMs)} · tap to change` : 'Record your voice, or use a saved recording'}
-            accent={colors.voice}
-            onPress={chooseVoice}
-          >
-            {voice && <IconButton icon="close" label="Remove voice note" size={40} onPress={() => setVoice(null)} />}
-          </ChoiceRow>
-          {voice && (
-            <View style={[card(colors), styles.editor]}>
-              <EditorRow
-                label="Part to play"
-                value={`${formatDuration(voice.trimStartMs)} – ${formatDuration(voice.trimEndMs)}`}
-              />
-              {/* Like the song's part picker: the recording's waveform with a window over the part that plays. */}
-              <VoiceClipPicker
-                uri={voice.recording.uri}
-                durationMs={voice.recording.durationMs}
-                startMs={voice.trimStartMs}
-                endMs={voice.trimEndMs}
-                color={colors.voice}
-                onChange={(s, e) => setVoice({ ...voice, trimStartMs: s, trimEndMs: e })}
-                onSettled={() => {
-                  mix.player?.seek(0);
-                  mix.player?.play();
-                }}
-              />
-              {song && songClip > 1000 && (
-                <>
-                  <EditorRow label="Voice starts at" value={`${formatDuration(voice.startAtMs)} into the song`} />
-                  <Slider
-                    min={0}
-                    max={Math.max(0, songClip - 1000)}
-                    step={STEP_MS}
-                    value={Math.min(voice.startAtMs, Math.max(0, songClip - 1000))}
-                    onChange={(ms) => setVoice({ ...voice, startAtMs: ms })}
-                    color={colors.voice}
-                    label="When the voice note starts"
-                    format={formatDuration}
-                  />
-                  <Text variant="caption" muted>
-                    The song gets quieter while you speak.
-                  </Text>
-                </>
-              )}
-            </View>
-          )}
-        </View>
+        {detailsSection}
 
-        {tracks.length > 0 && (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={mix.state.playing ? 'Pause preview' : tracks.length > 1 ? 'Play together' : 'Play preview'}
-            disabled={!mix.state.ready}
-            onPress={() => mix.player?.toggle()}
-            style={({ pressed }) => [styles.preview, { borderColor: colors.border, backgroundColor: colors.surface, opacity: !mix.state.ready ? 0.5 : pressed ? 0.8 : 1 }]}
-          >
-            <Icon name={mix.state.playing ? 'pause' : 'play'} size={22} color={colors.accentText} />
-            <Text variant="label">{mix.state.playing ? 'Pause' : tracks.length > 1 ? 'Play together' : 'Play preview'}</Text>
-            <Text variant="caption" muted>
-              {formatDuration(mix.state.positionMs)} / {formatDuration(mix.state.durationMs)}
-            </Text>
-          </Pressable>
-        )}
-
-        {tracks.length > 0 && mix.state.durationMs > 0 && (
-          <Slider
-            min={0}
-            max={mix.state.durationMs}
-            step={100}
-            value={Math.min(mix.state.positionMs, mix.state.durationMs)}
-            onChange={(ms) => mix.player?.seek(ms)}
-            color={colors.accentText}
-            label="Preview position"
-            format={formatDuration}
-          />
-        )}
-
-        <ChoiceRow
-          icon="folder"
-          title={folder ? folder : 'Unsorted'}
-          detail={folder ? 'Collection · tap to change' : 'Not in a collection. Tap to choose one'}
-          accent={colors.textMuted}
-          onPress={() => setSheet('collection')}
-        />
-
-        <ChoiceRow
-          icon="pin"
-          title={location || 'Add a location'}
-          detail={location ? 'Location · tap to change' : 'Type a place, or use your location'}
-          accent={colors.textMuted}
-          onPress={() => setSheet('location')}
-        >
-          {location ? <IconButton icon="close" label="Remove location" size={40} onPress={() => setLocation('')} /> : null}
-        </ChoiceRow>
-
-        <View style={{ gap: space.sm }}>
-          <Text variant="label">Name</Text>
-          <TextInput
-            value={title}
-            onChangeText={(t) => setTitle(t.replace(/\n/g, ' '))}
-            placeholder="Give it a name (optional)"
-            placeholderTextColor={colors.textMuted}
-            accessibilityLabel="Memory name"
-            maxLength={80}
-            returnKeyType="done"
-            style={[
-              styles.input,
-              styles.oneLine,
-              typeScale.body,
-              { color: colors.text, backgroundColor: colors.surface, borderColor: colors.border, fontFamily: fonts.regular },
-            ]}
-          />
-        </View>
-
-        <View style={{ gap: space.sm }}>
-          <Text variant="label">Caption</Text>
-          <TextInput
-            value={caption}
-            onChangeText={setCaption}
-            placeholder="Where was this? Who was there?"
-            placeholderTextColor={colors.textMuted}
-            accessibilityLabel="Caption"
-            // Bring the caption box above the keyboard once it has opened.
-            onFocus={() => setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 300)}
-            multiline
-            maxLength={2200}
-            style={[
-              styles.input,
-              typeScale.body,
-              { color: colors.text, backgroundColor: colors.surface, borderColor: colors.border, fontFamily: fonts.regular },
-            ]}
-          />
-        </View>
-
-        {error && (
-          <Text accessibilityLiveRegion="polite" color={colors.alert}>
-            {error}
-          </Text>
-        )}
+        {errorText}
 
         <PrimaryButton label={editing ? 'Save changes' : 'Save memory'} icon="check" onPress={save} busy={busy === 'save'} disabled={missing !== null || busy === 'audio'} />
         {missing && (
@@ -719,28 +903,7 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
         )}
       </ScrollView>
 
-      <CollectionPicker
-        visible={sheet === 'collection'}
-        title="Save to"
-        selected={folder}
-        onClose={() => setSheet(null)}
-        onPick={(f) => {
-          setFolder(f);
-          setSheet(null);
-        }}
-      />
-      <LocationSheet
-        visible={sheet === 'location'}
-        initial={location}
-        onClose={() => setSheet(null)}
-        onSave={(name) => {
-          setLocation(name);
-          setSheet(null);
-        }}
-      />
-      <Recorder visible={sheet === 'recorder'} onClose={() => setSheet(null)} onDone={pickRecording} />
-      <SavedRecordings visible={sheet === 'recordings'} onClose={() => setSheet(null)} onPick={pickRecording} />
-      <MusicPicker visible={sheet === 'music'} onClose={() => setSheet(null)} onPick={pickPhoneSong} onPickFree={pickFreeTrack} onBrowse={browseSongFile} />
+      {sheets}
     </KeyboardAvoidingView>
   );
 }
@@ -812,6 +975,18 @@ function PhotoAction({ label, icon, disabled, onPress }: { label: string; icon: 
 }
 
 const styles = StyleSheet.create({
+  stepCount: { width: 48, textAlign: 'center' },
+  progress: { flexDirection: 'row', gap: 6, paddingHorizontal: space.lg, paddingBottom: space.md, width: '100%', alignSelf: 'center' },
+  progressBar: { flex: 1, height: 4, borderRadius: 2 },
+  // Shrinks only when the keyboard needs the room.
+  stage: { flexShrink: 1, minHeight: 0, paddingHorizontal: space.lg, width: '100%', alignSelf: 'center' },
+  stageInner: { flex: 1, width: '100%' },
+  stageImage: { width: '100%', height: '100%', borderRadius: radius.photo },
+  stageEmpty: { alignItems: 'center', justifyContent: 'center', gap: space.xs, borderRadius: radius.photo, borderWidth: StyleSheet.hairlineWidth, borderStyle: 'dashed' },
+  panel: { flex: 1, minHeight: 160 },
+  footer: { gap: space.sm, paddingHorizontal: space.lg, paddingTop: space.sm, width: '100%', alignSelf: 'center' },
+  footerRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  backButton: { minHeight: 54, paddingHorizontal: space.xl, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' },
   counter: { position: 'absolute', right: space.sm, bottom: space.sm, paddingHorizontal: space.sm, paddingVertical: 2, borderRadius: 999 },
   thumb: { width: 64, height: 64, borderRadius: 12, borderWidth: 2, overflow: 'hidden' },
   thumbImage: { width: '100%', height: '100%' },
