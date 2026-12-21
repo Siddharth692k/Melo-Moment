@@ -1,7 +1,7 @@
 import { radius, space } from '@melo/design';
 import { Canvas, Path, Skia } from '@shopify/react-native-skia';
-import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { ScrollView, StyleSheet, View, type AccessibilityActionEvent, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { StyleSheet, View, type AccessibilityActionEvent } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { Pressable } from './Pressable';
 import { Text } from './ui';
@@ -14,8 +14,6 @@ import { MeloStore } from '../../modules/melo-store';
 const BAR = 3;
 const GAP = 2;
 const HEIGHT = 64;
-/** Share of the strip the chosen part takes up, so there's song to see on both sides. */
-const WINDOW = 0.62;
 const LENGTHS = [15_000, 30_000, 60_000];
 /** Loudness slices read per song. */
 const SLICES = 400;
@@ -43,32 +41,26 @@ export function useWaveform(uri: string): number[] | null {
   return peaks?.uri === uri ? peaks.p : (waveforms.get(uri) ?? null);
 }
 
-/** Width of the grab bars on the voice window's edges, and how close counts as "on the edge". */
+/** Width of the grab bars on the window's edges, and how close counts as "on the edge". */
 const EDGE = 14;
 const EDGE_REACH = 28;
 
-/**
- * Choosing the part of a voice note: the whole recording's waveform with a highlighted
- * window over the part that plays, like the song picker but with no set lengths. Drag an
- * edge to trim that end, or the middle to move the window; it plays when you let go.
- */
-export function VoiceClipPicker({
-  uri,
-  durationMs,
-  startMs,
-  endMs,
-  color,
-  onChange,
-  onSettled,
-}: {
+type PartProps = {
   uri: string;
   durationMs: number;
   startMs: number;
   endMs: number;
   color: string;
   onChange(startMs: number, endMs: number): void;
+  /** After a change settles: play the new part. */
   onSettled(): void;
-}) {
+};
+
+/**
+ * The whole recording's waveform with a highlighted window over the part that plays.
+ * Drag an edge to trim that end, or the middle to move the window; it plays when you let go.
+ */
+function PartStrip({ uri, durationMs, startMs, endMs, color, onChange, onSettled, label }: PartProps & { label: string }) {
   const { colors } = useTheme();
   const peaks = useWaveform(uri);
   const [width, setWidth] = useState(0);
@@ -108,7 +100,9 @@ export function VoiceClipPicker({
     const nearStart = Math.abs(x - xs);
     const nearEnd = Math.abs(x - xe);
     let mode: 'start' | 'end' | 'move';
-    if (Math.min(nearStart, nearEnd) <= EDGE_REACH) mode = nearStart <= nearEnd ? 'start' : 'end';
+    // A narrow window: grabbing inside it moves it, the edges are reached just outside.
+    if (x > xs + EDGE_REACH / 2 && x < xe - EDGE_REACH / 2) mode = 'move';
+    else if (Math.min(nearStart, nearEnd) <= EDGE_REACH) mode = nearStart <= nearEnd ? 'start' : 'end';
     else if (x > xs && x < xe) mode = 'move';
     else mode = x < xs ? 'start' : 'end';
     grab.current = { mode, x, start: startMs, end: endMs };
@@ -162,7 +156,7 @@ export function VoiceClipPicker({
   const edgeA11y = (h: 'start' | 'end') => ({
     accessible: true,
     accessibilityRole: 'adjustable' as const,
-    accessibilityLabel: `Voice note part, ${h}`,
+    accessibilityLabel: `${label}, ${h}`,
     accessibilityValue: { text: formatDuration(h === 'start' ? startMs : endMs) },
     accessibilityActions: [{ name: 'increment' }, { name: 'decrement' }],
     onAccessibilityAction: (ev: AccessibilityActionEvent) => {
@@ -197,77 +191,25 @@ export function VoiceClipPicker({
       </GestureDetector>
       <Text variant="caption" muted style={{ textAlign: 'center' }}>
         {formatDuration(s)} – {formatDuration(e)}
-        {live ? '' : ' · drag the edges to trim'}
+        {live ? ` · ${formatDuration(e - s)}` : ' · drag the edges or the middle'}
       </Text>
     </View>
   );
 }
 
+/** Choosing the part of a voice note: drag the edges freely, no set lengths. */
+export function VoiceClipPicker(props: PartProps) {
+  return <PartStrip {...props} label="Voice note part" />;
+}
+
 /**
- * Choosing the part of a song, like on Instagram: pick a length, then slide the song's
- * waveform under the highlighted window. The chosen part plays when you let go.
+ * Choosing the part of a song: tap 15s, 30s, 60s or Full song for a quick length, or drag
+ * the window's edges for any length and its middle to move it. It plays when you let go.
  */
-export function ClipPicker({
-  uri,
-  durationMs,
-  startMs,
-  endMs,
-  color,
-  onChange,
-  onSettled,
-}: {
-  uri: string;
-  durationMs: number;
-  startMs: number;
-  endMs: number;
-  color: string;
-  onChange(startMs: number, endMs: number): void;
-  /** After a change settles: play the new part. */
-  onSettled(): void;
-}) {
-  const { colors } = useTheme();
-  const [width, setWidth] = useState(0);
-  const peaks = useWaveform(uri);
-  const [liveStart, setLiveStart] = useState<number | null>(null);
-  const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
-
-  const clip = Math.max(1000, Math.min(endMs - startMs, durationMs));
-  const full = clip >= durationMs - 500;
-  // Points per millisecond: the window shows the chosen length.
-  const scale = width > 0 ? (full ? width / durationMs : (width * WINDOW) / clip) : 0;
-  const windowW = clip * scale;
-  const side = (width - windowW) / 2;
-  const songW = durationMs * scale;
-
-  const bars = useMemo(() => {
-    if (songW <= 0) return null;
-    const count = Math.max(1, Math.floor(songW / (BAR + GAP)));
-    const path = Skia.PathBuilder.Make();
-    for (let i = 0; i < count; i++) {
-      const at = peaks && peaks.length ? peaks[Math.min(peaks.length - 1, Math.floor((i / count) * peaks.length))] : 0.35;
-      const h = Math.max(4, at * (HEIGHT - 8));
-      path.addRRect(Skia.RRectXY(Skia.XYWHRect(i * (BAR + GAP), (HEIGHT - h) / 2, BAR, h), 1.5, 1.5));
-    }
-    return path.detach();
-  }, [songW, peaks]);
-
-  // Keep the scroll position on the chosen start when the length or size changes.
-  useEffect(() => {
-    if (scale > 0) scroller.current?.scrollTo({ x: startMs * scale, animated: false });
-  }, [scale, startMs]);
-
-  const onLayout = (e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width);
-
-  const startAt = (e: NativeSyntheticEvent<NativeScrollEvent>) =>
-    Math.round(Math.min(Math.max(0, e.nativeEvent.contentOffset.x / scale), durationMs - clip) / 100) * 100;
-
-  function settle(e: NativeSyntheticEvent<NativeScrollEvent>) {
-    if (scale <= 0) return;
-    const s = startAt(e);
-    setLiveStart(null);
-    if (Math.abs(s - startMs) >= 100) onChange(s, s + clip);
-    onSettled();
-  }
+export function ClipPicker(props: PartProps) {
+  const { durationMs, startMs, endMs, color, onChange, onSettled } = props;
+  const clip = endMs - startMs;
+  const full = startMs <= 500 && endMs >= durationMs - 500;
 
   function chooseLength(len: number) {
     const l = Math.min(len, durationMs);
@@ -276,7 +218,6 @@ export function ClipPicker({
     onSettled();
   }
 
-  const shownStart = liveStart ?? startMs;
   const lengths = LENGTHS.filter((l) => l < durationMs - 500);
 
   return (
@@ -285,38 +226,12 @@ export function ClipPicker({
         {lengths.map((l) => (
           <Chip key={l} label={`${l / 1000}s`} on={!full && Math.abs(clip - l) < 500} color={color} onPress={() => chooseLength(l)} />
         ))}
-        <Chip label="Full song" on={full} color={color} onPress={() => chooseLength(durationMs)} />
+        <Chip label="Full song" on={full} color={color} onPress={() => {
+            onChange(0, durationMs);
+            onSettled();
+          }} />
       </View>
-
-      <View onLayout={onLayout} style={styles.strip} accessible accessibilityLabel={`Part of the song: ${formatDuration(shownStart)} to ${formatDuration(shownStart + clip)}. Slide the waveform to choose`}>
-        {width > 0 && bars && (
-          <ScrollView
-            ref={scroller}
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            scrollEnabled={!full}
-            contentContainerStyle={{ paddingHorizontal: side }}
-            onScroll={(e) => setLiveStart(startAt(e))}
-            scrollEventThrottle={32}
-            onScrollEndDrag={(e) => {
-              if (!e.nativeEvent.velocity || Math.abs(e.nativeEvent.velocity.x) < 0.05) settle(e);
-            }}
-            onMomentumScrollEnd={settle}
-          >
-            <Canvas style={{ width: songW, height: HEIGHT }}>
-              <Path path={bars} color={colors.textMuted} opacity={0.55} />
-            </Canvas>
-          </ScrollView>
-        )}
-        {width > 0 && (
-          <View pointerEvents="none" style={[styles.window, { left: side, width: windowW, borderColor: color, backgroundColor: `${color}26` }]} />
-        )}
-      </View>
-
-      <Text variant="caption" muted style={{ textAlign: 'center' }}>
-        {formatDuration(shownStart)} – {formatDuration(shownStart + clip)}
-        {full ? '' : ' · slide the song to choose the part'}
-      </Text>
+      <PartStrip {...props} label="Song part" />
     </View>
   );
 }
