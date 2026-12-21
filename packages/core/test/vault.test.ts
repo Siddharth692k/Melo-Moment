@@ -156,6 +156,11 @@ describe('recovery codes and backups', () => {
     expect(decodeBackupHeader(header).entries).toEqual(entries);
     expect(isSafeBackupPath('vault/../../x')).toBe(false);
     expect(isSafeBackupPath('settings.json')).toBe(true);
+    expect(isSafeBackupPath('sorting.json')).toBe(true);
+    expect(isSafeBackupPath('collection-songs.json')).toBe(true);
+    expect(isSafeBackupPath('collection-songs/1766312345678.m4a')).toBe(true);
+    expect(isSafeBackupPath('collection-songs/../settings.json')).toBe(false);
+    expect(isSafeBackupPath('collection-songs/a/b.m4a')).toBe(false);
     expect(isSafeBackupPath('other.json')).toBe(false);
     expect(isSafeBackupPath('favorites.json')).toBe(true);
     expect(backupMemoryPath('memories/Goa 2024/MeloMoment_20261211_141618.jpg')).toEqual({ folder: 'Goa 2024', name: 'MeloMoment_20261211_141618.jpg' });

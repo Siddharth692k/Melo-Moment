@@ -28,7 +28,7 @@ export class BackupError extends Error {
 }
 
 /** Only these folders are ever written when restoring, and never outside them. */
-const ALLOWED = /^(favorites\.json|collections\.json|settings\.json|vault\/[A-Za-z0-9-]+\/[A-Za-z0-9._-]+|recordings\/[A-Za-z0-9._ -]+)$/;
+const ALLOWED = /^(favorites\.json|collections\.json|settings\.json|sorting\.json|collection-songs\.json|collection-songs\/[A-Za-z0-9._-]+|vault\/[A-Za-z0-9-]+\/[A-Za-z0-9._-]+|recordings\/[A-Za-z0-9._ -]+)$/;
 /** memories/<file>.jpg (Unsorted) or memories/<collection>/<file>.jpg */
 const MEMORY = /^memories\/(?:([^/]+)\/)?([^/]+\.jpe?g)$/i;
 // No control characters or Windows-reserved characters in names restored to disk.

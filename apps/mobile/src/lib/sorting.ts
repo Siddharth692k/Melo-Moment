@@ -47,6 +47,18 @@ function save(s: Saved) {
 
 const valid = (k: unknown): k is SortKey => SORTS.some((s) => s.key === k);
 
+/** Restoring a backup: its choices are added; this phone's own choices win. */
+export function mergeSortingBackup(bytes: Uint8Array): void {
+  let incoming: Saved;
+  try {
+    incoming = JSON.parse(new TextDecoder().decode(bytes)) as Saved;
+  } catch {
+    return;
+  }
+  const here = load();
+  save({ home: here.home ?? incoming.home, collections: { ...incoming.collections, ...here.collections } });
+}
+
 export function homeSort(): SortKey {
   const k = load().home;
   return valid(k) && k !== 'custom' ? k : 'taken-new';

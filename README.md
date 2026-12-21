@@ -34,6 +34,10 @@ Add the song that belongs to a moment, or record a voice, and every time you ope
 ## Features
 
 - A photo (or several, as slides) with a song, trimmed to the part you love
+- **Swipe like Reels:** up and down between memories, left and right through a memory's photos, smooth and following your finger
+- **A song for a whole collection:** play every memory in a collection as a slideshow under one song
+- Name your memories, sort them (date taken, added, edited or name) and arrange collections by hand
+- Choose the part of a song Instagram-style, on its waveform (15s, 30s, 60s or the full song)
 - **Edit your photos:** crop to any shape, rotate and flip; ten filters with brightness, contrast, warmth and more; text in six fonts with text and box colours, and emoji you can move, pinch and turn, like on Instagram
 - **Where it happened:** add a place by typing it, picking a suggestion, or using your location. Only the place name is saved, never your position
 - Pick a song from your phone (MP3, M4A, AAC, WAV and more), with your audio in tabs: songs, recordings, WhatsApp, podcasts, ringtones and more, each with search and a preview

@@ -13,6 +13,8 @@ import { backend } from './backend';
 import { listMemories, readMemory, storeFor } from './library';
 import { askPhotoAccess, findOrphans, recoverOrphans } from './recover';
 import { loadSettings, saveSettings, type Settings } from './settings';
+import { mergeSortingBackup } from './sorting';
+import { mergeCollectionSongsBackup } from './collection-song';
 import { privateDir } from './storage-paths';
 import { listVault } from './vault';
 
@@ -36,8 +38,9 @@ async function collect(withMemories: boolean): Promise<Item[]> {
       out.push({ entry: { path, length: size }, read: () => store.readRange(m.file, 0, size) });
     }
   }
-  // Favourites, collection details (covers, empty collections) and settings.
-  for (const name of ['favorites.json', 'collections.json', 'settings.json']) {
+  // Favourites, collection details (covers, empty collections), settings, sort choices and
+  // collection songs (their list, and the songs themselves below).
+  for (const name of ['favorites.json', 'collections.json', 'settings.json', 'sorting.json', 'collection-songs.json']) {
     const f = new File(privateDir(), name);
     if (f.exists) addFile(name, f);
   }
@@ -53,6 +56,8 @@ async function collect(withMemories: boolean): Promise<Item[]> {
   }
   const recordings = new Directory(privateDir(), 'recordings');
   if (recordings.exists) for (const f of recordings.list()) if (f instanceof File) addFile(`recordings/${f.name}`, f);
+  const songs = new Directory(privateDir(), 'collection-songs');
+  if (songs.exists) for (const f of songs.list()) if (f instanceof File) addFile(`collection-songs/${f.name}`, f);
   return out;
 }
 
@@ -219,9 +224,15 @@ export async function restoreBackup(uri: string, onProgress?: (text: string) => 
         if (existingLocks.has(a!)) continue; // that lock is already on this phone
         writeNew(new Directory(privateDir(), 'vault', a!), b!, bytes);
         addedLocks.add(a!);
-      } else if (a === 'recordings.json') {
+      } else if (top === 'sorting.json') {
+        mergeSortingBackup(bytes);
+      } else if (top === 'collection-songs.json') {
+        mergeCollectionSongsBackup(bytes);
+      } else if (top === 'collection-songs' && a) {
+        writeNew(new Directory(privateDir(), 'collection-songs'), a, bytes);
+      } else if (top === 'recordings' && a === 'recordings.json') {
         mergeRecordings(bytes);
-      } else if (writeNew(new Directory(privateDir(), 'recordings'), a!, bytes)) {
+      } else if (top === 'recordings' && a && writeNew(new Directory(privateDir(), 'recordings'), a, bytes)) {
         recordings++;
       }
     }

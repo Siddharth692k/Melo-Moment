@@ -52,6 +52,28 @@ function removeFile(uri: string | undefined) {
   }
 }
 
+/**
+ * Restoring a backup: its collection songs are added (this phone's own win). The saved paths
+ * belong to the old phone, so each song is pointed at the same file name in this phone's
+ * collection-songs folder, where the backup puts the songs.
+ */
+export function mergeCollectionSongsBackup(bytes: Uint8Array): void {
+  let incoming: Saved;
+  try {
+    incoming = JSON.parse(new TextDecoder().decode(bytes)) as Saved;
+  } catch {
+    return;
+  }
+  const here = load();
+  for (const [folder, song] of Object.entries(incoming)) {
+    if (here[folder]) continue;
+    const name = song.uri.split('/').pop();
+    if (!name) continue;
+    here[folder] = { ...song, uri: new File(songsDir(), name).uri };
+  }
+  save(here);
+}
+
 export function getCollectionSong(folder: string): CollectionSong | null {
   const song = load()[folder];
   return song && new File(song.uri).exists ? song : null;
