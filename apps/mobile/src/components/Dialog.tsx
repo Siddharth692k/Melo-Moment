@@ -53,18 +53,18 @@ export function DialogHost() {
   if (!req) return null;
 
   const cancel = req.buttons.find((b) => b.style === 'cancel');
+  const actions = req.buttons.filter((b) => b !== cancel);
   const press = (b: DialogButton) => {
     close();
     b.onPress?.();
   };
-  // Cancel goes last in a stack, first in a row (left of the main action).
-  const stacked = req.buttons.length > 2;
-  const ordered = stacked
-    ? [...req.buttons.filter((b) => b !== cancel), ...(cancel ? [cancel] : [])]
-    : [...(cancel ? [cancel] : []), ...req.buttons.filter((b) => b !== cancel)];
+  // A list of choices (sorting, a memory's menu) reads as rows; a question as pill buttons.
+  const list = actions.length > 3 || actions.some((b) => b.text.startsWith('✓ '));
+  // The main pill: the risky one when there is one, otherwise the first choice.
+  const main = actions.find((b) => b.style === 'destructive') ?? actions[0];
 
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={() => (cancel ? press(cancel) : undefined)}>
+    <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={() => (cancel ? press(cancel) : undefined)}>
       <View style={styles.backdrop}>
         <Pressable
           feedback={false}
@@ -73,32 +73,72 @@ export function DialogHost() {
           accessibilityLabel={cancel ? cancel.text : undefined}
           accessible={!!cancel}
         />
-        <View
-          style={[styles.card, { backgroundColor: colors.surfaceRaised }]}
-          accessibilityViewIsModal
-          accessibilityRole="alert"
-        >
+        <View style={[styles.card, { backgroundColor: colors.surfaceRaised }]} accessibilityViewIsModal accessibilityRole="alert">
           <Text variant="title">{req.title}</Text>
-          {req.message ? <Text muted>{req.message}</Text> : null}
-          <View style={stacked ? styles.stack : styles.row}>
-            {ordered.map((b) => {
-              const color =
-                b.style === 'destructive' ? colors.alert : b.style === 'cancel' ? colors.textMuted : colors.accentText;
-              return (
-                <Pressable
-                  key={b.text}
-                  accessibilityRole="button"
-                  onPress={() => press(b)}
-                  style={({ pressed }) => [stacked ? styles.stackButton : styles.rowButton, { opacity: pressed ? 0.6 : 1 }]}
-                  hitSlop={4}
-                >
-                  <Text variant="label" color={color}>
-                    {b.text}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
+          {req.message ? (
+            <Text variant="caption" muted style={styles.message}>
+              {req.message}
+            </Text>
+          ) : null}
+
+          {list ? (
+            <View style={styles.list}>
+              {actions.map((b) => {
+                const on = b.text.startsWith('✓ ');
+                const color = b.style === 'destructive' ? colors.alert : on ? colors.accentText : colors.text;
+                return (
+                  <Pressable
+                    key={b.text}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: on }}
+                    onPress={() => press(b)}
+                    style={({ pressed }) => [styles.listRow, { borderTopColor: colors.border, opacity: pressed ? 0.6 : 1 }]}
+                  >
+                    <Text variant={on ? 'label' : 'body'} color={color}>
+                      {b.text}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ) : (
+            <View style={styles.pills}>
+              {actions.map((b) => {
+                const filled = b === main;
+                const danger = b.style === 'destructive';
+                const fill = filled ? (danger ? colors.alert : colors.primary) : 'transparent';
+                const ink = filled ? (danger ? '#FFFFFF' : colors.onPrimary) : danger ? colors.alert : colors.text;
+                return (
+                  <Pressable
+                    key={b.text}
+                    accessibilityRole="button"
+                    onPress={() => press(b)}
+                    style={({ pressed }) => [
+                      styles.pill,
+                      { backgroundColor: fill, borderColor: filled ? fill : colors.border, opacity: pressed ? 0.8 : 1 },
+                    ]}
+                  >
+                    <Text variant="label" color={ink}>
+                      {b.text}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
+
+          {cancel ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => press(cancel)}
+              hitSlop={6}
+              style={({ pressed }) => [list ? styles.cancelRight : styles.cancelCentre, { opacity: pressed ? 0.6 : 1 }]}
+            >
+              <Text variant="body" muted>
+                {cancel.text}
+              </Text>
+            </Pressable>
+          ) : null}
         </View>
       </View>
     </Modal>
@@ -106,10 +146,24 @@ export function DialogHost() {
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: '#0009', justifyContent: 'center', padding: space.xl },
-  card: { borderRadius: radius.sheet, padding: space.xl, gap: space.md },
-  row: { flexDirection: 'row', justifyContent: 'flex-end', gap: space.lg, marginTop: space.sm },
-  rowButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: space.sm },
-  stack: { marginTop: space.sm },
-  stackButton: { minHeight: 48, justifyContent: 'center' },
+  backdrop: { flex: 1, backgroundColor: '#0000008C', justifyContent: 'center', padding: space.xl },
+  card: {
+    borderRadius: radius.sheet - 6,
+    paddingHorizontal: space.xl,
+    paddingTop: space.xl,
+    paddingBottom: space.md,
+    gap: space.sm,
+    shadowColor: '#1B1420',
+    shadowOpacity: 0.35,
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 12 },
+    elevation: 12,
+  },
+  message: { marginBottom: space.xs },
+  pills: { gap: space.sm, marginTop: space.sm },
+  pill: { minHeight: 48, borderRadius: radius.pill, borderWidth: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.lg },
+  cancelCentre: { minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: space.xs },
+  list: { marginTop: space.xs },
+  listRow: { minHeight: 48, justifyContent: 'center', borderTopWidth: StyleSheet.hairlineWidth },
+  cancelRight: { minHeight: 44, alignSelf: 'flex-end', justifyContent: 'center', paddingHorizontal: space.xs },
 });

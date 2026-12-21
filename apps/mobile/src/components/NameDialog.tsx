@@ -34,7 +34,7 @@ function NameForm({ title, confirmLabel, initial = '', placeholder, onCancel, on
   return (
     <KeyboardAvoidingView behavior="padding" style={styles.backdrop}>
       <Pressable feedback={false} style={StyleSheet.absoluteFill} onPress={onCancel} accessibilityLabel="Cancel" />
-      <View style={[styles.card, { backgroundColor: colors.surface }]} accessibilityViewIsModal>
+      <View style={[styles.card, { backgroundColor: colors.surfaceRaised }]} accessibilityViewIsModal>
         <Text variant="title">{title}</Text>
         <TextInput
           value={name}
@@ -53,22 +53,19 @@ function NameForm({ title, confirmLabel, initial = '', placeholder, onCancel, on
           ]}
         />
         <View style={styles.actions}>
-          <Pressable accessibilityRole="button" onPress={onCancel} style={styles.action} hitSlop={6}>
-            <Text variant="label" muted>
-              Cancel
-            </Text>
-          </Pressable>
           <Pressable
             accessibilityRole="button"
             accessibilityState={{ disabled: !valid }}
             disabled={!valid}
             onPress={submit}
-            style={[styles.action, { opacity: valid ? 1 : 0.4 }]}
-            hitSlop={6}
+            style={({ pressed }) => [styles.pill, { backgroundColor: colors.primary, opacity: !valid ? 0.4 : pressed ? 0.8 : 1 }]}
           >
-            <Text variant="label" color={colors.accentText}>
+            <Text variant="label" color={colors.onPrimary}>
               {confirmLabel}
             </Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" onPress={onCancel} style={styles.cancel} hitSlop={6}>
+            <Text muted>Cancel</Text>
           </Pressable>
         </View>
       </View>
@@ -77,9 +74,10 @@ function NameForm({ title, confirmLabel, initial = '', placeholder, onCancel, on
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: '#0008', justifyContent: 'center', padding: space.xl },
-  card: { borderRadius: radius.sheet, padding: space.xl, gap: space.lg },
+  backdrop: { flex: 1, backgroundColor: '#0000008C', justifyContent: 'center', padding: space.xl },
+  card: { borderRadius: radius.sheet - 6, paddingHorizontal: space.xl, paddingTop: space.xl, paddingBottom: space.md, gap: space.lg, elevation: 12 },
   input: { borderWidth: 1, borderRadius: radius.card, paddingHorizontal: space.lg, paddingVertical: space.md },
-  actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: space.xl },
-  action: { minHeight: 44, justifyContent: 'center', paddingHorizontal: space.sm },
+  actions: { gap: space.xs },
+  pill: { minHeight: 48, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.lg },
+  cancel: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
 });

@@ -3,7 +3,8 @@ import * as Sharing from 'expo-sharing';
 import { useSyncExternalStore } from 'react';
 import { Modal, StyleSheet, View } from 'react-native';
 import { showDialog } from './Dialog';
-import { PrimaryButton, Text } from './ui';
+import { Pressable } from './Pressable';
+import { Text } from './ui';
 import { success } from '@/lib/feedback';
 import type { Memory } from '@/lib/library';
 import { loadSettings, saveSettings } from '@/lib/settings';
@@ -98,7 +99,9 @@ export function VideoProgressHost() {
           >
             <View style={[styles.fill, { width: `${Math.max(2, p)}%`, backgroundColor: colors.primary }]} />
           </View>
-          <PrimaryButton label="Cancel" variant="secondary" onPress={cancelVideo} />
+          <Pressable accessibilityRole="button" onPress={cancelVideo} hitSlop={6} style={styles.cancel}>
+            <Text muted>Cancel</Text>
+          </Pressable>
         </View>
       </View>
     </Modal>
@@ -106,8 +109,9 @@ export function VideoProgressHost() {
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: '#0009', justifyContent: 'center', padding: space.xl },
-  card: { borderRadius: radius.sheet, padding: space.xl, gap: space.md },
+  backdrop: { flex: 1, backgroundColor: '#0000008C', justifyContent: 'center', padding: space.xl },
+  card: { borderRadius: radius.sheet - 6, paddingHorizontal: space.xl, paddingTop: space.xl, paddingBottom: space.md, gap: space.md, elevation: 12 },
+  cancel: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   track: { height: 6, borderRadius: 3, overflow: 'hidden' },
   fill: { height: 6, borderRadius: 3 },
 });
