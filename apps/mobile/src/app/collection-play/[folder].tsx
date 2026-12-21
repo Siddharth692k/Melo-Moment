@@ -3,7 +3,7 @@ import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { GestureDetector, useCompetingGestures, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
@@ -19,6 +19,8 @@ import { useLibrary } from '@/lib/library-store';
 import { listFor } from '@/lib/memory-lists';
 import { memoryName } from '@/lib/sorting';
 
+/** How long after a move lands before the page or photo beyond is made. */
+const SETTLE_MS = 250;
 /** How long each photo shows when playing on its own. */
 const SLIDE_MS = 5000;
 /** A flick this fast (points per second) is enough to move on, like Reels. */
@@ -40,15 +42,18 @@ export default function PlayCollection() {
   const [song] = useState(() => getCollectionSong(folder));
   const memories = library ? listFor(library, `c:${folder}`) : [];
   const count = memories.length;
-  const [mi, setMi] = useState(() => Math.max(0, memories.findIndex((m) => m.id === start)));
+  // Memories advance on a running step (it wraps round the collection); photos by index.
+  const [startIndex] = useState(() => Math.max(0, memories.findIndex((m) => m.id === start)));
+  const [step, setStep] = useState(0);
   const [pi, setPi] = useState(0);
+  const wrap = (n: number) => (count ? ((n % count) + count) % count : 0);
+  const at = (s: number) => (count ? memories[wrap(startIndex + s)] : undefined);
+  const mi = wrap(startIndex + step);
   const [paused, setPaused] = useState(false);
   const [holding, setHolding] = useState(false);
   const [photos, setPhotos] = useState<Record<string, string[]>>({});
 
-  const memory = count ? memories[((mi % count) + count) % count] : undefined;
-  const prevMemory = count > 1 ? memories[(((mi - 1) % count) + count) % count] : undefined;
-  const nextMemory = count > 1 ? memories[(mi + 1) % count] : undefined;
+  const memory = at(step);
   const shots = memory ? (photos[memory.id] ?? [memory.uri]) : [];
   const photoAt = Math.min(pi, Math.max(0, shots.length - 1));
 
@@ -91,7 +96,12 @@ export default function PlayCollection() {
     }
   }, [status.didJustFinish, paused, player]);
 
-  // Swiping: sideways for photos, up and down for memories.
+  // Swiping: sideways for photos, up and down for memories. Each photo has a fixed place on
+  // its strip (photo k at k widths, memory page n at n heights); only the strips move. A
+  // finished move shifts the strip's resting place (base) in the same frame on the UI thread,
+  // so nothing has to be put back afterwards (that gap showed a black frame).
+  const baseX = useSharedValue(0);
+  const baseY = useSharedValue(0);
   const dragX = useSharedValue(0);
   const dragY = useSharedValue(0);
   const axis = useSharedValue(0); // 0 not decided, 1 sideways, 2 up and down
@@ -99,16 +109,43 @@ export default function PlayCollection() {
   const canNextPhoto = photoAt < shots.length - 1;
   const canMemory = count > 1;
 
-  const commitPhoto = (by: 1 | -1) => setPi(photoAt + by);
-  const commitMemory = (by: 1 | -1) => {
-    setMi((m) => (((m + by) % count) + count) % count);
+  // Where the last move came from: that page or photo is already on screen, so it stays.
+  const [from, setFrom] = useState<{ step?: number; photo?: number }>({});
+  const landPhoto = (next: number, prev: number) => {
+    setFrom({ photo: prev });
+    setPi(next);
+  };
+  const landMemory = (next: number, prev: number) => {
+    setFrom({ step: prev });
+    setStep(next);
     setPi(0);
   };
-  // The new photo or memory is already where the old one was: put the tracks back at rest.
-  useLayoutEffect(() => {
+  /** A sideways move finished: the strip rests one photo further, in this same frame. */
+  const finishPhoto = (dir: 1 | -1) => {
+    'worklet';
+    const prev = Math.round(-baseX.get() / W);
+    baseX.set(-(prev + dir) * W);
     dragX.set(0);
+    scheduleOnRN(landPhoto, prev + dir, prev);
+  };
+  /** An up or down move finished: the next page rests in place, and its photos start at the first. */
+  const finishMemory = (dir: 1 | -1) => {
+    'worklet';
+    const prev = Math.round(-baseY.get() / H);
+    baseY.set(-(prev + dir) * H);
     dragY.set(0);
-  }, [mi, pi, dragX, dragY]);
+    baseX.set(0);
+    dragX.set(0);
+    scheduleOnRN(landMemory, prev + dir, prev);
+  };
+  // Right after a move lands nothing new is built: the page or photo beyond comes a moment later.
+  const position = `${step}:${photoAt}`;
+  const [settled, setSettled] = useState(position);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(position), SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [position]);
+  const calm = settled === position;
 
   const pan = usePanGesture({
     onBegin: () => {
@@ -132,13 +169,13 @@ export default function PlayCollection() {
         const allowed = dir > 0 ? canNextPhoto : canPrevPhoto;
         const far = Math.abs(e.translationX) > W * 0.15 || (Math.abs(e.velocityX) > FLICK && Math.sign(e.velocityX) === Math.sign(e.translationX));
         if (allowed && far) {
-          dragX.set(withSpring(-dir * W, { velocity: e.velocityX, damping: 32, stiffness: 320, overshootClamping: true }, (done) => done && scheduleOnRN(commitPhoto, dir)));
+          dragX.set(withSpring(-dir * W, { velocity: e.velocityX, damping: 32, stiffness: 320, overshootClamping: true }, (done) => done && finishPhoto(dir)));
         } else dragX.set(withSpring(0, { velocity: e.velocityX, damping: 24, stiffness: 300 }));
       } else if (axis.get() === 2) {
         const dir = e.translationY < 0 ? 1 : -1;
         const far = Math.abs(e.translationY) > H * 0.12 || (Math.abs(e.velocityY) > FLICK && Math.sign(e.velocityY) === Math.sign(e.translationY));
         if (canMemory && far) {
-          dragY.set(withSpring(-dir * H, { velocity: e.velocityY, damping: 32, stiffness: 320, overshootClamping: true }, (done) => done && scheduleOnRN(commitMemory, dir)));
+          dragY.set(withSpring(-dir * H, { velocity: e.velocityY, damping: 32, stiffness: 320, overshootClamping: true }, (done) => done && finishMemory(dir)));
         } else dragY.set(withSpring(0, { velocity: e.velocityY, damping: 24, stiffness: 300 }));
       }
     },
@@ -154,17 +191,17 @@ export default function PlayCollection() {
     if (paused || holding || !memory) return;
     const timer = setTimeout(() => {
       if (photoAt < shots.length - 1) {
-        dragX.set(withTiming(-W, { duration: 450 }, (done) => done && scheduleOnRN(commitPhoto, 1)));
+        dragX.set(withTiming(-W, { duration: 450 }, (done) => done && finishPhoto(1)));
       } else if (count > 1) {
-        dragY.set(withTiming(-H, { duration: 500 }, (done) => done && scheduleOnRN(commitMemory, 1)));
+        dragY.set(withTiming(-H, { duration: 500 }, (done) => done && finishMemory(1)));
       }
     }, SLIDE_MS);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paused, holding, mi, photoAt, shots.length, count, W, H]);
+  }, [paused, holding, step, photoAt, shots.length, count, W, H]);
 
-  const vStyle = useAnimatedStyle(() => ({ transform: [{ translateY: dragY.get() }] }));
-  const hStyle = useAnimatedStyle(() => ({ transform: [{ translateX: dragX.get() }] }));
+  const vStyle = useAnimatedStyle(() => ({ transform: [{ translateY: baseY.get() + dragY.get() }] }));
+  const hStyle = useAnimatedStyle(() => ({ transform: [{ translateX: baseX.get() + dragX.get() }] }));
 
   if (!song || !memory) {
     return (
@@ -185,14 +222,33 @@ export default function PlayCollection() {
       <StatusBar style="light" hidden />
       <GestureDetector gesture={gesture}>
         <View style={StyleSheet.absoluteFill} collapsable={false} accessibilityLabel={paused ? 'Paused. Tap to play' : 'Playing. Tap to pause'}>
+          {/* Pages and photos are kept by what they show (memory id, photo number), so after a
+              move the one coming in becomes the current one: nothing is rebuilt or reloaded. */}
           <Animated.View style={[StyleSheet.absoluteFill, vStyle]}>
-            {prevMemory && <Shot uri={prevMemory.uri} cache={cacheKey(prevMemory)} y={-H} />}
-            <Animated.View style={[StyleSheet.absoluteFill, hStyle]}>
-              {canPrevPhoto && <Shot uri={shots[photoAt - 1]!} x={-W} />}
-              <Shot uri={shots[photoAt]!} cache={photoAt === 0 ? cacheKey(memory) : undefined} label={name || 'Photo'} />
-              {canNextPhoto && <Shot uri={shots[photoAt + 1]!} x={W} />}
-            </Animated.View>
-            {nextMemory && <Shot uri={nextMemory.uri} cache={cacheKey(nextMemory)} y={H} />}
+            {[step - 1, step, step + 1].map((s) => {
+              const m = s === step ? memory : count > 1 ? at(s) : undefined;
+              if (!m || (s !== step && !calm && s !== from.step)) return null;
+              const current = s === step;
+              const pics = current ? shots : [m.uri];
+              const centre = current ? photoAt : 0;
+              return (
+                <View key={`${m.id}@${s}`} style={[StyleSheet.absoluteFill, { transform: [{ translateY: s * H }] }]}>
+                  <Animated.View style={[StyleSheet.absoluteFill, current ? hStyle : null]}>
+                    {[centre - 1, centre, centre + 1].map((k) =>
+                      k >= 0 && k < pics.length && (k === centre || (current && (calm || k === from.photo))) ? (
+                        <Shot
+                          key={`${m.id}-${k}`}
+                          uri={pics[k]!}
+                          cache={k === 0 ? cacheKey(m) : undefined}
+                          x={k * W}
+                          label={current && k === centre ? name || 'Photo' : undefined}
+                        />
+                      ) : null,
+                    )}
+                  </Animated.View>
+                </View>
+              );
+            })}
           </Animated.View>
         </View>
       </GestureDetector>

@@ -1,7 +1,7 @@
 import { motion, radius, space } from '@melo/design';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Pressable } from '@/components/Pressable';
 import Animated, {
@@ -10,6 +10,7 @@ import Animated, {
   cancelAnimation,
   useAnimatedStyle,
   useSharedValue,
+  type SharedValue,
   withRepeat,
   withTiming,
 } from 'react-native-reanimated';
@@ -32,7 +33,7 @@ import { useMixPlayer, type MixTrack } from '@/lib/mix-player';
 import { shareWithChoice } from '@/components/ShareMemory';
 import { centredInset } from '@/theme/layout';
 import { useHand } from '@/lib/hand';
-import { neighbour } from '@/lib/memory-lists';
+import { listFor } from '@/lib/memory-lists';
 import { playerColors as c } from '@/theme/theme';
 
 /** How long after a swipe lands before the next page and the controls are made. */
@@ -58,17 +59,24 @@ export default function PlayerScreen() {
   const library = useLibrary();
   const memory = memoryIn(library, id);
   // Worked out once per memory (not on every redraw while the song plays).
-  const { prevMemory, nextMemory } = useMemo(
-    () => ({
-      prevMemory: memory ? neighbour(library, list, memory.id, -1) : undefined,
-      nextMemory: memory ? neighbour(library, list, memory.id, 1) : undefined,
-    }),
-    [library, list, memory],
-  );
+  const { prevMemory, nextMemory, place } = useMemo(() => {
+    if (!library || !memory) return { prevMemory: undefined, nextMemory: undefined, place: 0 };
+    const all = listFor(library, list);
+    const i = all.findIndex((m) => m.id === memory.id);
+    return { prevMemory: i > 0 ? all[i - 1] : undefined, nextMemory: i >= 0 ? all[i + 1] : undefined, place: Math.max(0, i) };
+  }, [library, list, memory]);
   const screenH = useWindowDimensions().height;
+  // Each memory's page has a fixed place (its place in the list times the screen height) and
+  // only the strip moves: base is its resting place, drag the finger. A finished swipe moves
+  // base in the same frame, so nothing is put back afterwards (no black frame in between).
+  const base = useSharedValue(-place * screenH);
   const drag = useSharedValue(0);
-  const dragStyle = useAnimatedStyle(() => ({ transform: [{ translateY: drag.get() }] }));
-  const panelFade = useAnimatedStyle(() => ({ opacity: 1 - Math.min(1, Math.abs(drag.get()) / 160) }));
+  const landed = useSharedValue(1);
+  useEffect(() => {
+    base.set(-place * screenH);
+  }, [place, screenH, base]);
+  const dragStyle = useAnimatedStyle(() => ({ transform: [{ translateY: base.get() + drag.get() }] }));
+  const panelFade = useAnimatedStyle(() => ({ opacity: landed.get() * (1 - Math.min(1, Math.abs(drag.get()) / 160)) }));
   // Tap the photo to hide the controls for a full-screen view (kept from memory to memory).
   const [chrome, setChrome] = useState(true);
 
@@ -89,14 +97,31 @@ export default function PlayerScreen() {
     };
   }, [memoryId, contentKey]);
   // Which photo shows. Like a carousel: you change it by swiping; the music just keeps going.
-  const [slidePick, setSlidePick] = useState({ id, index: 0 });
+  const [slidePick, setSlidePick] = useState<{ id: string; index: number; from?: number }>({ id, index: 0 });
   const slideUris = memory ? (slides?.key === contentKey ? slides.uris : [memory.uri]) : [];
   const slideCount = slideUris.length;
   const slide = Math.min(slideCount - 1, Math.max(0, slidePick.id === id ? slidePick.index : 0));
   /** Swiping changes only the photo (stops at the first and last, like Instagram); the audio is untouched. */
   function goToSlide(k: number) {
-    setSlidePick({ id, index: Math.min(slideCount - 1, Math.max(0, k)) });
+    setSlidePick({ id, index: Math.min(slideCount - 1, Math.max(0, k)), from: slide });
   }
+
+  // The sideways photo strip: base is where it rests (photo k at k widths), photoDrag the finger.
+  const screenW = useWindowDimensions().width;
+  const photoBase = useSharedValue(0);
+  const photoDrag = useSharedValue(0);
+  useEffect(() => {
+    photoBase.set(-slide * screenW);
+  }, [slide, id, screenW, photoBase]);
+  const photoStrip = useAnimatedStyle(() => ({ transform: [{ translateX: photoBase.get() + photoDrag.get() }] }));
+  // Right after a photo lands, the photo beyond comes a moment later (nothing built while it lands).
+  const photoAt = `${id}:${slide}`;
+  const [photoSettled, setPhotoSettled] = useState(photoAt);
+  useEffect(() => {
+    const timer = setTimeout(() => setPhotoSettled(photoAt), SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [photoAt]);
+  const photoCalm = photoSettled === photoAt;
 
   // Right after a swipe lands, only the page you swiped from and the one you see are on screen;
   // the page beyond and this memory's controls and sound come a moment later, once the swipe
@@ -108,11 +133,6 @@ export default function PlayerScreen() {
   }, [id]);
   const calm = settled === id;
 
-  // The next memory's page is already where the current one was: put the strip back at rest
-  // in the same frame the pages change places.
-  useLayoutEffect(() => {
-    drag.set(0);
-  }, [id, drag]);
 
   /** Up: the next memory in the list; down: the previous one. */
   function goToMemory(by: 1 | -1) {
@@ -129,32 +149,51 @@ export default function PlayerScreen() {
             m && (i === 1 || calm || m.id === from) ? (
               <View
                 key={m.id}
-                style={[StyleSheet.absoluteFill, { transform: [{ translateY: (i - 1) * screenH }] }]}
+                style={[StyleSheet.absoluteFill, { transform: [{ translateY: (place + i - 1) * screenH }] }]}
                 pointerEvents={i === 1 ? 'auto' : 'none'}
               >
-                {i === 1 ? (
-                  <ZoomableImage
-                    key={slide}
-                    dragY={m.opened ? undefined : drag}
-                    hasPrev={!!prevMemory}
-                    hasNext={!!nextMemory}
-                    uri={slideUris[slide] ?? m.uri}
-                    cacheKey={(slideUris[slide] ?? m.uri) === m.uri ? `${m.id}:${m.manifest.updatedAt ?? m.manifest.createdAt}` : undefined}
-                    accessibilityLabel={`${m.caption || 'Photo'}${slideCount > 1 ? `, photo ${slide + 1} of ${slideCount}` : ''}`}
-                    onTap={() => setChrome((v) => !v)}
-                    onSwipe={slideCount > 1 ? (d) => goToSlide(slide + d) : undefined}
-                    onSwipeVertical={m.opened ? undefined : goToMemory}
-                  />
-                ) : (
-                  // Same component and key as when it becomes the current page, so it's kept.
-                  <ZoomableImage key={0} uri={m.uri} cacheKey={`${m.id}:${m.manifest.updatedAt ?? m.manifest.createdAt}`} accessibilityLabel="" />
-                )}
+                {/* The memory's photos on a sideways strip: photo k sits at k widths and keeps its key,
+                    so the one coming in becomes the current one (neighbour pages show their cover,
+                    under the same key as the current page's first photo). */}
+                <Animated.View style={[StyleSheet.absoluteFill, i === 1 ? photoStrip : null]}>
+                  {(i === 1 ? [slide - 1, slide, slide + 1] : [0]).map((k) => {
+                    const uris = i === 1 ? slideUris : [m.uri];
+                    const centre = i !== 1 || k === slide;
+                    if (k < 0 || k >= uris.length || (!centre && !photoCalm && k !== slidePick.from)) return null;
+                    const live = i === 1 && centre;
+                    return (
+                      <View key={`${m.id}-${k}`} style={[StyleSheet.absoluteFill, { transform: [{ translateX: k * screenW }] }]} pointerEvents={live ? 'auto' : 'none'}>
+                        <ZoomableImage
+                          uri={uris[k] ?? m.uri}
+                          cacheKey={k === 0 ? `${m.id}:${m.manifest.updatedAt ?? m.manifest.createdAt}` : undefined}
+                          accessibilityLabel={live ? `${m.caption || 'Photo'}${slideCount > 1 ? `, photo ${slide + 1} of ${slideCount}` : ''}` : ''}
+                          {...(live
+                            ? {
+                                dragY: m.opened ? undefined : drag,
+                                baseY: base,
+                                landed,
+                                hasPrev: !!prevMemory,
+                                hasNext: !!nextMemory,
+                                dragX: photoDrag,
+                                baseX: photoBase,
+                                hasPrevPhoto: slide > 0,
+                                hasNextPhoto: slide < slideCount - 1,
+                                onTap: () => setChrome((v) => !v),
+                                onSwipe: slideCount > 1 ? (d: 1 | -1) => goToSlide(slide + d) : undefined,
+                                onSwipeVertical: m.opened ? undefined : goToMemory,
+                              }
+                            : {})}
+                        />
+                      </View>
+                    );
+                  })}
+                </Animated.View>
               </View>
             ) : null,
           )}
         </Animated.View>
       )}
-      {calm && <Player key={id} id={id} chrome={chrome} setChrome={setChrome} slide={slide} slideUris={slideUris} panelFade={panelFade} />}
+      {calm && <Player key={id} id={id} chrome={chrome} setChrome={setChrome} slide={slide} slideUris={slideUris} panelFade={panelFade} landed={landed} />}
     </View>
   );
 }
@@ -167,6 +206,7 @@ function Player({
   slide,
   slideUris,
   panelFade,
+  landed,
 }: {
   id: string;
   chrome: boolean;
@@ -174,8 +214,13 @@ function Player({
   slide: number;
   slideUris: string[];
   panelFade: ReturnType<typeof useAnimatedStyle>;
+  landed: SharedValue<number>;
 }) {
   const hand = useHand();
+  // This memory's controls have arrived: show the panel again (hidden while a swipe lands).
+  useEffect(() => {
+    landed.set(1);
+  }, [landed]);
   const library = useLibrary();
   const memory = memoryIn(library, id);
   const favorite = library?.favorites.includes(id) ?? false;

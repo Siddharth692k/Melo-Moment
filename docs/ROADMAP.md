@@ -29,7 +29,7 @@ Legend: **Free** = no running cost. **Paid** = needs a server, storage or accoun
 | F6 | ✅ Done (20 Dec 2026). Sorting (date taken, date added, recently edited, name, newest or oldest first) and manual drag-to-reorder per collection. Today the order is fixed in `lib/library.ts`: newest first by date taken | M |
 | F7 | ✅ Done (20 Dec 2026). Instagram-style part picker: a scrolling waveform under a fixed window, 15s / 30s / full lengths, plays while dragging | M |
 | F8 | ✅ Done (20 Dec 2026). Swipe up and down between memories, like Reels (collection, All, Favourites, On this day); left and right stays for photos | M |
-| F9 | One song for a whole collection, with a **Play collection** slideshow that mutes each memory's own sound. The song is kept with the collection's details on the phone and included in backups | M |
+| F9 | ✅ Done (21 Dec 2026; collection songs not yet in backups). One song for a whole collection, with a **Play collection** slideshow that mutes each memory's own sound. The song is kept with the collection's details on the phone and included in backups | M |
 | F10 | ✅ Done (20 Dec 2026). Left-hand / right-hand / both-hands layout setting: moves the main buttons (+, play, editor actions) to the chosen side | M |
 | F11 | Simpler, guided creation: photos full screen and swipeable → song picker opens → part picker → caption, place and collection on one short final screen. **Needs a design approved first** | L |
 | F12 | A QR code to get the app (opens the website or the download) | S |
