@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mock-up: guided memory creation (F11)</title>
+<style>
+  :root { --ink: #1b1420; --muted: #625a69; --line: #e6e0eb; --bg: #f6f4f8; --sun: #ff7a45; --ember: #c8441a; --voice: #7c4ff0; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: #fbf8fd; }
+  main { max-width: 1180px; margin: 0 auto; padding: 40px 24px 64px; }
+  h1 { font-size: 2rem; margin: 0 0 6px; letter-spacing: -0.02em; }
+  .lead { color: var(--muted); margin: 0 0 32px; max-width: 46rem; }
+  .flow { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; }
+  @media (max-width: 900px) { .flow { grid-template-columns: 1fr; max-width: 360px; margin: 0 auto; } }
+  .step h2 { font-size: 1rem; margin: 14px 0 4px; }
+  .step p { margin: 0; color: var(--muted); font-size: 0.92rem; line-height: 1.45; }
+  .phone { aspect-ratio: 9 / 19; border-radius: 34px; padding: 9px; background: #1a1420; container-type: inline-size; }
+  .scr { height: 100%; border-radius: 26px; overflow: hidden; background: var(--bg); display: flex; flex-direction: column; font-size: 4.3cqw; }
+  .bar { display: flex; align-items: center; justify-content: space-between; padding: 7cqw 5cqw 3cqw; }
+  .bar b { font-size: 1.05em; }
+  .bar .x { width: 8cqw; text-align: center; font-size: 1.3em; color: var(--muted); }
+  .bar .step-n { font-size: 0.8em; color: var(--muted); }
+  .progress { display: flex; gap: 1.6cqw; padding: 0 5cqw 4cqw; }
+  .progress i { flex: 1; height: 1.2cqw; border-radius: 1cqw; background: var(--line); }
+  .progress i.on { background: var(--sun); }
+  .body { flex: 1; padding: 0 5cqw; display: flex; flex-direction: column; gap: 3cqw; min-height: 0; }
+  .stage { flex: 0 0 47%; display: grid; place-items: center; padding: 0 5cqw 3cqw; position: relative; }
+  .stage .photo { height: 100%; width: auto; aspect-ratio: 3 / 4; flex: none; }
+  .panel { flex: 1; min-height: 0; overflow: hidden; padding: 0 5cqw; display: flex; flex-direction: column; gap: 3cqw; }
+  .photo { flex: 1; border-radius: 5cqw; background: linear-gradient(#2a1c3a 0 18%, #4a2752 18% 36%, #8a3a63 36% 50%, #d9566a 50% 61%, #ff8a5c 61% 70%, #1f2a4d 70%); position: relative; min-height: 0; }
+  .photo .sun { position: absolute; left: 50%; top: 52%; width: 30%; aspect-ratio: 2/1; transform: translateX(-50%); background: #ffc23d; border-radius: 999px 999px 0 0; }
+  .dots { position: absolute; bottom: 3cqw; left: 0; right: 0; display: flex; justify-content: center; gap: 1.5cqw; }
+  .dots i { width: 1.8cqw; height: 1.8cqw; border-radius: 1cqw; background: #ffffff80; }
+  .dots i.on { width: 5cqw; background: #fff; }
+  .thumbs { display: flex; gap: 2cqw; }
+  .thumbs span { width: 13cqw; height: 13cqw; border-radius: 2.5cqw; background: #d9566a; border: 0.7cqw solid transparent; }
+  .thumbs span.on { border-color: var(--sun); }
+  .thumbs span.add { background: #fff; border: 0.5cqw dashed var(--line); display: grid; place-items: center; color: var(--ember); font-size: 1.3em; }
+  .chips { display: flex; gap: 2cqw; flex-wrap: wrap; }
+  .chips span { padding: 1.3cqw 3.2cqw; border-radius: 999px; background: #fff; border: 1px solid var(--line); font-size: 0.82em; }
+  .chips span.on { background: var(--ember); border-color: var(--ember); color: #fff; }
+  .card { background: #fff; border-radius: 4cqw; padding: 3.6cqw 4cqw; display: grid; gap: 2.4cqw; }
+  .row { display: flex; align-items: center; gap: 3cqw; }
+  .ico { width: 10cqw; height: 10cqw; border-radius: 50%; display: grid; place-items: center; flex: none; background: #fde3d8; color: var(--ember); }
+  .ico.v { background: #ece4fd; color: var(--voice); }
+  .t { display: grid; }
+  .t small { color: var(--muted); font-size: 0.78em; }
+  .wave { height: 12cqw; position: relative; display: flex; align-items: center; gap: 0.8cqw; overflow: hidden; }
+  .wave i { flex: none; width: 1cqw; border-radius: 1cqw; background: #625a6966; }
+  .wave .win { position: absolute; top: 0; bottom: 0; left: 22%; width: 56%; border: 0.7cqw solid var(--ember); border-radius: 2cqw; background: #c8441a22; }
+  .field { background: #fff; border: 1px solid var(--line); border-radius: 3.5cqw; padding: 3cqw 4cqw; font-size: 0.9em; }
+  .field.big { min-height: 22cqw; }
+  .field small { display: block; color: var(--muted); font-size: 0.75em; margin-bottom: 0.6cqw; }
+  .more { color: var(--muted); text-align: center; font-size: 0.72em; }
+  .foot { padding: 3cqw 5cqw 7cqw; display: flex; gap: 3cqw; }
+  .btn { flex: 1; text-align: center; padding: 3.4cqw; border-radius: 999px; font-weight: 600; font-size: 0.92em; }
+  .btn.main { background: var(--sun); color: var(--ink); }
+  .btn.quiet { background: #fff; border: 1px solid var(--line); flex: 0 0 auto; padding-left: 5cqw; padding-right: 5cqw; }
+  .notes { margin-top: 40px; display: grid; gap: 10px; max-width: 52rem; }
+  .notes h2 { font-size: 1.1rem; margin: 0 0 4px; }
+  .notes li { margin-bottom: 6px; color: var(--ink); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Guided memory creation: mock-up</h1>
+  <p class="lead">Making a memory becomes three short steps instead of one long form. <b>Your photo stays in view the whole time, at the same place and size, and always whole (never cropped)</b>; swipe it to see the others. Only the panel underneath changes with each step. For approval before building (F11).</p>
+
+  <div class="flow">
+    <section class="step">
+      <div class="phone"><div class="scr">
+        <div class="bar"><span class="x">✕</span><b>Photos</b><span class="step-n">1 of 3</span></div>
+        <div class="progress"><i class="on"></i><i></i><i></i></div>
+        <div class="stage"><div class="photo"><span class="sun"></span><div class="dots"><i class="on"></i><i></i><i></i></div></div></div>
+        <div class="panel">
+          <div class="thumbs"><span class="on"></span><span style="background:#8a3a63"></span><span style="background:#1f2a4d"></span><span class="add">+</span></div>
+          <div class="chips"><span>✂ Edit</span><span>Make cover</span><span>Remove</span></div>
+        </div>
+        <div class="foot"><span class="btn main">Next: add sound</span></div>
+      </div></div>
+      <h2>1. Photos</h2>
+      <p>Opens straight on the gallery picker. The chosen photos fill the screen: swipe between them, reorder with the thumbnails, and Edit (crop, filters, text) is one tap away.</p>
+    </section>
+
+    <section class="step">
+      <div class="phone"><div class="scr">
+        <div class="bar"><span class="x">‹</span><b>Sound</b><span class="step-n">2 of 3</span></div>
+        <div class="progress"><i class="on"></i><i class="on"></i><i></i></div>
+        <div class="stage"><div class="photo"><span class="sun"></span><div class="dots"><i class="on"></i><i></i><i></i></div></div></div>
+        <div class="panel">
+          <div class="card">
+            <div class="row"><span class="ico">♫</span><span class="t"><b>Golden hour</b><small>3:36 · tap to change</small></span></div>
+            <div class="chips"><span>15s</span><span class="on">30s</span><span>60s</span><span>Full</span></div>
+            <div class="wave">
+              <i style="height:30%"></i><i style="height:55%"></i><i style="height:40%"></i><i style="height:75%"></i><i style="height:50%"></i><i style="height:85%"></i><i style="height:60%"></i><i style="height:35%"></i><i style="height:70%"></i><i style="height:90%"></i><i style="height:55%"></i><i style="height:40%"></i><i style="height:65%"></i><i style="height:80%"></i><i style="height:45%"></i><i style="height:30%"></i><i style="height:60%"></i><i style="height:75%"></i><i style="height:50%"></i><i style="height:35%"></i><i style="height:70%"></i><i style="height:55%"></i><i style="height:40%"></i><i style="height:60%"></i><i style="height:30%"></i><i style="height:45%"></i><i style="height:65%"></i><i style="height:50%"></i>
+              <span class="win"></span>
+            </div>
+          </div>
+          <div class="card"><div class="row"><span class="ico v">🎙</span><span class="t"><b>Add your voice</b><small>Optional: record a few words on top</small></span></div></div>
+        </div>
+        <div class="foot"><span class="btn quiet">Back</span><span class="btn main">Next: details</span></div>
+      </div></div>
+      <h2>2. Sound</h2>
+      <p>The song list opens by itself (your songs, Free music, recordings). Once a song is picked it plays over your photo, and the part picker is right there. Adding your voice is one optional card.</p>
+    </section>
+
+    <section class="step">
+      <div class="phone"><div class="scr">
+        <div class="bar"><span class="x">‹</span><b>Details</b><span class="step-n">3 of 3</span></div>
+        <div class="progress"><i class="on"></i><i class="on"></i><i class="on"></i></div>
+        <div class="stage"><div class="photo"><span class="sun"></span><div class="dots"><i class="on"></i><i></i><i></i></div></div></div>
+        <div class="panel">
+          <div class="field"><small>Name</small>Last day at the beach</div>
+          <div class="field"><small>Caption</small>The sun took forever to set and none of us wanted to leave…</div>
+          <div class="field"><small>Place</small>📍 Baga Beach, Goa</div>
+          <div class="field"><small>Collection</small>Goa 2026</div>
+          <small class="more">↓ scrolls here; the photo stays put</small>
+        </div>
+        <div class="foot"><span class="btn quiet">Back</span><span class="btn main">✓ Save memory</span></div>
+      </div></div>
+      <h2>3. Details</h2>
+      <p>Everything optional: name, caption, place (type or use your location) and collection. If the list is longer than the panel it scrolls under the photo, which stays put. Save plays the new memory straight away.</p>
+    </section>
+  </div>
+
+  <div class="notes">
+    <h2>How it behaves</h2>
+    <ul>
+      <li><b>Back</b> goes to the previous step without losing anything; ✕ asks before discarding.</li>
+      <li><b>Editing a saved memory</b> keeps today's single screen (everything visible at once is handier for small changes).</li>
+      <li>Opening a photo from another app ("Open with Melo Moment") starts at step 2, with the photo already in.</li>
+      <li>Nothing is removed: every option of today's editor is still there, just split into steps.</li>
+    </ul>
+  </div>
+</main>
+</body>
+</html>

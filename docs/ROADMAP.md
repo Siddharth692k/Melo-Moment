@@ -2,7 +2,7 @@
 
 > **Deferred by the owner (21 Dec 2026), do later:** W3 (LinkedIn post), P1 (QR sharing between nearby phones), P2 (sync across platforms), L1–L3 (shared collections and links).
 
-Collected from user feedback, 17 December 2026. Latest release: **v0.4.0**. Nothing below is started yet.
+Collected from user feedback, 17 December 2026. Latest release: **v0.5.0** (21 Dec 2026).
 
 Legend: **Free** = no running cost. **Paid** = needs a server, storage or accounts.
 
@@ -29,20 +29,37 @@ Legend: **Free** = no running cost. **Paid** = needs a server, storage or accoun
 | F4 | ✅ Done (20 Dec 2026). Longer captions: 280 → about 2,200 characters (`maxLength` in `MemoryEditor.tsx`), with "more" to expand in the player | S |
 | F5 | ✅ Done (20 Dec 2026). Name / rename a memory: a title separate from the caption, saved in the manifest | S–M |
 | F6 | ✅ Done (20 Dec 2026). Sorting (date taken, date added, recently edited, name, newest or oldest first) and manual drag-to-reorder per collection. Today the order is fixed in `lib/library.ts`: newest first by date taken | M |
-| F7 | ✅ Done (20 Dec 2026). Instagram-style part picker: a scrolling waveform under a fixed window, 15s / 30s / full lengths, plays while dragging | M |
+| F7 | ✅ Done (20 Dec 2026; voice notes got the same waveform picker, without set lengths, 21 Dec). Instagram-style part picker: a scrolling waveform under a fixed window, 15s / 30s / full lengths, plays while dragging | M |
 | F8 | ✅ Done (20 Dec 2026). Swipe up and down between memories, like Reels (collection, All, Favourites, On this day); left and right stays for photos | M |
-| F9 | ✅ Done (21 Dec 2026; collection songs not yet in backups). One song for a whole collection, with a **Play collection** slideshow that mutes each memory's own sound. The song is kept with the collection's details on the phone and included in backups | M |
+| F9 | ✅ Done (21 Dec 2026; collection songs in backups since v0.5.0). One song for a whole collection, with a **Play collection** slideshow that mutes each memory's own sound. The song is kept with the collection's details on the phone and included in backups | M |
 | F10 | ✅ Done (20 Dec 2026). Left-hand / right-hand / both-hands layout setting: moves the main buttons (+, play, editor actions) to the chosen side | M |
-| F11 | Simpler, guided creation: photos full screen and swipeable → song picker opens → part picker → caption, place and collection on one short final screen. **Needs a design approved first** | L |
-| F12 | A QR code to get the app (opens the website or the download) | S |
+| F11 | Simpler, guided creation in 3 steps (Photos → Sound → Details). The whole photo stays in view, same place and size, on every step. Mock-up: `docs/mockups/guided-creation.html`. **Waiting for design approval** | L |
+| F12 | ✅ Done (21 Dec 2026). A QR code to get the app: on the website (wide screens) and in Settings | S |
+| F13 | Videos in a memory, with a switch to mute the video's own sound. **Plan below, waiting for approval** | L |
 
 ## Website and outreach: now, free
 
 | # | Item |
 |---|---|
 | W1 | ✅ Done (17 Dec 2026, commit 9bf6117). SEO: meta description, Open Graph and Twitter cards (link previews), JSON-LD `SoftwareApplication`, `sitemap.xml`, `robots.txt`, canonical URLs. Google Search Console needs the owner's Google account (free). |
-| W2 | Click sounds on the website (the app's synthesized clap, Web Audio), with an off switch. |
+| W2 | ✅ Done (21 Dec 2026). Click sounds on the website (the app's synthesized clap, Web Audio), with an off switch. |
 | W3 | A LinkedIn post about the app. Draft text and image prepared here; the owner posts it. |
+
+## F13: videos in a memory (plan)
+
+Store the video inside the same Melo file, after the cover JPEG (a frame from the video), as a manifest field older versions ignore, so they still show the cover with the song. Play it with expo-video from a cached copy, as audio is played today.
+
+Edge cases to handle:
+
+- **Size.** Memories are read, encrypted and backed up whole, in memory. A long 4K video would crash the app, so: limit the length (60 s suggested), shrink to 1080p on the phone before saving, and move reading, locking and backups to the native side in pieces.
+- **Sound.** Video sound on or off per memory; when on, it mixes with the song and voice (the song gets quieter, as for voice). No mute switch for a video without sound. The collection song always mutes it.
+- **Length.** Choose the part of the video (the same waveform-style picker). The song part loops or stops with the video: decide which.
+- **Swiping.** Only the memory in view plays; neighbours show the cover frame, so swiping stays smooth.
+- **Mixed slides.** A video among photos plays to its end before the next slide, in the player and the collection slideshow (not the 5 s photo timer).
+- **Editing.** Crop, filters and text are for photos; for a video only trim, cover frame and the mute switch (crop and rotate later).
+- **Phone videos:** portrait and landscape (rotation flag), HDR and 10-bit, 120/240 fps slow motion, HEVC on older phones, no sound track, videos still in Google Photos' cloud, Motion Photos, unreadable files: say what's wrong, never crash.
+- **Sharing.** Video (MP4) export must combine the clip with the song and voice; Melo photo files get bigger (fine for WhatsApp Documents).
+- **Other:** tile badge for videos, "Open with Melo Moment" for videos, storage full while saving, locked memories, backups and restore, FORMAT.md, the website.
 
 ## Possible, with conditions
 
@@ -68,4 +85,5 @@ How to avoid becoming "another Instagram": keep sharing small, private and invit
 3. W1, W3
 4. F5, F6, F7
 5. F8, F9, F10
-6. F11, once a design is approved; W2 any time
+6. F11, once a design is approved; W2 ✅
+7. F13 (videos), once its plan is approved
