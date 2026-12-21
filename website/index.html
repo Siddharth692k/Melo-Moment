@@ -9,7 +9,7 @@
   <link rel="icon" href="img/favicon.png">
   <link rel="apple-touch-icon" href="img/app-icon.png">
   <link rel="preload" href="fonts/Onest_700Bold.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="style.css?v=20261221a">
+  <link rel="stylesheet" href="style.css?v=20261221b">
   <meta name="description" content="Keep a photo together with the song you were listening to, or your own voice. Edit photos, add text and places. Free, private and open source, for Android.">
   <link rel="canonical" href="https://melo-moment.pages.dev/">
   <meta name="robots" content="index, follow">
@@ -40,6 +40,7 @@
     <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
     <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 17.5V6l10-2v11"/><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="16.5" cy="15" r="2.5"/></symbol>
     <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></symbol>
     <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></symbol>
   </svg>
   <!--
@@ -135,6 +136,49 @@
             </div>
           </div>
           <figcaption>A memory plays its song, with your voice on top.</figcaption>
+        </figure>
+        <figure class="shot" role="listitem">
+          <div class="phone"><div class="scr lt" role="img" aria-label="New memory: the song Golden hour, with 15s, 30s, 60s and Full song, and the song's waveform with a highlighted 30-second window from 0:30 to 1:00">
+            <div aria-hidden="true" class="lt-in">
+              <div class="lt-head"><svg><use href="#i-close"/></svg><b>New memory</b><i></i></div>
+              <div class="pk-photo"><img src="img/screens/demo-sunset.svg" alt=""></div>
+              <div class="pk-card pk-song"><span class="pk-ico"><svg><use href="#i-music"/></svg></span><span class="fm-t"><b>Golden hour</b><small>3:36 · tap to change</small></span></div>
+              <div class="pk-card">
+                <div class="pk-row"><b>Part to play</b><small>0:30 – 1:00 · 0:30</small></div>
+                <div class="pk-chips"><span>15s</span><span class="on">30s</span><span>60s</span><span>Full song</span></div>
+                <div class="pk-wave"><i style="height:22%"></i><i style="height:65%"></i><i style="height:83%"></i><i style="height:68%"></i><i style="height:36%"></i><i style="height:32%"></i><i style="height:33%"></i><i style="height:24%"></i><i style="height:33%"></i><i style="height:22%"></i><i style="height:52%"></i><i style="height:78%"></i><i style="height:77%"></i><i style="height:44%"></i><i style="height:47%"></i><i style="height:80%"></i><i style="height:80%"></i><i style="height:53%"></i><i style="height:23%"></i><i style="height:37%"></i><i style="height:29%"></i><i style="height:28%"></i><i style="height:29%"></i><i style="height:36%"></i><i style="height:66%"></i><i style="height:80%"></i><i style="height:62%"></i><i style="height:25%"></i><i style="height:69%"></i><i style="height:86%"></i><i style="height:69%"></i><i style="height:35%"></i><i style="height:35%"></i><i style="height:38%"></i><i style="height:24%"></i><i style="height:30%"></i><i style="height:23%"></i><i style="height:51%"></i><i style="height:75%"></i><i style="height:74%"></i><i style="height:40%"></i><i style="height:50%"></i><i style="height:83%"></i><i style="height:82%"></i><i style="height:53%"></i><i style="height:25%"></i><span class="pk-window"></span></div>
+                <small class="pk-time">0:30 – 1:00 · slide the song to choose the part</small>
+                <div class="pk-row"><b>Song volume</b><small>100%</small></div>
+                <div class="pk-slider"><i></i></div>
+              </div>
+              <div class="pk-card pk-song"><span class="pk-ico pk-voice"><svg><use href="#i-mic"/></svg></span><span class="fm-t"><b>Add a voice note</b><small>Record your voice, or use a saved recording</small></span></div>
+            </div></div></div>
+          <figcaption>Choose the part of the song on its waveform.</figcaption>
+        </figure>
+        <figure class="shot" role="listitem">
+          <div class="phone"><div class="scr cp" role="img" aria-label="Play collection: swiping up from a memory under the collection's song, memory 3 of 12, with the next memory coming up from below">
+            <div aria-hidden="true" class="cp-in">
+              <img class="cp-photo" src="img/screens/demo-sunset.svg" alt="">
+              <img class="cp-next" src="img/screens/demo-sunset.svg" alt="">
+              <div class="cp-top"><span class="cp-btn"><svg><use href="#i-close"/></svg></span><span class="cp-count">3 / 12</span></div>
+              <div class="cp-dots"><i class="on"></i><i></i><i></i></div>
+              <div class="cp-info"><b>Last day at the beach</b><small>12 Dec 2026 · Baga Beach, Goa</small><small>♪ Golden hour · the collection's song</small></div>
+            </div></div></div>
+          <figcaption>One song for a whole collection. Swipe through it, or let it play.</figcaption>
+        </figure>
+        <figure class="shot" role="listitem">
+          <div class="phone"><div class="scr lt" role="img" aria-label="All memories with named memories, and the Sort memories menu: newest first, oldest first, recently added, recently edited, by name">
+            <div aria-hidden="true" class="lt-in">
+              <div class="lt-head so-head"><b>Melo Moment</b></div>
+              <div class="so-title"><b>All memories</b><span>Newest first ›</span></div>
+              <div class="so-grid">
+                <span><img src="img/screens/demo-sunset.svg" alt="">Goa sunset</span><span><img src="img/screens/demo-sunset.svg" alt="" class="f-cool">First rain</span>
+                <span><img src="img/screens/demo-sunset.svg" alt="" class="f-warm">Amma’s birthday</span><span><img src="img/screens/demo-sunset.svg" alt="" class="f-fade">Road trip</span>
+              </div>
+              <div class="lt-dim"></div>
+              <div class="so-menu"><b>Sort memories</b><span class="on">✓ Newest first (date taken)</span><span>Oldest first (date taken)</span><span>Recently added</span><span>Recently edited</span><span>By name (A to Z)</span><span class="cancel">Cancel</span></div>
+            </div></div></div>
+          <figcaption>Name your memories, sort them, or arrange them by hand.</figcaption>
         </figure>
         <figure class="shot" role="listitem">
           <div class="phone"><div class="scr ed" role="img" aria-label="Edit photo, Filters tab: the sunset photo with the Vivid filter, a strength slider and filter previews">

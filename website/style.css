@@ -379,3 +379,51 @@ footer a { color: var(--muted); }
 .fm-t b, .fm-t small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fm-list em { font-style: normal; color: #c8441a; font-size: 0.9em; }
 .fm-browse { display: flex; justify-content: center; align-items: center; gap: 2cqw; margin: 3cqw 4cqw 6cqw; background: #fff; border-radius: 999px; padding: 3.4cqw; font-weight: 600; font-size: 0.9em; }
+
+/* Choose the part of a song */
+.pk-photo { margin: 0 5cqw 3cqw; border-radius: 4cqw; overflow: hidden; aspect-ratio: 16 / 9; }
+.pk-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pk-card { margin: 0 5cqw 3cqw; background: #fff; border-radius: 4cqw; padding: 3.5cqw 4cqw; display: grid; gap: 2.6cqw; }
+.pk-song { display: flex; align-items: center; gap: 3cqw; }
+.pk-ico.pk-voice { background: #ece4fd; color: #7c4ff0; }
+.pk-ico { width: 10cqw; height: 10cqw; border-radius: 50%; background: #fde3d8; color: #c8441a; display: grid; place-items: center; flex: none; }
+.pk-row { display: flex; justify-content: space-between; align-items: baseline; font-size: 0.88em; }
+.pk-row small, .pk-time { color: #625a69; font-size: 0.78em; }
+.pk-time { text-align: center; }
+.pk-chips { display: flex; gap: 2cqw; flex-wrap: wrap; }
+.pk-chips span { border: 1px solid #e6e0eb; border-radius: 999px; padding: 1.2cqw 3cqw; font-size: 0.78em; }
+.pk-chips .on { background: #c8441a; border-color: #c8441a; color: #fff; }
+.pk-wave { position: relative; height: 15cqw; display: flex; align-items: center; gap: 0.75cqw; overflow: hidden; }
+.pk-wave i { flex: none; width: 1.05cqw; border-radius: 1cqw; background: #625a6970; }
+.pk-window { position: absolute; top: 0; bottom: 0; left: 19%; width: 62%; border: 0.7cqw solid #c8441a; border-radius: 2cqw; background: #c8441a26; }
+.pk-slider { height: 0.8cqw; border-radius: 1cqw; background: #c8441a; position: relative; margin: 0 1.5cqw 1cqw; }
+.pk-slider i { position: absolute; right: -1.8cqw; top: 50%; width: 4.4cqw; height: 4.4cqw; border-radius: 50%; background: #c8441a; transform: translateY(-50%); }
+
+/* Play collection */
+.cp { background: #000; color: #fff; }
+.cp-in { height: 100%; position: relative; }
+.cp-photo, .cp-next { position: absolute; left: 0; width: 100%; object-fit: contain; }
+.cp-photo { top: -10%; height: 70%; }
+.cp-next { top: 60%; height: 70%; filter: hue-rotate(-25deg) saturate(1.2); }
+.cp-top { position: absolute; top: 7cqw; left: 4cqw; right: 4cqw; display: flex; justify-content: space-between; align-items: center; }
+.cp-btn { width: 9cqw; height: 9cqw; border-radius: 50%; background: #0006; display: grid; place-items: center; }
+.cp-count { background: #0006; border-radius: 999px; padding: 1cqw 3cqw; font-size: 0.8em; }
+.cp-dots { position: absolute; top: 19cqw; left: 0; right: 0; display: flex; justify-content: center; gap: 1.5cqw; }
+.cp-dots i { width: 1.6cqw; height: 1.6cqw; border-radius: 1cqw; background: #ffffff59; }
+.cp-dots .on { width: 4cqw; background: #fff; }
+.cp-info { position: absolute; left: 0; right: 0; bottom: 44%; padding: 4cqw 5cqw; display: grid; gap: 0.8cqw; background: #0000008c; }
+.cp-info b { font-size: 1.1em; }
+.cp-info small { color: #ffffffb3; font-size: 0.78em; }
+
+/* Name, sort and arrange */
+.so-head { justify-content: space-between; }
+.so-title { display: flex; justify-content: space-between; align-items: center; padding: 0 5cqw 3cqw; }
+.so-title span { border: 1px solid #e6e0eb; border-radius: 999px; padding: 1cqw 3cqw; font-size: 0.75em; }
+.so-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3.5cqw; padding: 0 5cqw; }
+.so-grid span { display: grid; gap: 1.2cqw; font-size: 0.8em; font-weight: 600; }
+.so-grid img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 4cqw; }
+.so-menu { position: absolute; left: 7cqw; right: 7cqw; top: 50%; transform: translateY(-50%); background: #fff; border-radius: 5cqw; padding: 5cqw 5cqw 3cqw; display: grid; gap: 0.5cqw; box-shadow: 0 6cqw 12cqw -6cqw #1b142080; }
+.so-menu b { font-size: 1.05em; margin-bottom: 2cqw; }
+.so-menu span { padding: 2.4cqw 0; font-size: 0.86em; border-top: 1px solid #f0ebf3; }
+.so-menu .on { color: #c8441a; font-weight: 600; }
+.so-menu .cancel { color: #625a69; text-align: right; border-top: 0; }
