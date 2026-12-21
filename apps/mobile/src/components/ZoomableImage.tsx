@@ -116,13 +116,15 @@ export function ZoomableImage({ uri, cacheKey, accessibilityLabel, onTap, onSwip
         const flick = Math.abs(e.velocityY) > 600 && Math.sign(e.velocityY) === Math.sign(dy);
         if (scale.get() <= 1 && allowed && (flick || Math.abs(dy) > height * 0.12) && Math.abs(dy) > Math.abs(dx)) {
           // Finish the slide, then hand over to the next memory (already on screen).
+          // Carry on at the finger's speed into place, like Reels: a spring that starts from
+          // the flick's velocity and doesn't overshoot (no slow start, no bounce).
           dragY.set(
-            withTiming(-dir * height, { duration: 160 }, (done) => {
+            withSpring(-dir * height, { velocity: e.velocityY, damping: 32, stiffness: 320, mass: 1, overshootClamping: true }, (done) => {
               if (done) scheduleOnRN(swipeVertical, dir);
             }),
           );
         } else {
-          dragY.set(withSpring(0, { damping: 20, stiffness: 260 }));
+          dragY.set(withSpring(0, { velocity: e.velocityY, damping: 24, stiffness: 300 }));
         }
       }
     },

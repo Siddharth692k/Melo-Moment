@@ -132,14 +132,14 @@ export default function PlayCollection() {
         const allowed = dir > 0 ? canNextPhoto : canPrevPhoto;
         const far = Math.abs(e.translationX) > W * 0.15 || (Math.abs(e.velocityX) > FLICK && Math.sign(e.velocityX) === Math.sign(e.translationX));
         if (allowed && far) {
-          dragX.set(withTiming(-dir * W, { duration: 160 }, (done) => done && scheduleOnRN(commitPhoto, dir)));
-        } else dragX.set(withSpring(0, { damping: 20, stiffness: 260 }));
+          dragX.set(withSpring(-dir * W, { velocity: e.velocityX, damping: 32, stiffness: 320, overshootClamping: true }, (done) => done && scheduleOnRN(commitPhoto, dir)));
+        } else dragX.set(withSpring(0, { velocity: e.velocityX, damping: 24, stiffness: 300 }));
       } else if (axis.get() === 2) {
         const dir = e.translationY < 0 ? 1 : -1;
         const far = Math.abs(e.translationY) > H * 0.12 || (Math.abs(e.velocityY) > FLICK && Math.sign(e.velocityY) === Math.sign(e.translationY));
         if (canMemory && far) {
-          dragY.set(withTiming(-dir * H, { duration: 160 }, (done) => done && scheduleOnRN(commitMemory, dir)));
-        } else dragY.set(withSpring(0, { damping: 20, stiffness: 260 }));
+          dragY.set(withSpring(-dir * H, { velocity: e.velocityY, damping: 32, stiffness: 320, overshootClamping: true }, (done) => done && scheduleOnRN(commitMemory, dir)));
+        } else dragY.set(withSpring(0, { velocity: e.velocityY, damping: 24, stiffness: 300 }));
       }
     },
     onFinalize: () => {

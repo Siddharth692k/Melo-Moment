@@ -24,17 +24,23 @@ interface Saved {
 
 const file = () => new File(privateDir(), 'sorting.json');
 
+// Read from storage once, then kept in memory (lists are sorted on many redraws).
+let cached: Saved | null = null;
+
 function load(): Saved {
-  if (Platform.OS === 'web') return {};
+  if (cached) return cached;
+  if (Platform.OS === 'web') return (cached = {});
   try {
     const f = file();
-    return f.exists ? (JSON.parse(f.textSync()) as Saved) : {};
+    cached = f.exists ? (JSON.parse(f.textSync()) as Saved) : {};
   } catch {
-    return {};
+    cached = {};
   }
+  return cached;
 }
 
 function save(s: Saved) {
+  cached = s;
   if (Platform.OS === 'web') return;
   file().writeSync(JSON.stringify(s));
 }

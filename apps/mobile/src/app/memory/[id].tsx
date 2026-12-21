@@ -1,12 +1,12 @@
 import { motion, radius, space } from '@melo/design';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { Image } from 'expo-image';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Linking, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Pressable } from '@/components/Pressable';
 import Animated, {
   Easing,
+  FadeIn,
   cancelAnimation,
   useAnimatedStyle,
   useSharedValue,
@@ -35,31 +35,149 @@ import { useHand } from '@/lib/hand';
 import { neighbour } from '@/lib/memory-lists';
 import { playerColors as c } from '@/theme/theme';
 
+/** How long after a swipe lands before the next page and the controls are made. */
+const SETTLE_MS = 250;
+
 /** The player's mute button, kept while the app runs. */
 let sessionMuted = false;
 
-/**
- * The player for one memory. Swiping the photo up or down opens the next or previous memory
- * of the list it was opened from; each memory gets a fresh player (remounted by its id).
- */
-export default function PlayerScreen() {
-  const { id, list } = useLocalSearchParams<{ id: string; list?: string }>();
-  return <Player key={id} id={id} list={list} />;
+/** Changes when a memory's file is rewritten (edited), so its audio and photos are copied out again. */
+function contentKeyOf(memory: Memory): string {
+  return `${memory.id}:${memory.manifest.updatedAt ?? ''}:${memory.trailerStart}:${memory.manifest.tracks.map((t) => `${t.offset}/${t.length}`).join(',')}:${memory.manifest.photos.map((p) => `${p.offset}/${p.length}`).join(',')}`;
 }
 
-function Player({ id, list }: { id: string; list?: string }) {
-  const hand = useHand();
-  // Reels-style: the photo follows the finger up and down, with the next and previous
-  // memories' photos just below and above it.
-  const screenH = useWindowDimensions().height;
-  const drag = useSharedValue(0);
-  const dragStyle = useAnimatedStyle(() => ({ transform: [{ translateY: drag.get() }] }));
-  const panelFade = useAnimatedStyle(() => ({ opacity: 1 - Math.min(1, Math.abs(drag.get()) / 160) }))
+/**
+ * The player screen. The photos live here, in a strip of three pages (previous, current,
+ * next memory), each kept by its memory's id: swiping up or down moves the strip, and the
+ * next memory's page simply becomes the current one, so its photo is never rebuilt or
+ * reloaded. The controls and sound (Player) are made fresh for each memory, on top.
+ */
+export default function PlayerScreen() {
+  const { id, list, from } = useLocalSearchParams<{ id: string; list?: string; from?: string }>();
   // Read from the subscribed list (not a module lookup) so the React Compiler sees it change.
   const library = useLibrary();
   const memory = memoryIn(library, id);
-  const prevMemory = memory ? neighbour(library, list, memory.id, -1) : undefined;
-  const nextMemory = memory ? neighbour(library, list, memory.id, 1) : undefined;
+  // Worked out once per memory (not on every redraw while the song plays).
+  const { prevMemory, nextMemory } = useMemo(
+    () => ({
+      prevMemory: memory ? neighbour(library, list, memory.id, -1) : undefined,
+      nextMemory: memory ? neighbour(library, list, memory.id, 1) : undefined,
+    }),
+    [library, list, memory],
+  );
+  const screenH = useWindowDimensions().height;
+  const drag = useSharedValue(0);
+  const dragStyle = useAnimatedStyle(() => ({ transform: [{ translateY: drag.get() }] }));
+  const panelFade = useAnimatedStyle(() => ({ opacity: 1 - Math.min(1, Math.abs(drag.get()) / 160) }));
+  // Tap the photo to hide the controls for a full-screen view (kept from memory to memory).
+  const [chrome, setChrome] = useState(true);
+
+  // Slides: the cover and any extra photos, copied out of the file when needed.
+  const memoryId = memory?.id;
+  const contentKey = memory ? contentKeyOf(memory) : '';
+  const [slides, setSlides] = useState<{ key: string; uris: string[] } | null>(null);
+  useEffect(() => {
+    const m = memoryId ? findMemory(memoryId) : undefined;
+    if (!m) return;
+    let cancelled = false;
+    Promise.all(photoIds(m).map((pid) => extractPhoto(m, pid))).then(
+      (uris) => !cancelled && setSlides({ key: contentKey, uris }),
+      (e) => console.warn('Could not open the extra photos', e),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [memoryId, contentKey]);
+  // Which photo shows. Like a carousel: you change it by swiping; the music just keeps going.
+  const [slidePick, setSlidePick] = useState({ id, index: 0 });
+  const slideUris = memory ? (slides?.key === contentKey ? slides.uris : [memory.uri]) : [];
+  const slideCount = slideUris.length;
+  const slide = Math.min(slideCount - 1, Math.max(0, slidePick.id === id ? slidePick.index : 0));
+  /** Swiping changes only the photo (stops at the first and last, like Instagram); the audio is untouched. */
+  function goToSlide(k: number) {
+    setSlidePick({ id, index: Math.min(slideCount - 1, Math.max(0, k)) });
+  }
+
+  // Right after a swipe lands, only the page you swiped from and the one you see are on screen;
+  // the page beyond and this memory's controls and sound come a moment later, once the swipe
+  // has settled, so nothing new is built while it lands.
+  const [settled, setSettled] = useState(id);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(id), SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [id]);
+  const calm = settled === id;
+
+  // The next memory's page is already where the current one was: put the strip back at rest
+  // in the same frame the pages change places.
+  useLayoutEffect(() => {
+    drag.set(0);
+  }, [id, drag]);
+
+  /** Up: the next memory in the list; down: the previous one. */
+  function goToMemory(by: 1 | -1) {
+    const next = by > 0 ? nextMemory : prevMemory;
+    if (next) router.setParams({ id: next.id, from: id });
+  }
+
+  const pages = [prevMemory, memory, nextMemory];
+  return (
+    <View style={[styles.fill, { backgroundColor: '#000' }]}>
+      {memory && (
+        <Animated.View style={[StyleSheet.absoluteFill, dragStyle]}>
+          {pages.map((m, i) =>
+            m && (i === 1 || calm || m.id === from) ? (
+              <View
+                key={m.id}
+                style={[StyleSheet.absoluteFill, { transform: [{ translateY: (i - 1) * screenH }] }]}
+                pointerEvents={i === 1 ? 'auto' : 'none'}
+              >
+                {i === 1 ? (
+                  <ZoomableImage
+                    key={slide}
+                    dragY={m.opened ? undefined : drag}
+                    hasPrev={!!prevMemory}
+                    hasNext={!!nextMemory}
+                    uri={slideUris[slide] ?? m.uri}
+                    cacheKey={(slideUris[slide] ?? m.uri) === m.uri ? `${m.id}:${m.manifest.updatedAt ?? m.manifest.createdAt}` : undefined}
+                    accessibilityLabel={`${m.caption || 'Photo'}${slideCount > 1 ? `, photo ${slide + 1} of ${slideCount}` : ''}`}
+                    onTap={() => setChrome((v) => !v)}
+                    onSwipe={slideCount > 1 ? (d) => goToSlide(slide + d) : undefined}
+                    onSwipeVertical={m.opened ? undefined : goToMemory}
+                  />
+                ) : (
+                  // Same component and key as when it becomes the current page, so it's kept.
+                  <ZoomableImage key={0} uri={m.uri} cacheKey={`${m.id}:${m.manifest.updatedAt ?? m.manifest.createdAt}`} accessibilityLabel="" />
+                )}
+              </View>
+            ) : null,
+          )}
+        </Animated.View>
+      )}
+      {calm && <Player key={id} id={id} chrome={chrome} setChrome={setChrome} slide={slide} slideUris={slideUris} panelFade={panelFade} />}
+    </View>
+  );
+}
+
+/** The controls and sound for one memory, over the photos (made fresh for each memory). */
+function Player({
+  id,
+  chrome,
+  setChrome,
+  slide,
+  slideUris,
+  panelFade,
+}: {
+  id: string;
+  chrome: boolean;
+  setChrome(v: boolean): void;
+  slide: number;
+  slideUris: string[];
+  panelFade: ReturnType<typeof useAnimatedStyle>;
+}) {
+  const hand = useHand();
+  const library = useLibrary();
+  const memory = memoryIn(library, id);
   const favorite = library?.favorites.includes(id) ?? false;
   const insets = useSafeAreaInsets();
   // On tablets the controls stay a readable width, centred over the photo.
@@ -80,30 +198,8 @@ function Player({ id, list }: { id: string; list?: string }) {
   const [guard, setGuard] = useState<{ lockId: string; title: string; run(): Promise<void> | void } | null>(null);
   // Asking for a lock's secret before removing it, or before moving into a locked collection.
   const [confirming, setConfirming] = useState<{ lockId: string; then: 'remove' } | { lockId: string; then: 'move'; folder: string } | null>(null);
-  // Tap the photo to hide the controls for a full-screen view.
-  const [chrome, setChrome] = useState(true);
   const memoryId = memory?.id;
-  // Changes when the memory's file is rewritten (edited), so its audio is copied out again.
-  const contentKey = memory
-    ? `${memory.id}:${memory.manifest.updatedAt ?? ''}:${memory.trailerStart}:${memory.manifest.tracks.map((t) => `${t.offset}/${t.length}`).join(',')}:${memory.manifest.photos.map((p) => `${p.offset}/${p.length}`).join(',')}`
-    : '';
-
-  // Slides: the cover and any extra photos, copied out of the file when needed.
-  const [slides, setSlides] = useState<{ key: string; uris: string[] } | null>(null);
-  useEffect(() => {
-    const m = memoryId ? findMemory(memoryId) : undefined;
-    if (!m) return;
-    let cancelled = false;
-    Promise.all(photoIds(m).map((pid) => extractPhoto(m, pid))).then(
-      (uris) => !cancelled && setSlides({ key: contentKey, uris }),
-      (e) => console.warn('Could not open the extra photos', e),
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [memoryId, contentKey]);
-  // Which photo shows. Like a carousel: you change it by swiping; the music just keeps going.
-  const [slideIndex, setSlideIndex] = useState(0);
+  const contentKey = memory ? contentKeyOf(memory) : '';
 
   // Copy each track out of the photo into the cache, then hand them to the mix player.
   useEffect(() => {
@@ -228,13 +324,7 @@ function Player({ id, list }: { id: string; list?: string }) {
   const hasVoice = memory.manifest.tracks.some((t) => t.role === 'voice');
   const trackLabel = music ? `${music.title ?? 'Song'}${hasVoice ? ' + voice note' : ''}` : 'Voice note';
 
-  const slideUris = slides?.key === contentKey ? slides.uris : [memory.uri];
   const slideCount = slideUris.length;
-  const slide = Math.min(slideCount - 1, Math.max(0, slideIndex));
-  /** Swiping changes only the photo (stops at the first and last, like Instagram); the audio is untouched. */
-  function goToSlide(k: number) {
-    setSlideIndex(Math.min(slideCount - 1, Math.max(0, k)));
-  }
 
   const locked = memory.lock;
 
@@ -367,33 +457,10 @@ function Player({ id, list }: { id: string; list?: string }) {
     ]);
   }
 
-  /** Up: the next memory in the list; down: the previous one (its photo is already showing). */
-  function goToMemory(by: 1 | -1) {
-    const next = by > 0 ? nextMemory : prevMemory;
-    if (!next) return;
-    mix.player?.pause();
-    router.setParams({ id: next.id });
-  }
-
   return (
-    <View style={[styles.fill, { backgroundColor: '#000' }]}>
+    // Fades in as each memory's controls arrive; touches pass through to the photo.
+    <Animated.View entering={FadeIn.duration(140)} style={StyleSheet.absoluteFill} pointerEvents="box-none">
       <StatusBar style="light" hidden={!chrome} />
-      <Animated.View style={[StyleSheet.absoluteFill, dragStyle]}>
-      {prevMemory && <NeighbourPhoto memory={prevMemory} offset={-screenH} />}
-      <ZoomableImage
-        key={slide}
-        dragY={memory.opened ? undefined : drag}
-        hasPrev={!!prevMemory}
-        hasNext={!!nextMemory}
-        uri={slideUris[slide]!}
-        cacheKey={slideUris[slide] === memory.uri ? `${memory.id}:${memory.manifest.updatedAt ?? memory.manifest.createdAt}` : undefined}
-        accessibilityLabel={`${memory.caption || 'Photo'}${slideCount > 1 ? `, photo ${slide + 1} of ${slideCount}` : ''}`}
-        onTap={() => setChrome((v) => !v)}
-        onSwipe={slideCount > 1 ? (d) => goToSlide(slide + d) : undefined}
-        onSwipeVertical={memory.opened ? undefined : goToMemory}
-      />
-      {nextMemory && <NeighbourPhoto memory={nextMemory} offset={screenH} />}
-      </Animated.View>
       {slideCount > 1 && chrome && (
         <View pointerEvents="none" style={[styles.dots, { top: insets.top + space.sm + 56 }]}>
           {slideUris.map((u, i) => (
@@ -615,21 +682,10 @@ function Player({ id, list }: { id: string; list?: string }) {
         onClose={() => setConfirming(null)}
         onUnlocked={afterConfirm}
       />
-    </View>
+    </Animated.View>
   );
 }
 
-/** A neighbouring memory's photo, waiting just above or below the current one. */
-function NeighbourPhoto({ memory, offset }: { memory: Memory; offset: number }) {
-  return (
-    <Image
-      source={{ uri: memory.uri, cacheKey: `${memory.id}:${memory.manifest.updatedAt ?? memory.manifest.createdAt}` }}
-      style={[StyleSheet.absoluteFill, { transform: [{ translateY: offset }] }]}
-      contentFit="contain"
-      accessible={false}
-    />
-  );
-}
 
 const styles = StyleSheet.create({
   place: { flexDirection: 'row', alignItems: 'center', gap: 4 },
