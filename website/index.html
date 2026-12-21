@@ -9,7 +9,7 @@
   <link rel="icon" href="img/favicon.png">
   <link rel="apple-touch-icon" href="img/app-icon.png">
   <link rel="preload" href="fonts/Onest_700Bold.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="style.css?v=20261217d">
+  <link rel="stylesheet" href="style.css?v=20261221a">
   <meta name="description" content="Keep a photo together with the song you were listening to, or your own voice. Edit photos, add text and places. Free, private and open source, for Android.">
   <link rel="canonical" href="https://melo-moment.pages.dev/">
   <meta name="robots" content="index, follow">
@@ -27,6 +27,21 @@
   <script type="application/ld+json">[{"@context": "https://schema.org", "@type": "MobileApplication", "name": "Melo Moment", "operatingSystem": "Android 7.0 or newer", "applicationCategory": "PhotographyApplication", "description": "Keep a photo together with the song you were listening to, or your own voice. Edit photos, add text and places. Free, private and open source, for Android.", "url": "https://melo-moment.pages.dev/", "image": "https://melo-moment.pages.dev/img/og-image.png", "softwareVersion": "0.5.0", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "INR"}, "downloadUrl": "https://github.com/Siddharth692k/Melo-Moment/releases/latest", "author": {"@type": "Person", "name": "Siddharth", "sameAs": ["https://www.instagram.com/siddharth692k/", "https://www.linkedin.com/in/siddharth-s-545799221/", "https://github.com/Siddharth692k"]}, "license": "https://opensource.org/licenses/MIT", "alternateName": ["MeloMoment", "Melo Moment app"]}, {"@context": "https://schema.org", "@type": "WebSite", "name": "Melo Moment", "alternateName": ["MeloMoment", "Melo Moment app"], "url": "https://melo-moment.pages.dev/"}]</script>
 </head>
 <body>
+  <svg class="sprite" aria-hidden="true">
+    <symbol id="i-crop" viewBox="0 0 24 24"><path d="M7 3v12.5a1.5 1.5 0 0 0 1.5 1.5H21M3 7h12.5A1.5 1.5 0 0 1 17 8.5V21"/></symbol>
+    <symbol id="i-filter" viewBox="0 0 24 24"><circle cx="9" cy="9.5" r="5"/><circle cx="15" cy="9.5" r="5"/><circle cx="12" cy="14.5" r="5"/></symbol>
+    <symbol id="i-text" viewBox="0 0 24 24"><path d="M4 18.5L8.5 6l4.5 12.5M5.6 14h5.8M15.5 11.5h4.5M17.75 9v9.5"/></symbol>
+    <symbol id="i-emoji" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 14a4 4 0 0 0 7 0M9.5 9.75v.5M14.5 9.75v.5"/></symbol>
+    <symbol id="i-rotate" viewBox="0 0 24 24"><rect x="9.5" y="9.5" width="10" height="10" rx="1.5"/><path d="M4.5 13A8 8 0 0 1 12.5 5H15M12.5 2.5L15 5l-2.5 2.5"/></symbol>
+    <symbol id="i-flip" viewBox="0 0 24 24"><path d="M12 3v18M9 6.5L3.5 17.5H9zM15 6.5l5.5 11H15z"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4v4h4"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 17.5V6l10-2v11"/><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="16.5" cy="15" r="2.5"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></symbol>
+  </svg>
   <!--
     Release: update the version, size, date and download link in this file (three places marked RELEASE)
     whenever a new APK is published on GitHub. RUNNING.md › "Publishing an APK on GitHub".
@@ -122,23 +137,68 @@
           <figcaption>A memory plays its song, with your voice on top.</figcaption>
         </figure>
         <figure class="shot" role="listitem">
-          <div class="phone"><img src="img/screens/edit-filters.png" alt="Edit photo, Filters tab: a sunset with the Vivid filter, a strength slider and filter previews" loading="lazy"></div>
+          <div class="phone"><div class="scr ed" role="img" aria-label="Edit photo, Filters tab: the sunset photo with the Vivid filter, a strength slider and filter previews">
+            <div aria-hidden="true" class="ed-in"><div class="ed-top"><span>Cancel</span><b>Edit photo</b><span class="pill">Done</span></div>
+              <div class="ed-stage"><div class="ed-photo"><img src="img/screens/demo-sunset.svg" alt="" class="f-vivid"></div></div>
+              <div class="ed-panel">
+                <div class="ed-modes"><span class="chip on">Filters</span><span class="chip">Adjust</span><svg class="ed-reset"><use href="#i-reset"/></svg></div>
+                <div class="ed-slider"><i></i></div>
+                <div class="ed-thumbs">
+                  <span><img src="img/screens/demo-sunset.svg" alt="">Original</span><span><img src="img/screens/demo-sunset.svg" alt="" class="f-warm">Warm</span><span><img src="img/screens/demo-sunset.svg" alt="" class="f-cool">Cool</span><span class="on"><img src="img/screens/demo-sunset.svg" alt="" class="f-vivid">Vivid</span><span><img src="img/screens/demo-sunset.svg" alt="" class="f-fade">Fade</span>
+                </div>
+              </div><div class="ed-tabs"><span><svg><use href="#i-crop"/></svg>Crop</span><span class="on"><svg><use href="#i-filter"/></svg>Filters</span><span><svg><use href="#i-text"/></svg>Text</span></div>
+            </div></div></div>
           <figcaption>Ten filters, with fine adjustments.</figcaption>
         </figure>
         <figure class="shot" role="listitem">
-          <div class="phone"><img src="img/screens/edit-text.png" alt="Edit photo, Text tab: the words Classic sunset in a script font on a white box, and a heart-eyes emoji" loading="lazy"></div>
+          <div class="phone"><div class="scr ed" role="img" aria-label="Edit photo, Text tab: the words Classic sunset on a white box, and a heart-eyes emoji on the sunset photo">
+            <div aria-hidden="true" class="ed-in"><div class="ed-top"><span>Cancel</span><b>Edit photo</b><span class="pill">Done</span></div>
+              <div class="ed-stage"><div class="ed-photo"><img src="img/screens/demo-sunset.svg" alt="" class="f-vivid"><span class="ed-label">Classic sunset</span><span class="ed-emoji">😍</span></div></div>
+              <div class="ed-panel">
+                <div class="ed-tools"><span><svg><use href="#i-text"/></svg>Add text</span><span><svg><use href="#i-emoji"/></svg>Emoji</span></div>
+                <p class="ed-hint">Drag to move, pinch to resize, twist to turn. Tap text to change it.</p>
+              </div><div class="ed-tabs"><span><svg><use href="#i-crop"/></svg>Crop</span><span><svg><use href="#i-filter"/></svg>Filters</span><span class="on"><svg><use href="#i-text"/></svg>Text</span></div>
+            </div></div></div>
           <figcaption>Words and emoji, placed where you want them.</figcaption>
         </figure>
         <figure class="shot" role="listitem">
-          <div class="phone"><img src="img/screens/location.png" alt="Location: Marina beach typed in, with the suggestion Marina Beach, Tamil Nadu, and Use my location" loading="lazy"></div>
+          <div class="phone"><div class="scr lt" role="img" aria-label="Location: Marina beach typed in, the suggestion Marina Beach, Chennai, and Use my location">
+            <div aria-hidden="true" class="lt-in">
+              <div class="lt-head"><svg><use href="#i-close"/></svg><b>New memory</b><i></i></div>
+              <div class="lt-ghost"><span></span><span></span><span></span></div>
+              <div class="lt-dim"></div>
+              <div class="lt-sheet">
+                <i class="lt-handle"></i>
+                <b class="lt-title">Location</b>
+                <div class="lt-field">Marina beach</div>
+                <div class="lt-match"><svg><use href="#i-pin"/></svg><span><b>Marina Beach, Chennai</b><small>Tamil Nadu, India</small></span></div>
+                <div class="lt-locate"><svg><use href="#i-pin"/></svg>Use my location</div>
+                <p class="lt-note">Only the place name is saved with the memory, never your exact position.</p>
+                <div class="lt-save"><svg><use href="#i-check"/></svg>Save</div>
+              </div>
+            </div></div></div>
           <figcaption>Add where it happened. Only the name is saved.</figcaption>
         </figure>
         <figure class="shot" role="listitem">
-          <div class="phone"><img src="img/screens/edit-crop.png" alt="Edit photo, Crop tab: a crop frame over the sunset, with rotate, flip and crop shapes" loading="lazy"></div>
+          <div class="phone"><div class="scr ed" role="img" aria-label="Edit photo, Crop tab: a crop frame over the sunset photo, with rotate, flip and crop shapes">
+            <div aria-hidden="true" class="ed-in"><div class="ed-top"><span>Cancel</span><b>Edit photo</b><span class="pill">Done</span></div>
+              <div class="ed-stage"><div class="ed-photo"><img src="img/screens/demo-sunset.svg" alt=""><span class="ed-frame"><i class="g1"></i><i class="g2"></i><i class="g3"></i><i class="g4"></i><b class="c tl"></b><b class="c tr"></b><b class="c bl"></b><b class="c br"></b></span></div></div>
+              <div class="ed-panel">
+                <div class="ed-tools"><span><svg><use href="#i-rotate"/></svg>Rotate</span><span><svg><use href="#i-flip"/></svg>Flip</span><span><svg><use href="#i-reset"/></svg>Reset</span></div>
+                <div class="ed-chips"><span class="chip on">Free</span><span class="chip">Original</span><span class="chip">Square</span><span class="chip">4:5</span><span class="chip">3:4</span></div>
+              </div><div class="ed-tabs"><span class="on"><svg><use href="#i-crop"/></svg>Crop</span><span><svg><use href="#i-filter"/></svg>Filters</span><span><svg><use href="#i-text"/></svg>Text</span></div>
+            </div></div></div>
           <figcaption>Crop to any shape, rotate and flip.</figcaption>
         </figure>
         <figure class="shot" role="listitem">
-          <div class="phone"><img src="img/screens/free-music.png" alt="Choose audio: Free music results for Happy, each with its length, artist, licence and library" loading="lazy"></div>
+          <div class="phone"><div class="scr lt" role="img" aria-label="Choose audio, Free music tab: songs for Happy, each with its length, artist, licence and library">
+            <div aria-hidden="true" class="lt-in">
+              <div class="lt-head"><svg><use href="#i-close"/></svg><b>Choose audio</b><i></i></div>
+              <div class="fm-tabs"><span>Songs <small>115</small></span><span class="on"><svg><use href="#i-music"/></svg>Free music</span><span>WhatsApp <small>12</small></span></div>
+              <div class="fm-search"><svg><use href="#i-music"/></svg>Happy<svg class="x"><use href="#i-close"/></svg></div>
+              <ul class="fm-list"><li><span class="fm-play"><svg><use href="#i-play"/></svg></span><span class="fm-t"><b>Sunny Morning</b><small>2:20, by Lumen Trio, CC BY-SA 3.0, Jamendo</small></span><em>Use</em></li><li><span class="fm-play"><svg><use href="#i-play"/></svg></span><span class="fm-t"><b>Music Box Waltz</b><small>0:24, by Tin Robin, CC BY 4.0, Freesound</small></span><em>Use</em></li><li><span class="fm-play"><svg><use href="#i-play"/></svg></span><span class="fm-t"><b>Bright Steps</b><small>0:26, by Coral Lane, CC BY 4.0, Freesound</small></span><em>Use</em></li><li><span class="fm-play"><svg><use href="#i-play"/></svg></span><span class="fm-t"><b>Little Joy</b><small>3:35, by Quiet Harbour, CC BY-SA 3.0, Jamendo</small></span><em>Use</em></li><li><span class="fm-play"><svg><use href="#i-play"/></svg></span><span class="fm-t"><b>Birthday Bells</b><small>0:15, by Mira K., CC0, Freesound</small></span><em>Use</em></li><li><span class="fm-play"><svg><use href="#i-play"/></svg></span><span class="fm-t"><b>Happy Birds</b><small>1:14, by fieldnotes, CC0, Freesound</small></span><em>Use</em></li><li><span class="fm-play"><svg><use href="#i-play"/></svg></span><span class="fm-t"><b>Garden Party</b><small>1:52, by Sol &amp; Pine, CC BY 4.0, Jamendo</small></span><em>Use</em></li><li><span class="fm-play"><svg><use href="#i-play"/></svg></span><span class="fm-t"><b>Tiny Parade</b><small>0:38, by brightbell, CC0, Freesound</small></span><em>Use</em></li><li><span class="fm-play"><svg><use href="#i-play"/></svg></span><span class="fm-t"><b>Golden Afternoon</b><small>2:47, by Hollow Oak, CC BY-SA 3.0, Jamendo</small></span><em>Use</em></li></ul>
+              <div class="fm-browse"><svg><use href="#i-folder"/></svg>Browse files instead</div>
+            </div></div></div>
           <figcaption>Free music you’re allowed to use, credited to the artist.</figcaption>
         </figure>
       </div>
