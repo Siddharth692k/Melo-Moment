@@ -427,3 +427,40 @@ footer a { color: var(--muted); }
 .so-menu span { padding: 2.4cqw 0; font-size: 0.86em; border-top: 1px solid #f0ebf3; }
 .so-menu .on { color: #c8441a; font-weight: 600; }
 .so-menu .cancel { color: #625a69; text-align: right; border-top: 0; }
+.little { margin: 2rem 0 0; color: var(--muted); max-width: 60rem; }
+.little strong { color: var(--ink); }
+
+/* Locked memory */
+.lk { align-items: center; justify-content: center; gap: 2.5cqw; padding: 0 8cqw; }
+.lk-icon { width: 16cqw; height: 16cqw; border-radius: 50%; background: #fde3d8; color: #c8441a; display: grid; place-items: center; }
+.lk-icon svg { width: 1.6em; height: 1.6em; }
+.lk-title { font-size: 1.2em; }
+.lk-sub { color: #625a69; font-size: 0.85em; }
+.lk-dots { display: flex; gap: 4cqw; margin: 3cqw 0 5cqw; }
+.lk-dots i { width: 3.6cqw; height: 3.6cqw; border-radius: 50%; border: 0.5cqw solid #625a69; }
+.lk-dots .on { background: #1b1420; border-color: #1b1420; }
+.lk-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3.5cqw 7cqw; }
+.lk-pad span { width: 15cqw; height: 15cqw; border-radius: 50%; background: #fff; display: grid; place-items: center; font-size: 1.25em; font-weight: 500; }
+.lk-pad .fp { color: #c8441a; }
+.lk-pad .fp svg { width: 1.3em; height: 1.3em; }
+.lk-pad .del { background: transparent; color: #625a69; }
+
+/* Share as */
+.sh-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.sh-dim { position: absolute; inset: 0; background: #0000008c; }
+.sh-dialog { position: absolute; left: 7cqw; right: 7cqw; top: 50%; transform: translateY(-50%); background: #fff; color: #1b1420; border-radius: 5cqw; padding: 5cqw; display: grid; gap: 2cqw; }
+.sh-dialog b { font-size: 1.1em; }
+.sh-dialog p { margin: 0 0 2cqw; color: #625a69; font-size: 0.8em; }
+.sh-dialog span { text-align: center; padding: 2.8cqw; border-radius: 999px; border: 1px solid #e6e0eb; font-size: 0.88em; font-weight: 600; }
+.sh-dialog .on { background: #ff7a45; border-color: #ff7a45; }
+.sh-dialog .cancel { border: 0; color: #625a69; font-weight: 500; }
+
+/* Scan to get it on your phone (only where it helps: wider screens) */
+.qr { display: none; align-items: center; gap: 1.25rem; margin-top: 2rem; }
+.qr img { width: 8.25rem; height: 8.25rem; border-radius: 0.75rem; background: #fff; padding: 0.4rem; border: 1px solid var(--line); }
+.qr p { margin: 0; color: var(--muted); max-width: 22rem; }
+@media (min-width: 900px) { .qr { display: flex; } }
+
+/* Tap sounds switch, in the footer next to the links */
+.tap-toggle { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 0.2em; }
+.tap-toggle:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }

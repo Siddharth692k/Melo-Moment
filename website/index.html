@@ -9,7 +9,7 @@
   <link rel="icon" href="img/favicon.png">
   <link rel="apple-touch-icon" href="img/app-icon.png">
   <link rel="preload" href="fonts/Onest_700Bold.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="style.css?v=20261221b">
+  <link rel="stylesheet" href="style.css?v=20261221d">
   <meta name="description" content="Keep a photo together with the song you were listening to, or your own voice. Edit photos, add text and places. Free, private and open source, for Android.">
   <link rel="canonical" href="https://melo-moment.pages.dev/">
   <meta name="robots" content="index, follow">
@@ -41,6 +41,8 @@
     <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 17.5V6l10-2v11"/><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="16.5" cy="15" r="2.5"/></symbol>
     <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></symbol>
     <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3M12 14.5v2"/></symbol>
+    <symbol id="i-finger" viewBox="0 0 24 24"><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4M14 13.12c0 2.38 0 6.38-1 8.88M17.29 21.02c.12-.6.43-2.3.5-3.02M2 12a10 10 0 0 1 18-6M2 16h.01M21.8 16c.2-2 .131-5.354 0-6M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2M8.65 22c.21-.66.45-1.32.57-2M9 6.8a6 6 0 0 1 9 5.2v2"/></symbol>
     <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></symbol>
   </svg>
   <!--
@@ -245,6 +247,26 @@
             </div></div></div>
           <figcaption>Free music you’re allowed to use, credited to the artist.</figcaption>
         </figure>
+        <figure class="shot" role="listitem">
+          <div class="phone"><div class="scr lt" role="img" aria-label="Locked memory: enter your PIN, with a keypad and fingerprint unlock">
+            <div aria-hidden="true" class="lt-in lk">
+              <div class="lk-icon"><svg><use href="#i-lock"/></svg></div>
+              <b class="lk-title">Locked memory</b>
+              <small class="lk-sub">Enter your PIN</small>
+              <div class="lk-dots"><i class="on"></i><i class="on"></i><i></i><i></i></div>
+              <div class="lk-pad"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span class="fp"><svg><use href="#i-finger"/></svg></span><span>0</span><span class="del">⌫</span></div>
+            </div></div></div>
+          <figcaption>Lock a memory or a whole collection. It’s encrypted on your phone.</figcaption>
+        </figure>
+        <figure class="shot" role="listitem">
+          <div class="phone"><div class="scr cp" role="img" aria-label="Share as: Video (MP4), which plays anywhere, or Melo photo, the memory itself with its song">
+            <div aria-hidden="true" class="cp-in">
+              <img class="sh-photo" src="img/screens/demo-sunset.svg" alt="">
+              <div class="sh-dim"></div>
+              <div class="sh-dialog"><b>Share as</b><p>A video plays right in the chat, status or Instagram. A Melo photo is the memory itself: song, voice, caption and place included.</p><span class="on">Video (MP4)</span><span>Melo photo</span><span class="cancel">Cancel</span></div>
+            </div></div></div>
+          <figcaption>Share it as a video, or as the memory itself.</figcaption>
+        </figure>
       </div>
       <div class="shots-nav">
         <button class="shots-arrow" id="shots-prev" type="button" aria-label="Previous screen" aria-controls="shots"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
@@ -314,7 +336,28 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
             <h3>On this day</h3><p>Memories from this date in past years come back to the home screen.</p>
           </li>
+          <li>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v16M7 9l5-5 5 5M7 15l5 5 5-5"/></svg>
+            <h3>Swipe through your memories</h3><p>Up and down between memories, left and right through a memory’s photos. Smooth, and it follows your finger.</p>
+          </li>
+          <li>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 17.5V6l10-2v11"/><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="16.5" cy="15" r="2.5"/></svg>
+            <h3>A song for a whole collection</h3><p>Give a collection its own song and play every memory in it as a slideshow under it.</p>
+          </li>
+          <li>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4M7 7v10M10 9v6M13 5v14M16 8v8M19 11v2"/></svg>
+            <h3>The part you love</h3><p>Choose the part of a song on its waveform: 15 seconds, 30, 60 or all of it.</p>
+          </li>
+          <li>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg>
+            <h3>Name, sort, arrange</h3><p>Give memories a name, sort them by date or name, or put a collection in your own order.</p>
+          </li>
+          <li>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 9l5 3-5 3z"/></svg>
+            <h3>Free music</h3><p>Songs and sounds you’re allowed to use, from Jamendo, Freesound and Wikimedia Commons, with the artist credited.</p>
+          </li>
         </ul>
+        <p class="little"><strong>And the little things:</strong> favourites, memories that play on repeat, mute, captions up to 2,200 characters, buttons for your left or right hand, gentle vibration and tap sounds, sound during calls, sharing on WhatsApp that keeps the whole memory, and light and dark mode on phones and tablets.</p>
       </div>
     </section>
 
@@ -340,6 +383,10 @@
               <span>Download for Android <span class="version">v0.5.0</span></span>
             </a>
             <a class="quiet" href="https://github.com/Siddharth692k/Melo-Moment/releases">All versions</a>
+          </div>
+          <div class="qr">
+            <img src="img/get-app-qr.svg" alt="QR code that opens melo-moment.pages.dev" width="132" height="132">
+            <p>On a computer? Scan this with your phone’s camera to open this page there and download it.</p>
           </div>
         </div>
       </div>
@@ -374,9 +421,11 @@
         <a href="https://github.com/Siddharth692k/Melo-Moment/issues">Report a bug</a>
         <a href="https://www.instagram.com/siddharth692k/" rel="me noopener" target="_blank">Instagram</a>
         <a href="https://www.linkedin.com/in/siddharth-s-545799221/" rel="me noopener" target="_blank">LinkedIn</a>
+        <button type="button" class="tap-toggle" id="tap-sounds" aria-pressed="true">Tap sounds: on</button>
       </nav>
     </div>
   </footer>
+  <script src="taps.js?v=1" defer></script>
 
   <script>
     // See it: the arrows move one screen at a time and dim at either end.

@@ -9,7 +9,7 @@ import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, TextInpu
 import { Pressable } from '@/components/Pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { showDialog } from './Dialog';
-import { ClipPicker } from './ClipPicker';
+import { ClipPicker, TrimWaveform } from './ClipPicker';
 import { CollectionPicker } from './CollectionPicker';
 import { Icon } from './Icon';
 import { LocationSheet } from './LocationSheet';
@@ -17,7 +17,7 @@ import { MusicPicker } from './MusicPicker';
 import { PhotoEditor } from './PhotoEditor';
 import { PhotoViewer } from './PhotoViewer';
 import { Recorder } from './Recorder';
-import { RangeSlider, Slider } from './Slider';
+import { RangeSlider, SLIDER_DOT, Slider } from './Slider';
 import { ChoiceRow, IconButton, PrimaryButton, Text, card } from './ui';
 import { openAudio, titleFromFileName } from '@/lib/audio';
 import { formatDuration } from '@/lib/format';
@@ -168,6 +168,8 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
   const shown = photos[Math.min(current, photos.length - 1)] ?? null;
   const [song, setSong] = useState<SongChoice | null>(initial.song);
   const [voice, setVoice] = useState<VoiceChoice | null>(initial.voice);
+  /** The voice note's trim while its handles are being dragged (the waveform follows). */
+  const [voiceLive, setVoiceLive] = useState<{ start: number; end: number } | null>(null);
   const [caption, setCaption] = useState(initial.caption);
   const [location, setLocation] = useState(initial.location ?? '');
   const [title, setTitle] = useState(initial.title ?? '');
@@ -584,6 +586,15 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
                 label="Part to play"
                 value={`${formatDuration(voice.trimStartMs)} – ${formatDuration(voice.trimEndMs)}`}
               />
+              {/* The recording's waveform, so you can see where you speak and where the silence is. */}
+              <TrimWaveform
+                uri={voice.recording.uri}
+                durationMs={voice.recording.durationMs}
+                startMs={voiceLive?.start ?? voice.trimStartMs}
+                endMs={voiceLive?.end ?? voice.trimEndMs}
+                color={colors.voice}
+                inset={SLIDER_DOT / 2}
+              />
               <RangeSlider
                 min={0}
                 max={voice.recording.durationMs}
@@ -591,7 +602,11 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
                 minGap={Math.min(1000, voice.recording.durationMs)}
                 start={voice.trimStartMs}
                 end={voice.trimEndMs}
-                onChange={(s, e) => setVoice({ ...voice, trimStartMs: s, trimEndMs: e })}
+                onSliding={(s, e) => setVoiceLive({ start: s, end: e })}
+                onChange={(s, e) => {
+                  setVoiceLive(null);
+                  setVoice({ ...voice, trimStartMs: s, trimEndMs: e });
+                }}
                 color={colors.voice}
                 label="Part of the voice note to play"
                 format={formatDuration}

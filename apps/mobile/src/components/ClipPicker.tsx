@@ -12,6 +12,8 @@ import { MeloStore } from '../../modules/melo-store';
 const BAR = 3;
 const GAP = 2;
 const HEIGHT = 64;
+/** Height of the voice note's waveform above its trim handles. */
+const TRIM_HEIGHT = 44;
 /** Share of the strip the chosen part takes up, so there's song to see on both sides. */
 const WINDOW = 0.62;
 const LENGTHS = [15_000, 30_000, 60_000];
@@ -19,6 +21,61 @@ const LENGTHS = [15_000, 30_000, 60_000];
 const SLICES = 400;
 
 const waveforms = new Map<string, number[]>();
+
+/** The loudness of an audio file in slices (0..1), read on the phone once and kept; null while reading. */
+export function useWaveform(uri: string): number[] | null {
+  const [peaks, setPeaks] = useState<{ uri: string; p: number[] } | null>(() => (waveforms.has(uri) ? { uri, p: waveforms.get(uri)! } : null));
+  useEffect(() => {
+    if (waveforms.has(uri) || !MeloStore?.waveform) return;
+    let live = true;
+    MeloStore.waveform(uri, SLICES)
+      .then((p) => {
+        waveforms.set(uri, p);
+        if (live) setPeaks({ uri, p });
+      })
+      .catch(() => {
+        // Without a waveform the bars stay even; the pickers still work.
+      });
+    return () => {
+      live = false;
+    };
+  }, [uri]);
+  return peaks?.uri === uri ? peaks.p : (waveforms.get(uri) ?? null);
+}
+
+/**
+ * A recording's waveform across the full width, for trimming with start and end handles:
+ * the kept part in `color`, the rest faint. `inset` lines it up with the slider's track.
+ */
+export function TrimWaveform({ uri, durationMs, startMs, endMs, color, inset }: { uri: string; durationMs: number; startMs: number; endMs: number; color: string; inset: number }) {
+  const { colors } = useTheme();
+  const peaks = useWaveform(uri);
+  const [width, setWidth] = useState(0);
+  const inner = Math.max(0, width - inset * 2);
+  const paths = useMemo(() => {
+    if (inner <= 0) return null;
+    const count = Math.max(1, Math.floor(inner / (BAR + GAP)));
+    const kept = Skia.PathBuilder.Make();
+    const cut = Skia.PathBuilder.Make();
+    for (let i = 0; i < count; i++) {
+      const at = peaks && peaks.length ? peaks[Math.min(peaks.length - 1, Math.floor((i / count) * peaks.length))] : 0.35;
+      const h = Math.max(3, at * (TRIM_HEIGHT - 6));
+      const t = ((i + 0.5) / count) * durationMs;
+      (t >= startMs && t <= endMs ? kept : cut).addRRect(Skia.RRectXY(Skia.XYWHRect(inset + i * (BAR + GAP), (TRIM_HEIGHT - h) / 2, BAR, h), 1.5, 1.5));
+    }
+    return { kept: kept.detach(), cut: cut.detach() };
+  }, [inner, inset, peaks, durationMs, startMs, endMs]);
+  return (
+    <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ height: TRIM_HEIGHT }} accessible={false} importantForAccessibility="no-hide-descendants">
+      {paths && width > 0 && (
+        <Canvas style={{ width, height: TRIM_HEIGHT }}>
+          <Path path={paths.cut} color={colors.textMuted} opacity={0.35} />
+          <Path path={paths.kept} color={color} />
+        </Canvas>
+      )}
+    </View>
+  );
+}
 
 /**
  * Choosing the part of a song, like on Instagram: pick a length, then slide the song's
@@ -44,25 +101,9 @@ export function ClipPicker({
 }) {
   const { colors } = useTheme();
   const [width, setWidth] = useState(0);
-  const [peaks, setPeaks] = useState<number[] | null>(() => waveforms.get(uri) ?? null);
+  const peaks = useWaveform(uri);
   const [liveStart, setLiveStart] = useState<number | null>(null);
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
-
-  useEffect(() => {
-    if (waveforms.has(uri) || !MeloStore?.waveform) return;
-    let live = true;
-    MeloStore.waveform(uri, SLICES)
-      .then((p) => {
-        waveforms.set(uri, p);
-        if (live) setPeaks(p);
-      })
-      .catch(() => {
-        // Without a waveform the bars stay even; the picker still works.
-      });
-    return () => {
-      live = false;
-    };
-  }, [uri]);
 
   const clip = Math.max(1000, Math.min(endMs - startMs, durationMs));
   const full = clip >= durationMs - 500;

@@ -17,6 +17,8 @@ import { tick } from '@/lib/feedback';
 // Babel plugin doesn't accept spreads in them.
 
 const DOT = 16;
+/** The slider dot size: the track runs from half a dot in from each side. */
+export const SLIDER_DOT = DOT;
 const RAIL = 3;
 const TOUCH = 48;
 const BUBBLE_W = 64;
@@ -146,7 +148,8 @@ export function RangeSlider({
   label,
   format,
   railColor,
-}: Common & { start: number; end: number; minGap?: number; onChange(start: number, end: number): void }) {
+  onSliding,
+}: Common & { start: number; end: number; minGap?: number; onChange(start: number, end: number): void; /** The range while dragging, for live previews. */ onSliding?(start: number, end: number): void }) {
   const { colors } = useTheme();
   const t = useTrack(min, max, step);
   // Only read in gesture callbacks: which dot this drag moves, and where it is.
@@ -168,7 +171,10 @@ export function RangeSlider({
         : { start: cur.start, end: Math.max(v, cur.start + minGap) };
     if (last.current.start !== cur.start || last.current.end !== cur.end) tick();
   };
-  const show = () => setDragging({ ...last.current, which: which.current });
+  const show = () => {
+    setDragging({ ...last.current, which: which.current });
+    onSliding?.(last.current.start, last.current.end);
+  };
 
   const pan = usePanGesture({
     activeOffsetX: [-6, 6],

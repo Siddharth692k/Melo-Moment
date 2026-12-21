@@ -1,5 +1,7 @@
 import { radius, space } from '@melo/design';
 import Constants from 'expo-constants';
+import { SvgXml } from 'react-native-svg';
+import { APP_QR_SVG, APP_URL } from '@/lib/app-qr';
 import { router } from 'expo-router';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { Pressable } from '@/components/Pressable';
@@ -74,6 +76,16 @@ export default function Settings() {
       <ScrollView contentContainerStyle={[readable, { padding: space.lg, gap: space.xl, paddingBottom: insets.bottom + space.xxl }]}>
         {list(main)}
         {list(help)}
+        {/* Show it to a friend: scanning opens the website, where the download is. */}
+        <View style={[styles.qr, { backgroundColor: colors.surface, borderColor: colors.border }]} accessible accessibilityLabel={`QR code for ${APP_URL}. A friend can scan it to get Melo Moment`}>
+          <View style={styles.qrCode}>
+            <SvgXml xml={APP_QR_SVG} width={132} height={132} />
+          </View>
+          <Text variant="label">Share Melo Moment</Text>
+          <Text variant="caption" muted style={{ textAlign: 'center' }}>
+            A friend can scan this with their phone’s camera to get the app.
+          </Text>
+        </View>
         <Text variant="caption" muted style={{ textAlign: 'center' }}>
           Melo Moment {Constants.expoConfig?.version ?? ''}
         </Text>
@@ -86,5 +98,7 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.sm, paddingBottom: space.sm },
   group: { borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, minHeight: 68 },
+  qr: { alignItems: 'center', gap: space.sm, padding: space.lg, borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth },
+  qrCode: { backgroundColor: '#FFFFFF', padding: space.sm, borderRadius: radius.card },
   icon: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
 });
