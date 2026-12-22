@@ -1,8 +1,9 @@
 import { space } from "@melo/design";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { MemoryEditor, type EditorInitial } from "@/components/MemoryEditor";
+import { Loading } from "@/components/Loading";
 import { IconButton, Text } from "@/components/ui";
 import {
   buildUpdatedMemory,
@@ -146,10 +147,7 @@ export default function EditMemory() {
             />
           </>
         ) : (
-          <ActivityIndicator
-            color={colors.accentText}
-            accessibilityLabel="Opening memory"
-          />
+          <Loading kind="photo" text="Opening your memory…" />
         )}
       </View>
     );

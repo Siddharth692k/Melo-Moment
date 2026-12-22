@@ -4,7 +4,8 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { useLinkingURL } from 'expo-linking';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Loading } from '@/components/Loading';
 import { PrimaryButton, Text } from '@/components/ui';
 import { IS_SUPPORTED, readMemory } from '@/lib/library';
 import { addOpened, findMemory, refreshLibrary } from '@/lib/library-store';
@@ -187,10 +188,7 @@ export default function Open() {
           </View>
         </>
       ) : (
-        <>
-          <ActivityIndicator color={colors.accentText} accessibilityLabel="Opening" />
-          <Text muted>Opening…</Text>
-        </>
+        <Loading kind="photo" text="Opening…" />
       )}
     </View>
   );

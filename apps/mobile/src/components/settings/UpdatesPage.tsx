@@ -2,12 +2,11 @@ import { radius, space } from '@melo/design';
 import { useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import { Pressable } from '@/components/Pressable';
-import { toastFailed } from '@/components/Toast';
 import { PrimaryButton, Text } from '@/components/ui';
 import { APP_URL } from '@/lib/app-qr';
 import { formatDay } from '@/lib/format';
 import { loadSettings, saveSettings } from '@/lib/settings';
-import { APP_VERSION, behindText, checkForUpdate, missed, startUpdate, updateNote, useLastCheck, useUpdate, useUpdateProgress } from '@/lib/updates';
+import { APP_VERSION, behindText, missed, refreshUpdates, startUpdate, updateNote, useLastCheck, useRefreshing, useUpdate, useUpdateProgress } from '@/lib/updates';
 import { useTheme } from '@/theme/theme';
 import { Group, ToggleRow } from './Sections';
 
@@ -20,21 +19,10 @@ export function UpdatesPage() {
   const release = useUpdate();
   const lastCheck = useLastCheck();
   const downloading = useUpdateProgress() !== null;
-  const [checking, setChecking] = useState(false);
+  const checking = useRefreshing();
   const [all, setAll] = useState(false);
   const [daily, setDaily] = useState(() => loadSettings().updateCheck);
   const versions = release ? missed(release) : [];
-
-  async function onCheck() {
-    setChecking(true);
-    try {
-      await checkForUpdate(); // the page shows the answer
-    } catch (e) {
-      toastFailed('Couldn’t check for updates', e);
-    } finally {
-      setChecking(false);
-    }
-  }
 
   const card = [styles.card, { backgroundColor: colors.surface, borderColor: colors.border }];
   return (
@@ -50,13 +38,13 @@ export function UpdatesPage() {
       </View>
 
       <View style={{ gap: space.sm }}>
-        {release && <PrimaryButton label={`Update to ${release.version}`} busy={downloading} onPress={() => void startUpdate(release)} />}
+        {release && <PrimaryButton label={`Update to ${release.version}`} loader="update" busy={downloading} onPress={() => void startUpdate(release)} />}
         {release && (
           <Text variant="caption" muted style={{ paddingHorizontal: space.xs }}>
             {updateNote(release)}
           </Text>
         )}
-        <PrimaryButton label="Check for updates" variant="secondary" busy={checking} onPress={onCheck} />
+        <PrimaryButton label="Check for updates" variant="secondary" loader="update" busy={checking} onPress={() => void refreshUpdates()} />
       </View>
 
       {versions.length > 0 && (

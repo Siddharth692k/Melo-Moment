@@ -1,11 +1,12 @@
 import { space } from '@melo/design';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useTheme } from '@/theme/theme';
+import { Loader, type LoaderKind } from './Loader';
 import { Pressable } from './Pressable';
 import { Text } from './ui';
 
-/** Top right on lists of what's on the phone: look again. Give the left side SCAN_WIDTH too, so the title stays centred. */
-export function ScanButton({ scanning, disabled, label, onPress }: { scanning: boolean; disabled?: boolean; /** For screen readers, e.g. "Scan for new memories". */ label: string; onPress(): void }) {
+/** Top right on pages that can look again (the phone's files, new versions). Give the left side SCAN_WIDTH too, so the title stays centred. */
+export function ScanButton({ text = 'Scan', loader = 'search', scanning, disabled, label, onPress }: { text?: string; loader?: LoaderKind; scanning: boolean; disabled?: boolean; /** For screen readers, e.g. "Scan for new memories". */ label: string; onPress(): void }) {
   const { colors } = useTheme();
   const off = disabled || scanning;
   return (
@@ -17,7 +18,7 @@ export function ScanButton({ scanning, disabled, label, onPress }: { scanning: b
       onPress={onPress}
       style={({ pressed }) => [styles.button, { opacity: disabled ? 0.45 : pressed ? 0.6 : 1 }]}
     >
-      {scanning ? <ActivityIndicator color={colors.accentText} /> : <Text variant="label" color={colors.accentText}>Scan</Text>}
+      {scanning ? <Loader kind={loader} color={colors.accentText} /> : <Text variant="label" color={colors.accentText}>{text}</Text>}
     </Pressable>
   );
 }
@@ -34,7 +35,7 @@ export function NewTag() {
   );
 }
 
-export const SCAN_WIDTH = 64;
+export const SCAN_WIDTH = 72;
 
 const styles = StyleSheet.create({
   button: { width: SCAN_WIDTH, minHeight: 48, alignItems: 'center', justifyContent: 'center' },

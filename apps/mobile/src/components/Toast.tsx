@@ -13,7 +13,7 @@ import { Icon } from './Icon';
 import { IconButton, Text } from './ui';
 
 // A short message at the bottom of the screen: something worked, or it didn't. It goes away by
-// itself, with its cross, or with a swipe to either side.
+// itself, with its cross, or with a swipe to either side or down.
 //
 // Use it for the outcome of something the user asked for that the screen doesn't show clearly.
 // Questions, and outcomes with details to read (a restore, an import), stay in showDialog.
@@ -86,6 +86,8 @@ export function useToastLift(px: number): void {
 
 /** A flick this fast (points per second) closes it. */
 const FLICK = 500;
+/** How far it slides when swiped down, fading out on the way. */
+const DOWN = 120;
 
 /** Render once, near the root of the app. */
 export function ToastHost() {
@@ -109,6 +111,8 @@ function ToastCard({ toast }: { toast: Toast }) {
   const [held, setHeld] = useState(false);
   const shown = useSharedValue(0);
   const x = useSharedValue(0);
+  const y = useSharedValue(0);
+  const axis = useSharedValue(0); // 0 not decided, 1 sideways, 2 down
   const failed = toast.kind === 'failed';
   const { id, message } = toast;
 
@@ -143,14 +147,30 @@ function ToastCard({ toast }: { toast: Toast }) {
 
   const swipe = usePanGesture({
     activeOffsetX: [-8, 8],
-    failOffsetY: [-20, 20],
+    activeOffsetY: 8, // down only
+    failOffsetY: -20,
     onBegin: () => {
+      axis.set(0);
       scheduleOnRN(setHeld, true);
     },
     onUpdate: (e) => {
-      x.set(e.translationX);
+      if (axis.get() === 0) axis.set(e.translationY > Math.abs(e.translationX) ? 2 : 1);
+      if (axis.get() === 1) x.set(e.translationX);
+      else y.set(Math.max(0, e.translationY));
     },
     onDeactivate: (e) => {
+      if (axis.get() === 2) {
+        if (e.translationY > 32 || (e.velocityY > FLICK && e.translationY > 0)) {
+          y.set(
+            withTiming(DOWN, { duration: 180, easing: Easing.out(Easing.quad) }, (done) => {
+              if (done) scheduleOnRN(close, id);
+            }),
+          );
+        } else {
+          y.set(withSpring(0, { velocity: e.velocityY, damping: 24, stiffness: 300 }));
+        }
+        return;
+      }
       const flick = Math.abs(e.velocityX) > FLICK && Math.sign(e.velocityX) === Math.sign(e.translationX);
       if (flick || Math.abs(e.translationX) > width * 0.25) {
         x.set(
@@ -168,8 +188,8 @@ function ToastCard({ toast }: { toast: Toast }) {
   });
 
   const moving = useAnimatedStyle(() => ({
-    opacity: shown.get() * (1 - Math.min(1, Math.abs(x.get()) / width) * 0.6),
-    transform: [{ translateX: x.get() }, { translateY: (1 - shown.get()) * 24 }],
+    opacity: shown.get() * (1 - Math.min(1, Math.abs(x.get()) / width) * 0.6) * (1 - Math.min(1, y.get() / DOWN)),
+    transform: [{ translateX: x.get() }, { translateY: y.get() + (1 - shown.get()) * 24 }],
   }));
 
   return (

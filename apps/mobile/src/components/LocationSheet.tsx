@@ -1,8 +1,9 @@
 import { fonts, radius, space, type as typeScale } from '@melo/design';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Modal, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from './Icon';
+import { Loading } from './Loading';
 import { Pressable } from './Pressable';
 import { PrimaryButton, Text } from './ui';
 import { PlaceError, placeNamesHere, searchPlaces, type PlaceSuggestion } from '@/lib/location';
@@ -122,7 +123,7 @@ function SheetBody({ initial, onClose, onSave }: { initial: string; onClose(): v
 
         {typed && (matches.length > 0 || searching || searchFailed) && (
           <View style={[styles.matches, { borderColor: colors.border, backgroundColor: colors.background }]}>
-            {searching && matches.length === 0 && <ActivityIndicator color={colors.textMuted} style={{ padding: space.md }} />}
+            {searching && matches.length === 0 && <Loading row kind="pin" text="Finding places…" style={{ padding: space.md }} />}
             {searchFailed && matches.length === 0 && !searching && (
               <Text variant="caption" muted style={{ padding: space.md }}>
                 Couldn’t look up places just now. You can still save what you typed.

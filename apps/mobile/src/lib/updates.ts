@@ -10,7 +10,7 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { useSyncExternalStore } from 'react';
 import { AppState, Platform } from 'react-native';
 import { showDialog } from '@/components/Dialog';
-import { toastFailed } from '@/components/Toast';
+import { toastDone, toastFailed } from '@/components/Toast';
 import { MeloStore } from '../../modules/melo-store';
 import { formatBytes } from './format';
 import { loadSettings } from './settings';
@@ -142,6 +142,27 @@ async function readFeed(): Promise<AppRelease | null> {
   if (!release) throw new Error('The website’s answer couldn’t be read. Try again later.');
   save({ checkedAt: Date.now(), release: isNewer(release) });
   return load().release;
+}
+
+let refreshing = false;
+const isRefreshing = () => refreshing;
+/** Whether a check the user asked for is running. */
+export const useRefreshing = () => useSyncExternalStore(subscribe, isRefreshing, () => false);
+
+/** The user asked (Settings › Updates): checks now and says what came out. */
+export async function refreshUpdates(): Promise<void> {
+  if (refreshing) return;
+  refreshing = true;
+  emit();
+  try {
+    const r = await checkForUpdate();
+    toastDone(r ? `Version ${r.version} is here` : 'You have the newest version');
+  } catch (e) {
+    toastFailed('Couldn’t check for updates', e);
+  } finally {
+    refreshing = false;
+    emit();
+  }
 }
 
 /**

@@ -1,9 +1,10 @@
 import { fonts, radius, space, type as typeScale } from '@melo/design';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, FlatList, Modal, PermissionsAndroid, Platform, RefreshControl, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { AppState, FlatList, Modal, PermissionsAndroid, Platform, RefreshControl, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Pressable } from '@/components/Pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from './Icon';
+import { Loading } from './Loading';
 import { NewTag, SCAN_WIDTH, ScanButton } from './ScanButton';
 import { IconButton, PrimaryButton, Text } from './ui';
 import { formatDuration } from '@/lib/format';
@@ -275,7 +276,7 @@ export function MusicPicker({
 
         {(free.kind === 'idle' || free.kind === 'searching') && (
           <View style={styles.center}>
-            <ActivityIndicator color={colors.accentText} />
+            <Loading kind="record" text="Finding free music…" />
           </View>
         )}
 
@@ -305,7 +306,7 @@ export function MusicPicker({
             }
             ListFooterComponent={
               free.more ? (
-                <ActivityIndicator color={colors.accentText} style={{ padding: space.lg }} />
+                <Loading row kind="record" text="Finding more…" style={{ padding: space.lg }} />
               ) : free.items.length > 0 ? (
                 <Text variant="caption" muted style={[styles.centerText, { padding: space.lg }]}>
                   {`Found with ${SOURCES.map((s) => s.name).join(' and ')}. Free to use with credit to the artist.`}
@@ -331,7 +332,7 @@ export function MusicPicker({
     if (phone.kind === 'loading')
       return (
         <View style={styles.center}>
-          <ActivityIndicator color={colors.accentText} />
+          <Loading kind="sound" text="Listing your audio…" />
         </View>
       );
     if (phone.kind === 'denied')

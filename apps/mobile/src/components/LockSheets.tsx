@@ -1,7 +1,7 @@
 import type { LockKind } from '@melo/core';
 import { fonts, radius, space, type as typeScale } from '@melo/design';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Modal, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Pressable } from '@/components/Pressable';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -26,6 +26,7 @@ import {
 import { readable } from '@/theme/layout';
 import { useTheme } from '@/theme/theme';
 import { Icon } from './Icon';
+import { Loading } from './Loading';
 import { SecretEntry, type SecretValue } from './SecretEntry';
 import { toastDone } from './Toast';
 import { IconButton, PrimaryButton, Text } from './ui';
@@ -191,8 +192,7 @@ function SetupFlow({ target, onClose, onLocked }: { target: LockTarget; onClose(
   if (s.step === 'creating') {
     return (
       <View style={[styles.centered, { gap: space.md }]}>
-        <ActivityIndicator color={colors.accentText} />
-        <Text muted>Setting up the lock…</Text>
+        <Loading kind="lock" text="Setting up the lock…" />
       </View>
     );
   }
@@ -209,6 +209,7 @@ function SetupFlow({ target, onClose, onLocked }: { target: LockTarget; onClose(
       <PrimaryButton
         label="Lock"
         icon="lock"
+        loader="lock"
         busy={busy}
         disabled={!saved}
         onPress={async () => {
@@ -285,7 +286,7 @@ function AfterUnlock({ lockId, reason, onDone }: { lockId: string; reason: 'code
   if (s.step === 'working') {
     return (
       <View style={[styles.centered, { gap: space.md }]}>
-        <ActivityIndicator color={colors.accentText} />
+        <Loading kind="lock" text="Updating the lock…" />
       </View>
     );
   }
@@ -531,7 +532,7 @@ function UnlockFlow({ lockId, onUnlocked }: { lockId: string; onUnlocked(): void
           <PrimaryButton label="Unlock" onPress={() => run(unlockWithCode(lockId, code))} disabled={busy || waiting || !code.trim()} />
         </View>
       )}
-      {busy ? <ActivityIndicator color={colors.accentText} style={{ height: 22 }} /> : <Message text={status} />}
+      {busy ? <Loading row kind="lock" text={checking(kind)} style={{ minHeight: 22 }} /> : <Message text={status} />}
 
       {fingerprint && (
         <Pressable accessibilityRole="button" onPress={tryFingerprint} style={styles.fingerprint}>
@@ -569,6 +570,8 @@ function LockBadge() {
 }
 
 /** A message line under the input with a fixed height, so the layout doesn't jump. */
+const checking = (kind: LockKind | null | undefined) => (kind === 'pin' ? 'Checking your PIN…' : kind === 'pattern' ? 'Checking your pattern…' : kind === 'password' ? 'Checking your password…' : 'Checking…');
+
 function Message({ text }: { text: string | null }) {
   const { colors } = useTheme();
   return (
@@ -741,7 +744,7 @@ export function AppLockPrompt({ kind, onPassed, autoFingerprint = true }: { kind
           setAttempt((a) => a + 1);
         }}
       />
-      {busy ? <ActivityIndicator color={colors.accentText} style={{ height: 22 }} /> : <Message text={message} />}
+      {busy ? <Loading row kind="lock" text={checking(kind)} style={{ minHeight: 22 }} /> : <Message text={message} />}
       {fingerprint && (
         <Pressable accessibilityRole="button" onPress={tryFingerprint} style={styles.fingerprint}>
           <Icon name="fingerprint" size={22} color={colors.accentText} />

@@ -5,12 +5,13 @@ import { Directory, File, FileMode, Paths } from 'expo-file-system';
 import { ImageManipulator, SaveFormat, type ImageRef } from 'expo-image-manipulator';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { ActivityIndicator, Modal, ScrollView, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { Modal, ScrollView, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { GestureDetector, GestureHandlerRootView, usePanGesture, usePinchGesture, useSimultaneousGestures } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { showDialog } from './Dialog';
 import { Icon, type IconName } from './Icon';
+import { Loading } from './Loading';
 import type { PickedPhoto } from './MemoryEditor';
 import { Pressable } from './Pressable';
 import { Text } from './ui';
@@ -395,7 +396,7 @@ function EditorBody({
           />
         )}
         {(!loaded || saving || (tab !== 'crop' && !filterBase)) && !failed && (
-          <ActivityIndicator color="#fff" size="large" style={StyleSheet.absoluteFill} />
+          <Loading kind="photo" color="#fff" text={saving ? 'Saving your photo…' : loaded ? 'Getting it ready…' : 'Opening your photo…'} style={StyleSheet.absoluteFill} />
         )}
         {failed && <Text style={[styles.white, { textAlign: 'center', paddingHorizontal: space.xl }]}>{failed}</Text>}
       </View>

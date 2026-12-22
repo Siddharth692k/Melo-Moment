@@ -3,10 +3,11 @@ import * as DocumentPicker from 'expo-document-picker';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, FlatList, RefreshControl, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { AppState, FlatList, RefreshControl, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { showDialog } from '@/components/Dialog';
 import { Icon } from '@/components/Icon';
+import { Loading } from '@/components/Loading';
 import { memoryTitle } from '@/components/MemoryTile';
 import { Pressable } from '@/components/Pressable';
 import { NewTag, SCAN_WIDTH, ScanButton } from '@/components/ScanButton';
@@ -221,7 +222,7 @@ export default function Import() {
         {CAN_SEARCH_PHONE ? (
           <PrimaryButton label="Find my memories" disabled={!!busy} onPress={() => void openPhoneAccess().catch((e) => toastFailed('Couldn’t open Android’s settings', e))} />
         ) : (
-          <PrimaryButton label="Choose files" busy={!!busy} onPress={() => void pickFiles()} />
+          <PrimaryButton label="Choose files" loader="photo" busy={!!busy} onPress={() => void pickFiles()} />
         )}
         {CAN_SEARCH_PHONE && <Link label="Choose files instead" disabled={!!busy} onPress={() => void pickFiles()} />}
         {process.env.EXPO_OS === 'android' && (
@@ -237,10 +238,7 @@ export default function Import() {
   } else if (!found) {
     body = (
       <View style={styles.message}>
-        <ActivityIndicator size="large" color={colors.primary} />
-        <Text muted accessibilityLiveRegion="polite">
-          Looking for memories on this phone…
-        </Text>
+        <Loading kind="search" text="Looking for memories on this phone…" />
       </View>
     );
   } else {

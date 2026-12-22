@@ -1,24 +1,35 @@
 import { radius, space, type, fonts } from '@melo/design';
 import type { ReactNode } from 'react';
-import { ActivityIndicator, StyleSheet, Text as RNText, View, type StyleProp, type TextProps, type ViewStyle } from 'react-native';
+import { StyleSheet, Text as RNText, View, type GestureResponderEvent, type StyleProp, type TextProps, type ViewStyle } from 'react-native';
 import { Pressable } from '@/components/Pressable';
+import { tap } from '@/lib/feedback';
 import { useTheme, type Palette } from '@/theme/theme';
 import { Icon, type IconName } from './Icon';
+import { Loader, type LoaderKind } from './Loader';
 
 type Variant = keyof typeof type;
 
-/** Text in the brand type scale, coloured by the theme. */
+/** Text in the brand type scale, coloured by the theme. With onPress it's a link, and taps feel and sound like a button's. */
 export function Text({
   variant = 'body',
   muted,
   color,
   style,
+  onPress,
   ...rest
 }: TextProps & { variant?: Variant; muted?: boolean; color?: string }) {
   const { colors } = useTheme();
   return (
     <RNText
       {...rest}
+      onPress={
+        onPress
+          ? (e: GestureResponderEvent) => {
+              tap();
+              onPress(e);
+            }
+          : undefined
+      }
       style={[type[variant], { color: color ?? (muted ? colors.textMuted : colors.text) }, style]}
       maxFontSizeMultiplier={1.6}
     />
@@ -31,6 +42,7 @@ export function PrimaryButton({
   onPress,
   disabled,
   busy,
+  loader = 'sound',
   icon,
   variant = 'primary',
 }: {
@@ -38,6 +50,8 @@ export function PrimaryButton({
   onPress(): void;
   disabled?: boolean;
   busy?: boolean;
+  /** The moving icon shown while busy. */
+  loader?: LoaderKind;
   icon?: IconName;
   /** secondary: the quieter choice next to a primary button (outlined, no fill colour). */
   variant?: 'primary' | 'secondary';
@@ -53,7 +67,7 @@ export function PrimaryButton({
       accessibilityState={{ disabled: !!inactive, busy: !!busy }}
       disabled={inactive}
       onPress={onPress}
-      style={({ pressed }) => [styles.primaryWrap, { opacity: inactive ? 0.45 : pressed ? 0.85 : 1 }]}
+      style={({ pressed }) => [styles.primaryWrap, { opacity: busy ? 0.8 : disabled ? 0.45 : pressed ? 0.85 : 1 }]}
     >
       <View
         style={[
@@ -63,7 +77,7 @@ export function PrimaryButton({
         ]}
       >
         {busy ? (
-          <ActivityIndicator color={ink} />
+          <Loader kind={loader} color={ink} />
         ) : (
           <>
             {icon && <Icon name={icon} size={20} color={ink} />}

@@ -4,7 +4,7 @@ import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useNavigation, usePreventRemove } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
 import { Pressable } from '@/components/Pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { showDialog } from './Dialog';
@@ -12,6 +12,7 @@ import { ClipPicker, VoiceClipPicker } from './ClipPicker';
 import { CoverSheet, pickCoverPicture } from './CoverSheet';
 import { CollectionPicker } from './CollectionPicker';
 import { Icon } from './Icon';
+import { Loader } from './Loader';
 import { LocationSheet } from './LocationSheet';
 import { MusicPicker } from './MusicPicker';
 import { PhotoEditor } from './PhotoEditor';
@@ -550,7 +551,7 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
             onPress={addPhotos}
             style={[styles.thumb, styles.addThumb, { backgroundColor: colors.surface, borderColor: colors.border }]}
           >
-            {picking ? <ActivityIndicator color={colors.accentText} /> : <Icon name="plus" size={22} color={colors.accentText} />}
+            {picking ? <Loader kind="photo" color={colors.accentText} /> : <Icon name="plus" size={22} color={colors.accentText} />}
           </Pressable>
         )}
       </ScrollView>

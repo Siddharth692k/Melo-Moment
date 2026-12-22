@@ -1,11 +1,13 @@
 import { space } from '@melo/design';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppearancePage, BackupPage, SecurityPage, SoundPage, StoragePage } from '@/components/settings/Sections';
 import { SlideshowPage } from '@/components/settings/SlideshowPage';
 import { UpdatesPage } from '@/components/settings/UpdatesPage';
+import { SCAN_WIDTH, ScanButton } from '@/components/ScanButton';
 import { IconButton, Text } from '@/components/ui';
+import { refreshUpdates, useRefreshing } from '@/lib/updates';
 import { readable } from '@/theme/layout';
 import { useTheme } from '@/theme/theme';
 
@@ -26,14 +28,21 @@ export default function SettingsSection() {
   const insets = useSafeAreaInsets();
   const page = PAGES[section] ?? PAGES.appearance;
   const Page = page.Page;
+  const updates = page === PAGES.updates;
+  const refreshing = useRefreshing();
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       <View style={[styles.header, { paddingTop: insets.top + space.sm }]}>
-        <IconButton icon="back" label="Back" onPress={() => router.back()} />
+        <View style={{ width: SCAN_WIDTH }}>
+          <IconButton icon="back" label="Back" onPress={() => router.back()} />
+        </View>
         <Text variant="title">{page.title}</Text>
-        <View style={{ width: 48 }} />
+        {updates ? <ScanButton text="Refresh" loader="update" scanning={refreshing} label="Check for updates" onPress={() => void refreshUpdates()} /> : <View style={{ width: SCAN_WIDTH }} />}
       </View>
-      <ScrollView contentContainerStyle={[readable, { padding: space.lg, gap: space.xl, paddingBottom: insets.bottom + space.xxl }]}>
+      <ScrollView
+        refreshControl={updates ? <RefreshControl refreshing={false} onRefresh={() => void refreshUpdates()} colors={[colors.primary]} progressBackgroundColor={colors.surface} /> : undefined}
+        contentContainerStyle={[readable, { padding: space.lg, gap: space.xl, paddingBottom: insets.bottom + space.xxl }]}
+      >
         <Page />
       </ScrollView>
     </View>
