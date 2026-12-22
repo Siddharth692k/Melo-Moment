@@ -2,7 +2,7 @@
 
 > **Deferred by the owner (21 Dec 2026), do later:** W3 (LinkedIn post), P1 (QR sharing between nearby phones), P2 (sync across platforms), L1–L3 (shared collections and links).
 
-Collected from user feedback, 17 December 2026. Latest release: **v0.8.0** (22 Dec 2026).
+Collected from user feedback, 17 December 2026. Latest release: **v0.8.1** (22 Dec 2026).
 
 Legend: **Free** = no running cost. **Paid** = needs a server, storage or accounts.
 
@@ -47,7 +47,7 @@ Legend: **Free** = no running cost. **Paid** = needs a server, storage or accoun
 | F17 | Import list | **Built 22 Dec 2026, confirmed on the phone:** Settings › Import memories shows the memories and backups found on the phone (`lib/phone-files.ts`, `app/settings/import.tsx`). Uses `MANAGE_EXTERNAL_STORAGE`, asked for only there; Google Play allows it only for some kinds of apps, so remove it (the file picker stays) before a Play release. |
 | F18 | Slideshow speed | **Built 22 Dec 2026, confirmed on the phone:** Settings › Slideshow, 2 to 15 seconds per photo when a collection plays with its song. |
 | F19 | Scan again in lists | **Built 22 Dec 2026, confirmed on the phone:** Import memories and Choose audio list again when the user comes back to the app, with Scan, or by pulling down; new items come first, marked New. |
-| F20 | Moving loading icons | **Built 22 Dec 2026, confirmed on the phone (after v0.8.0, not yet released):** sound bars, record, photo, magnifier, pin, lock and arrow instead of spinning circles, still when animations are off. `components/Loader.tsx` (icon), `Loading.tsx` (icon and words). With it: Refresh in Settings › Updates, and click feedback on text links (`Text` in `ui.tsx`). |
+| F20 | Moving loading icons | **Built 22 Dec 2026, confirmed on the phone (in v0.8.1):** sound bars, record, photo, magnifier, pin, lock and arrow instead of spinning circles, still when animations are off. `components/Loader.tsx` (icon), `Loading.tsx` (icon and words). With it: Refresh in Settings › Updates, and click feedback on text links (`Text` in `ui.tsx`). |
 | D1 | Android developer verification | Global rollout starts January 2027, spreading over several months. Unregistered apps need Android's advanced flow. Free limited account: up to 20 devices. The owner has to register. |
 
 ## Website and outreach: now, free

@@ -16,7 +16,7 @@ A summary of the project and the conversations that built it, written so a perso
 
 - **Android first.** Windows, iOS and Mac are planned. `apps/desktop` (Tauri) exists for Windows.
 - **Sideload only for now**: signed APKs on GitHub Releases and the website, no Play Store yet.
-- Releases: v0.1.0 (15 Dec 2026), v0.2.0, v0.3.0, v0.4.0 (16 Dec 2026), v0.5.0 (21 Dec 2026), v0.6.0, v0.6.1 (21 Dec 2026), v0.6.2 (22 Dec 2026), v0.7.0, v0.8.0 (22 Dec 2026, latest).
+- Releases: v0.1.0 (15 Dec 2026), v0.2.0, v0.3.0, v0.4.0 (16 Dec 2026), v0.5.0 (21 Dec 2026), v0.6.0, v0.6.1 (21 Dec 2026), v0.6.2 (22 Dec 2026), v0.7.0, v0.8.0, v0.8.1 (22 Dec 2026, latest).
 
 ## Tech stack
 
