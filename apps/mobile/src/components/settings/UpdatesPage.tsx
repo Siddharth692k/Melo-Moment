@@ -80,7 +80,7 @@ export function UpdatesPage() {
         </View>
       )}
 
-      <Group note="Once a day, the app asks the Melo Moment website for the newest version. Nothing about you or your memories is sent, and nothing installs without your OK.">
+      <Group note="While you use it, the app asks the Melo Moment website every 6 hours at most for the newest version. Nothing about you or your memories is sent, and nothing installs without your OK.">
         <ToggleRow
           first
           label="Tell me about new versions"

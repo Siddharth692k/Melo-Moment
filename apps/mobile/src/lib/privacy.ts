@@ -68,8 +68,8 @@ export const PRIVACY: PrivacySection[] = [
   {
     title: 'App updates',
     paragraphs: [
-      'Once a day, the app reads a small file on the Melo Moment website to see whether there is a newer version. If you tap Update, the new version is downloaded from the project’s GitHub releases page and checked before Android installs it.',
-      'Nothing about you, your phone or your memories is sent. Like any website, Cloudflare (which hosts the Melo Moment website) and GitHub can see your phone’s internet address when it connects. You can turn the daily check off in Settings › Updates.',
+      'While you use the app, at most every 6 hours, it reads a small file on the Melo Moment website to see whether there is a newer version. If you tap Update, the new version is downloaded from the project’s GitHub releases page and checked before Android installs it.',
+      'Nothing about you, your phone or your memories is sent. Like any website, Cloudflare (which hosts the Melo Moment website) and GitHub can see your phone’s internet address when it connects. You can turn this check off in Settings › Updates.',
     ],
   },
   {

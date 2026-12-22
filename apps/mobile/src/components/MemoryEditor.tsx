@@ -221,10 +221,12 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
   const mix = useMixPlayer(tracks.length ? tracks : null, tracks.map((t) => t.uri).join('|'));
   // A song or voice note you just placed plays at once (the player is new, so wait until it's ready).
   const autoPlay = useRef(false);
+  /** Counts placed sounds: choosing the same song again keeps the same player, and should play too. */
+  const [placed, setPlaced] = useState(0);
   useEffect(() => {
-    // The microphone would pick the song up, so nothing plays while recording, not even a
-    // song that finishes loading meanwhile.
-    if (sheet === 'recorder') {
+    // The song picker plays previews of its own, and the microphone would pick the song up. So
+    // the memory is silent while these are open, even if its song finishes loading meanwhile.
+    if (sheet === 'music' || sheet === 'recordings' || sheet === 'recorder') {
       autoPlay.current = false;
       mix.player?.pause();
       return;
@@ -233,7 +235,7 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
       autoPlay.current = false;
       mix.player.play();
     }
-  }, [mix.state.ready, mix.player, sheet]);
+  }, [mix.state.ready, mix.player, sheet, placed]);
   // Leaving with unsaved changes asks first (Back, the close button, the back gesture).
   // After "Discard": the leave action waits here until the guard is off, then runs.
   const [leaving, setLeaving] = useState<Parameters<typeof navigation.dispatch>[0] | null>(null);
@@ -429,6 +431,7 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
       });
       setVoice((v) => (v ? { ...v, startAtMs: Math.min(v.startAtMs, Math.max(0, durationMs - 1000)) } : v));
       autoPlay.current = true;
+      setPlaced((n) => n + 1);
     }
   }
 
@@ -436,6 +439,7 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
     mix.player?.pause();
     setSheet(null);
     autoPlay.current = true;
+    setPlaced((n) => n + 1);
     setVoice({
       recording: r,
       trimStartMs: 0,

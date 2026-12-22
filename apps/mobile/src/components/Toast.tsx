@@ -86,6 +86,8 @@ export function useToastLift(px: number): void {
 
 /** A flick this fast (points per second) closes it. */
 const FLICK = 500;
+/** Downwards, slower is enough. */
+const FLICK_DOWN = 250;
 /** How far it slides when swiped down, fading out on the way. */
 const DOWN = 120;
 
@@ -154,13 +156,20 @@ function ToastCard({ toast }: { toast: Toast }) {
       scheduleOnRN(setHeld, true);
     },
     onUpdate: (e) => {
-      if (axis.get() === 0) axis.set(e.translationY > Math.abs(e.translationX) ? 2 : 1);
+      // The distances start again from 0 when the swipe is recognised, so the first ones say
+      // nothing about its direction: wait for a real movement before choosing.
+      if (axis.get() === 0 && Math.hypot(e.translationX, e.translationY) > 4) {
+        axis.set(Math.abs(e.translationY) > Math.abs(e.translationX) ? 2 : 1);
+      }
       if (axis.get() === 1) x.set(e.translationX);
-      else y.set(Math.max(0, e.translationY));
+      else if (axis.get() === 2) y.set(Math.max(0, e.translationY));
     },
     onDeactivate: (e) => {
-      if (axis.get() === 2) {
-        if (e.translationY > 32 || (e.velocityY > FLICK && e.translationY > 0)) {
+      // A very quick flick can end before a direction was chosen: its speed tells.
+      const down = axis.get() === 2 || (axis.get() === 0 && e.velocityY > Math.abs(e.velocityX));
+      if (down) {
+        // Little is asked for, as there's little room between the toast and the edge of the screen.
+        if (e.translationY > 20 || e.velocityY > FLICK_DOWN) {
           y.set(
             withTiming(DOWN, { duration: 180, easing: Easing.out(Easing.quad) }, (done) => {
               if (done) scheduleOnRN(close, id);
@@ -171,10 +180,10 @@ function ToastCard({ toast }: { toast: Toast }) {
         }
         return;
       }
-      const flick = Math.abs(e.velocityX) > FLICK && Math.sign(e.velocityX) === Math.sign(e.translationX);
+      const flick = Math.abs(e.velocityX) > FLICK && (e.translationX === 0 || Math.sign(e.velocityX) === Math.sign(e.translationX));
       if (flick || Math.abs(e.translationX) > width * 0.25) {
         x.set(
-          withTiming(Math.sign(e.translationX) * width, { duration: 180, easing: Easing.out(Easing.quad) }, (done) => {
+          withTiming(Math.sign(e.translationX || e.velocityX) * width, { duration: 180, easing: Easing.out(Easing.quad) }, (done) => {
             if (done) scheduleOnRN(close, id);
           }),
         );

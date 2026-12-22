@@ -1,4 +1,4 @@
-// Updates inside the app (Android, installed from an APK). Once a day the app reads one small
+// Updates inside the app (Android, installed from an APK). Every 6 hours at most, the app reads one small
 // file on the website (version.json). If it names a newer version, the app offers it; the APK
 // comes from the project's GitHub releases, is checked against the file's SHA-256, and goes to
 // Android's own installer, which also refuses anything not signed with the same key.
@@ -17,9 +17,10 @@ import { loadSettings } from './settings';
 import { privateDir } from './storage-paths';
 
 const FEED = 'https://melo-moment.pages.dev/version.json';
-const DAY = 24 * 60 * 60_000;
+const HOUR = 60 * 60_000;
+const CHECK_EVERY = 6 * HOUR;
 /** After "Later", the same version isn't offered again for this long. */
-const LATER = 3 * DAY;
+const LATER = 3 * 24 * HOUR;
 const MIME = 'application/vnd.android.package-archive';
 
 /** A test build (EXPO_PUBLIC_UPDATE_TEST=1) counts itself as old, to try the update for real. */
@@ -166,7 +167,7 @@ export async function refreshUpdates(): Promise<void> {
 }
 
 /**
- * The daily check, and the pop-up when there's a newer version. `stillFree` says whether the
+ * The regular check, and the pop-up when there's a newer version. `stillFree` says whether the
  * home screen is still in front: the check takes a moment, and the pop-up shouldn't interrupt
  * a playing memory, a recording or the lock screen.
  */
@@ -174,7 +175,7 @@ export async function offerUpdate(stillFree: () => boolean): Promise<void> {
   const settings = loadSettings();
   if (!CAN_UPDATE || !settings.updateCheck || !settings.tourSeen || offering || percent !== null) return;
   const since = Date.now() - load().checkedAt;
-  if (since < 0 || since > DAY) await checkForUpdate().catch(() => null); // offline: next time
+  if (since < 0 || since > CHECK_EVERY) await checkForUpdate().catch(() => null); // offline: next time
   const { release, later } = load();
   if (!release || offering || percent !== null || !stillFree()) return;
   if (later && later.versionCode === release.versionCode && Date.now() < later.until) return;

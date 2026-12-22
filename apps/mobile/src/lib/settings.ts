@@ -30,7 +30,7 @@ export interface Settings {
   galleryMark: boolean;
   /** The home screen's offer to mark older memories was answered. */
   markOfferSeen: boolean;
-  /** Look for a new version once a day and offer it on the home screen. */
+  /** Look for a new version every few hours and offer it on the home screen. */
   updateCheck: boolean;
   /** Playing a collection with its song: how long each photo shows before the next. */
   slideSeconds: number;
