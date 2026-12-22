@@ -255,7 +255,7 @@ Users download Melo Moment from <https://github.com/Siddharth692k/Melo-Moment/re
 5. Update the website: in `website/index.html`, change the three places marked `RELEASE`
    (version and download link) and the size, then deploy it (§6b).
 
-Released so far: **v0.1.0** (15 Dec 2026), `MeloMoment_15122026.apk`; **v0.2.0** (16 Dec 2026), `MeloMoment_16122026.apk`; **v0.3.0** (16 Dec 2026), `MeloMoment_16122026_v0.3.0.apk`; **v0.4.0** (16 Dec 2026), `MeloMoment_16122026_v0.4.0.apk`; **v0.5.0** (21 Dec 2026), `MeloMoment_21122026_v0.5.0.apk`; **v0.6.0** (21 Dec 2026), `MeloMoment_21122026_v0.6.0.apk`; **v0.6.1** (21 Dec 2026), `MeloMoment_21122026_v0.6.1.apk`; **v0.6.2** (22 Dec 2026), `MeloMoment_22122026_v0.6.2.apk`.
+Released so far: **v0.1.0** (15 Dec 2026), `MeloMoment_15122026.apk`; **v0.2.0** (16 Dec 2026), `MeloMoment_16122026.apk`; **v0.3.0** (16 Dec 2026), `MeloMoment_16122026_v0.3.0.apk`; **v0.4.0** (16 Dec 2026), `MeloMoment_16122026_v0.4.0.apk`; **v0.5.0** (21 Dec 2026), `MeloMoment_21122026_v0.5.0.apk`; **v0.6.0** (21 Dec 2026), `MeloMoment_21122026_v0.6.0.apk`; **v0.6.1** (21 Dec 2026), `MeloMoment_21122026_v0.6.1.apk`; **v0.6.2** (22 Dec 2026), `MeloMoment_22122026_v0.6.2.apk`; **v0.7.0** (22 Dec 2026), `MeloMoment_22122026_v0.7.0.apk`.
 
 ## 6a. Google Drive backup: one-time Google Cloud setup
 

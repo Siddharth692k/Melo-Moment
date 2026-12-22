@@ -52,6 +52,7 @@ Add the song that belongs to a moment, or record a voice, and every time you ope
 - Locks for memories or whole collections (PIN, pattern, password or fingerprint), and an app lock
 - Share a memory as a video (MP4) that plays anywhere, or as one file that keeps its song
 - Google Drive backup, and a single backup file you can keep anywhere
+- Finds the memories and backups saved on your phone, ready to import
 - Vibration and a tap sound on taps, each with its own level (or off)
 - On this day, favourites, light and dark mode, phones and tablets
 
