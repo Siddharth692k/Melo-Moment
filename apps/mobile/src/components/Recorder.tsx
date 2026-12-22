@@ -8,10 +8,11 @@ import {
   useAudioRecorder,
   useAudioRecorderState,
 } from 'expo-audio';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Linking, Modal, Platform, StyleSheet, View } from 'react-native';
 import { Pressable } from '@/components/Pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { holdFocus, releaseFocus } from '@/lib/audio-focus';
 import { formatDuration } from '@/lib/format';
 import { addRecording, type Recording } from '@/lib/recordings';
 import { useTheme } from '@/theme/theme';
@@ -20,6 +21,17 @@ import { IconButton, PrimaryButton, Text } from './ui';
 
 const MAX_MS = 5 * 60_000;
 const BARS = 28;
+const QUIET = 0.04;
+const nothing = () => {};
+
+/** The loudness of the whole recording in BARS slices, so listening back shows all of it. */
+function overview(all: number[]): number[] {
+  return Array.from({ length: BARS }, (_, i) => {
+    const from = Math.floor((i / BARS) * all.length);
+    const to = Math.max(from + 1, Math.floor(((i + 1) / BARS) * all.length));
+    return Math.max(QUIET, ...all.slice(from, to));
+  });
+}
 
 interface Props {
   visible: boolean;
@@ -44,7 +56,9 @@ function RecorderBody({ onClose, onDone }: Props) {
   const [permission, setPermission] = useState<'asking' | 'granted' | 'denied'>('asking');
   const [take, setTake] = useState<{ uri: string; durationMs: number } | null>(null);
   const [levels, setLevels] = useState<number[]>([]);
-  const preview = useAudioPlayer(take?.uri ?? null);
+  /** Every level of this recording; `levels` holds only the bars on screen. */
+  const allLevels = useRef<number[]>([]);
+  const preview = useAudioPlayer(take?.uri ?? null, { updateInterval: 80 });
   const previewStatus = useAudioPlayerStatus(preview);
 
   // Ask for the microphone and switch the audio session to recording.
@@ -62,6 +76,7 @@ function RecorderBody({ onClose, onDone }: Props) {
     })();
     return () => {
       alive = false;
+      releaseFocus(nothing);
       setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
     };
   }, []);
@@ -74,7 +89,8 @@ function RecorderBody({ onClose, onDone }: Props) {
       const m = recorder.getStatus().metering;
       if (m === undefined) return;
       // dB (about -60 quiet … 0 loud) → 0..1
-      const level = Math.max(0.04, Math.min(1, (m + 60) / 60));
+      const level = Math.max(QUIET, Math.min(1, (m + 60) / 60));
+      allLevels.current.push(level);
       setLevels((l) => [...l.slice(-(BARS - 1)), level]);
     }, 90);
     return () => clearInterval(id);
@@ -88,8 +104,12 @@ function RecorderBody({ onClose, onDone }: Props) {
   }, [elapsed, recording]);
 
   async function start() {
+    if (take) preview.pause();
     setTake(null);
     setLevels([]);
+    allLevels.current = [];
+    // Pauses music from other apps too, so only your voice is recorded.
+    holdFocus(nothing);
     await recorder.prepareToRecordAsync();
     recorder.record();
   }
@@ -97,6 +117,7 @@ function RecorderBody({ onClose, onDone }: Props) {
   async function stop() {
     const ms = state.durationMillis;
     await recorder.stop();
+    setLevels(overview(allLevels.current));
     if (recorder.uri) setTake({ uri: recorder.uri, durationMs: Math.max(ms, 1) });
   }
 
@@ -113,6 +134,10 @@ function RecorderBody({ onClose, onDone }: Props) {
       preview.play();
     }
   }
+
+  // Listening back fills the bars with colour up to where it's playing.
+  const total = previewStatus.duration || (take ? take.durationMs / 1000 : 0);
+  const heard = take && total > 0 ? (previewStatus.didJustFinish ? 1 : previewStatus.currentTime / total) : 0;
 
   return (
     <View style={[styles.fill, { backgroundColor: colors.background, paddingBottom: insets.bottom + space.xl }]}>
@@ -140,8 +165,9 @@ function RecorderBody({ onClose, onDone }: Props) {
 
           <View style={styles.bars} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
             {Array.from({ length: BARS }, (_, i) => {
-              const l = levels[levels.length - BARS + i] ?? 0.04;
-              return <View key={i} style={[styles.bar, { height: 8 + l * 64, backgroundColor: recording ? colors.voice : colors.border }]} />;
+              const l = levels[levels.length - BARS + i] ?? QUIET;
+              const on = recording || (take !== null && heard > 0 && i / BARS < heard);
+              return <View key={i} style={[styles.bar, { height: 8 + l * 64, backgroundColor: on ? colors.voice : colors.border }]} />;
             })}
           </View>
 

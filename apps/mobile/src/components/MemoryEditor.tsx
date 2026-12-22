@@ -4,7 +4,6 @@ import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useNavigation, usePreventRemove } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
 import { Pressable } from '@/components/Pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -15,6 +14,7 @@ import { Icon } from './Icon';
 import { LocationSheet } from './LocationSheet';
 import { MusicPicker } from './MusicPicker';
 import { PhotoEditor } from './PhotoEditor';
+import { PhotoStrip } from './PhotoStrip';
 import { PhotoViewer } from './PhotoViewer';
 import { Recorder } from './Recorder';
 import { Slider } from './Slider';
@@ -187,7 +187,6 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
   const [caption, setCaption] = useState(initial.caption);
   const [location, setLocation] = useState(initial.location ?? '');
   const [title, setTitle] = useState(initial.title ?? '');
-  const [aspect, setAspect] = useState(1);
   const [initialSig] = useState(() => signature(initial));
   const [busy, setBusy] = useState<'audio' | 'save' | null>(null);
   /** The gallery is opening, or the chosen photos are being copied in. */
@@ -211,28 +210,18 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
   // A song or voice note you just placed plays at once (the player is new, so wait until it's ready).
   const autoPlay = useRef(false);
   useEffect(() => {
+    // The microphone would pick the song up, so nothing plays while recording, not even a
+    // song that finishes loading meanwhile.
+    if (sheet === 'recorder') {
+      autoPlay.current = false;
+      mix.player?.pause();
+      return;
+    }
     if (autoPlay.current && mix.state.ready && mix.player) {
       autoPlay.current = false;
       mix.player.play();
     }
-  }, [mix.state.ready, mix.player]);
-  // Swiping the big photo left or right shows the next or previous one.
-  const swipeX = useRef(0);
-  const swipePhotos = usePanGesture({
-    runOnJS: true,
-    activeOffsetX: [-20, 20],
-    failOffsetY: [-15, 15],
-    onUpdate: (e) => {
-      swipeX.current = e.translationX;
-    },
-    onDeactivate: () => {
-      const dx = swipeX.current;
-      swipeX.current = 0;
-      if (Math.abs(dx) < 50) return;
-      setCurrent((c) => Math.min(photos.length - 1, Math.max(0, c + (dx < 0 ? 1 : -1))));
-    },
-  });
-
+  }, [mix.state.ready, mix.player, sheet]);
   // Leaving with unsaved changes asks first (Back, the close button, the back gesture).
   // After "Discard": the leave action waits here until the guard is off, then runs.
   const [leaving, setLeaving] = useState<Parameters<typeof navigation.dispatch>[0] | null>(null);
@@ -777,26 +766,17 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
         {/* The photo stays here, whole and the same size, on every step; only the panel below changes. */}
         <View style={[styles.stage, readable, { height: screen.height * 0.4 }]}>
           {shown ? (
-            <GestureDetector gesture={swipePhotos}>
-              <View collapsable={false} style={styles.stageInner}>
-                <Pressable
-                  accessibilityRole="imagebutton"
-                  accessibilityLabel={photos.length > 1 ? 'Chosen photo. View full screen; swipe for the others' : 'Chosen photo. View full screen'}
-                  onPress={() => setViewing(true)}
-                  style={styles.stageInner}
-                >
-                  <Image source={{ uri: shown.uri }} style={styles.stageImage} contentFit="contain" transition={150} />
-                  {photos.length > 1 && (
-                    <View style={[styles.counter, { backgroundColor: '#0008' }]}>
-                      <Text variant="caption" style={{ color: '#fff' }}>
-                        {current === 0 ? 'Cover · ' : ''}
-                        {current + 1} / {photos.length}
-                      </Text>
-                    </View>
-                  )}
-                </Pressable>
-              </View>
-            </GestureDetector>
+            <>
+              <PhotoStrip uris={photos.map((p) => p.uri)} index={Math.min(current, photos.length - 1)} onIndex={setCurrent} onPress={() => setViewing(true)} radius={radius.photo} />
+              {photos.length > 1 && (
+                <View pointerEvents="none" style={[styles.counter, { backgroundColor: '#0008' }]}>
+                  <Text variant="caption" style={{ color: '#fff' }}>
+                    {current === 0 ? 'Cover · ' : ''}
+                    {current + 1} / {photos.length}
+                  </Text>
+                </View>
+              )}
+            </>
           ) : (
             <Pressable
               accessibilityRole="button"
@@ -812,7 +792,7 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
             </Pressable>
           )}
         </View>
-        {shown && <PhotoViewer uri={shown.uri} visible={viewing} onClose={() => setViewing(false)} />}
+        {shown && <PhotoViewer uris={photos.map((p) => p.uri)} index={Math.min(current, photos.length - 1)} onIndex={setCurrent} visible={viewing} onClose={() => setViewing(false)} />}
 
         <ScrollView
           ref={scrollRef}
@@ -869,34 +849,18 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
       >
         {shown ? (
           <View style={{ gap: space.sm }}>
-            <GestureDetector gesture={swipePhotos}>
-              <View collapsable={false}>
-            <Pressable
-              accessibilityRole="imagebutton"
-              accessibilityLabel={photos.length > 1 ? 'Chosen photo. View full screen; swipe for the others' : 'Chosen photo. View full screen'}
-              onPress={() => setViewing(true)}
-            >
-              <Image
-                source={{ uri: shown.uri }}
-                // Never taller than about half the screen (tablets in landscape).
-                style={{ width: '100%', aspectRatio: Math.min(Math.max(aspect, 0.66), 1.8), maxHeight: screen.height * 0.55, borderRadius: radius.photo }}
-                contentFit="cover"
-                transition={150}
-                // The real shape, also for photos that came from a saved memory.
-                onLoad={(e) => e.source.width > 0 && setAspect(e.source.width / e.source.height)}
-              />
+            <View style={{ height: screen.height * 0.4 }}>
+              <PhotoStrip uris={photos.map((p) => p.uri)} index={Math.min(current, photos.length - 1)} onIndex={setCurrent} onPress={() => setViewing(true)} radius={radius.photo} />
               {photos.length > 1 && (
-                <View style={[styles.counter, { backgroundColor: '#0008' }]}>
+                <View pointerEvents="none" style={[styles.counter, { backgroundColor: '#0008' }]}>
                   <Text variant="caption" style={{ color: '#fff' }}>
                     {current === 0 ? 'Cover · ' : ''}
                     {current + 1} / {photos.length}
                   </Text>
                 </View>
               )}
-            </Pressable>
-              </View>
-            </GestureDetector>
-            <PhotoViewer uri={shown.uri} visible={viewing} onClose={() => setViewing(false)} />
+            </View>
+            <PhotoViewer uris={photos.map((p) => p.uri)} index={Math.min(current, photos.length - 1)} onIndex={setCurrent} visible={viewing} onClose={() => setViewing(false)} />
 
             {photoTools}
           </View>
@@ -996,7 +960,6 @@ const styles = StyleSheet.create({
   // Shrinks only when the keyboard needs the room.
   stage: { flexShrink: 1, minHeight: 0, paddingHorizontal: space.lg, width: '100%', alignSelf: 'center' },
   stageInner: { flex: 1, width: '100%' },
-  stageImage: { width: '100%', height: '100%', borderRadius: radius.photo },
   stageEmpty: { alignItems: 'center', justifyContent: 'center', gap: space.xs, borderRadius: radius.photo, borderWidth: StyleSheet.hairlineWidth, borderStyle: 'dashed' },
   panel: { flex: 1, minHeight: 160 },
   footer: { gap: space.sm, paddingHorizontal: space.lg, paddingTop: space.sm, width: '100%', alignSelf: 'center' },
