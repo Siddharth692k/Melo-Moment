@@ -3,6 +3,7 @@
 // the original moves; the list lives in collection-songs.json next to it.
 import type { TrackCredit } from '@melo/core';
 import * as DocumentPicker from 'expo-document-picker';
+import { onePicker } from './one-picker';
 import { Directory, File, Paths } from 'expo-file-system';
 import { Platform } from 'react-native';
 import { openAudio, titleFromFileName } from './audio';
@@ -128,8 +129,8 @@ export async function songFromFreeMusic(folder: string, t: FreeTrack): Promise<C
 
 /** The system file picker; null when cancelled. */
 export async function songFromFiles(folder: string): Promise<CollectionSong | null> {
-  const result = await DocumentPicker.getDocumentAsync({ type: 'audio/*', copyToCacheDirectory: true });
-  const a = result.canceled ? undefined : result.assets[0];
+  const result = await onePicker(() => DocumentPicker.getDocumentAsync({ type: 'audio/*', copyToCacheDirectory: true }));
+  const a = !result || result.canceled ? undefined : result.assets[0];
   if (!a) return null;
   return keep(folder, a.uri, a.name, a.mimeType ?? null, titleFromFileName(a.name));
 }

@@ -1,6 +1,7 @@
 import { setHand, useHand } from '@/lib/hand';
 import { radius, space } from '@melo/design';
 import * as DocumentPicker from 'expo-document-picker';
+import { onePicker } from '@/lib/one-picker';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Pressable } from '@/components/Pressable';
@@ -273,8 +274,8 @@ export function BackupPage() {
   }
 
   async function onRestore() {
-    const picked = await DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true });
-    if (picked.canceled || !picked.assets[0]) return;
+    const picked = await onePicker(() => DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true }));
+    if (!picked || picked.canceled || !picked.assets[0]) return;
     setBusy('restore');
     try {
       const r = await restoreEverything(picked.assets[0].uri, undefined, (count) =>

@@ -5,7 +5,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { router, useNavigation, usePreventRemove } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
-import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
 import { Pressable } from '@/components/Pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { showDialog } from './Dialog';
@@ -24,6 +24,7 @@ import { formatDuration } from '@/lib/format';
 import { MAX_PHOTOS, type NewTrack } from '@/lib/library';
 import { refreshLibrary } from '@/lib/library-store';
 import { useMixPlayer, type MixTrack } from '@/lib/mix-player';
+import { onePicker } from '@/lib/one-picker';
 import { listRecordings, type Recording } from '@/lib/recordings';
 import { readable } from '@/theme/layout';
 import { useTheme } from '@/theme/theme';
@@ -157,6 +158,18 @@ function signature(e: EditorInitial): string {
   return JSON.stringify([e.photo?.uri ?? null, (e.morePhotos ?? []).map((p) => p.uri), e.song, e.voice && { ...e.voice, recording: e.voice.recording.id }, e.caption.trim(), (e.location ?? '').trim(), (e.title ?? '').trim(), e.folder]);
 }
 
+const openGallery = (room: number) =>
+  ImagePicker.launchImageLibraryAsync({
+    mediaTypes: ['images'],
+    quality: 1,
+    exif: false,
+    allowsMultipleSelection: true,
+    orderedSelection: true,
+    selectionLimit: room,
+    // iOS: ask for a JPEG-compatible version of HEIC photos.
+    preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
+  });
+
 /** The memory editor, used for new memories and for editing saved ones. */
 export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) {
   const { colors } = useTheme();
@@ -177,6 +190,8 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
   const [aspect, setAspect] = useState(1);
   const [initialSig] = useState(() => signature(initial));
   const [busy, setBusy] = useState<'audio' | 'save' | null>(null);
+  /** The gallery is opening, or the chosen photos are being copied in. */
+  const [picking, setPicking] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [viewing, setViewing] = useState(false);
@@ -271,22 +286,21 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
       showDialog('That’s the most photos', `A memory can hold up to ${MAX_PHOTOS} photos.`);
       return;
     }
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      quality: 1,
-      exif: false,
-      allowsMultipleSelection: true,
-      orderedSelection: true,
-      selectionLimit: room,
-      // iOS: ask for a JPEG-compatible version of HEIC photos.
-      preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
-    });
-    if (result.canceled || result.assets.length === 0) return;
-    const picked = result.assets
-      .slice(0, room)
-      .map((a) => ({ uri: a.uri, mimeType: a.mimeType, width: a.width, height: a.height, name: a.fileName ?? 'Photo' }));
-    setCurrent(photos.length === 0 ? 0 : photos.length);
-    setPhotos((list) => [...list, ...picked].slice(0, MAX_PHOTOS));
+    if (picking) return;
+    setPicking(true);
+    try {
+      const result = await onePicker(() => openGallery(room));
+      if (!result || result.canceled || result.assets.length === 0) return;
+      const picked = result.assets
+        .slice(0, room)
+        .map((a) => ({ uri: a.uri, mimeType: a.mimeType, width: a.width, height: a.height, name: a.fileName ?? 'Photo' }));
+      setCurrent(photos.length);
+      setPhotos((list) => [...list, ...picked].slice(0, MAX_PHOTOS));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setPicking(false);
+    }
   }
 
   function removePhoto(i: number) {
@@ -364,8 +378,8 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
   /** "Browse files instead": the system file picker, for songs outside the music library. */
   async function browseSongFile() {
     setSheet(null);
-    const result = await DocumentPicker.getDocumentAsync({ type: 'audio/*', copyToCacheDirectory: true });
-    if (result.canceled || !result.assets[0]) return;
+    const result = await onePicker(() => DocumentPicker.getDocumentAsync({ type: 'audio/*', copyToCacheDirectory: true }));
+    if (!result || result.canceled || !result.assets[0]) return;
     const a = result.assets[0];
     setBusy('audio');
     try {
@@ -505,10 +519,11 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Add photos"
+            accessibilityState={{ busy: picking }}
             onPress={addPhotos}
             style={[styles.thumb, styles.addThumb, { backgroundColor: colors.surface, borderColor: colors.border }]}
           >
-            <Icon name="plus" size={22} color={colors.accentText} />
+            {picking ? <ActivityIndicator color={colors.accentText} /> : <Icon name="plus" size={22} color={colors.accentText} />}
           </Pressable>
         )}
       </ScrollView>

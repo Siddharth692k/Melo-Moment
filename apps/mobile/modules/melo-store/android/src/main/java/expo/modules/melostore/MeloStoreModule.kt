@@ -289,7 +289,9 @@ class MeloStoreModule : Module() {
     // nothing, so the memory plays mixed over the call. Losing focus (a call starts, another
     // app plays) sends onAudioFocusLost so the memory pauses.
     // The loudness of a song in `buckets` slices (0..1, the loudest slice is 1), for the
-    // clip picker's waveform. Decodes the audio on this thread; the first 12 minutes at most.
+    // clip picker's waveform. Decoding takes seconds, so it runs on its own thread: the default
+    // queue is one thread shared by every module, and the gallery couldn't open until it was done.
+    // The first 12 minutes at most.
     AsyncFunction("waveform") { uri: String, buckets: Int ->
       val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
       val extractor = android.media.MediaExtractor()
@@ -363,7 +365,7 @@ class MeloStoreModule : Module() {
         codec?.release()
         extractor.release()
       }
-    }
+    }.runOnQueue(appContext.backgroundCoroutineScope)
 
     Function("holdAudioFocus") {
       val audio = audioManager() ?: return@Function false
