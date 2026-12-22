@@ -1,16 +1,26 @@
 {
-  "version": "0.8.1",
-  "versionCode": 11,
+  "version": "0.8.2",
+  "versionCode": 12,
   "date": "2026-12-22",
-  "url": "https://github.com/Siddharth692k/Melo-Moment/releases/download/v0.8.1/MeloMoment_22122026_v0.8.1.apk",
-  "size": 27674201,
-  "sha256": "98c8f2c6fe4708b3946a4fe3cc08c588b4313fb2c13aa596029331559a4df51f",
+  "url": "https://github.com/Siddharth692k/Melo-Moment/releases/download/v0.8.2/MeloMoment_22122026_v0.8.2.apk",
+  "size": 27674937,
+  "sha256": "34dd0d5d53889f685cba1199d1b0f804e3be9bbf1e2093a17369695f5b22fb3b",
   "notes": [
-    "Moving icons while something loads",
-    "Refresh in Settings › Updates",
-    "Swipe messages down to close them, and links click like buttons"
+    "Only one song plays at a time when you choose a song",
+    "Swiping a message down now always closes it",
+    "Looks for new versions every 6 hours at most"
   ],
   "earlier": [
+    {
+      "version": "0.8.1",
+      "versionCode": 11,
+      "date": "2026-12-22",
+      "notes": [
+        "Moving icons while something loads",
+        "Refresh in Settings › Updates",
+        "Swipe messages down to close them, and links click like buttons"
+      ]
+    },
     {
       "version": "0.8.0",
       "versionCode": 10,
