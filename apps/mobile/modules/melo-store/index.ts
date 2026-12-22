@@ -81,6 +81,10 @@ interface MeloStoreNative {
   openAllFilesSettings?(): Promise<void>;
   /** Memories and backups outside the library folder (all files access needed). */
   findMeloFiles?(): Promise<MeloFile[]>;
+  /** Whether the user already allowed this app to install apps (Android 8+; true before that). */
+  canInstallApks?(): boolean;
+  /** Hands a downloaded APK to Android's installer, which asks the user. */
+  installApk?(contentUri: string, mime: string): Promise<void>;
   /** Native PBKDF2-HMAC-SHA256 (much faster than JavaScript). */
   pbkdf2Sha256?(secret: Uint8Array, salt: Uint8Array, iterations: number, length: number): Promise<Uint8Array>;
 }

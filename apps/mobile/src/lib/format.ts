@@ -28,3 +28,12 @@ export function formatBytes(n: number): string {
   }
   return `${v >= 10 ? Math.round(v) : v.toFixed(1)} ${units[i]}`;
 }
+
+/** "today", "yesterday", or "22 Dec 2026". */
+export function formatDay(d: Date): string {
+  const start = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const days = Math.round((start(new Date()) - start(d)) / 86_400_000);
+  if (days === 0) return 'today';
+  if (days === 1) return 'yesterday';
+  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+}

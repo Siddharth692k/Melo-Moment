@@ -3,12 +3,13 @@ import * as DocumentPicker from 'expo-document-picker';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, FlatList, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, AppState, FlatList, RefreshControl, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { showDialog } from '@/components/Dialog';
 import { Icon } from '@/components/Icon';
 import { memoryTitle } from '@/components/MemoryTile';
 import { Pressable } from '@/components/Pressable';
+import { NewTag, SCAN_WIDTH, ScanButton } from '@/components/ScanButton';
 import { toastDone, toastFailed, useToastLift } from '@/components/Toast';
 import { IconButton, PrimaryButton, Text } from '@/components/ui';
 import { formatBytes, formatMemoryDate } from '@/lib/format';
@@ -30,6 +31,12 @@ const FEW_BACKUPS = 2;
 
 const memoriesText = (n: number) => `${n} ${n === 1 ? 'memory' : 'memories'}`;
 
+/** "2 new memories and 1 new backup found" */
+function newText(memories: number, backups: number): string {
+  const parts = [memories > 0 ? `${memories} new ${memories === 1 ? 'memory' : 'memories'}` : '', backups > 0 ? `${backups} new ${backups === 1 ? 'backup' : 'backups'}` : ''];
+  return `${parts.filter(Boolean).join(' and ')} found`;
+}
+
 /** Settings › Import memories: the memories and backups found on this phone, ready to add. */
 export default function Import() {
   const { colors } = useTheme();
@@ -42,31 +49,64 @@ export default function Import() {
   /** What it is doing now; null when idle. */
   const [busy, setBusy] = useState<string | null>(null);
   const [allBackups, setAllBackups] = useState(false);
-  const searching = useRef(false);
+  /** Found by a later scan than the first: shown at the top, marked New. */
+  const [fresh, setFresh] = useState<ReadonlySet<string>>(new Set());
+  /** A scan the user asked for is running. */
+  const [scanning, setScanning] = useState(false);
+  const searching = useRef<Promise<void> | null>(null);
+  /** Everything the scans so far have shown (memory ids and backup files); null before the first. */
+  const known = useRef<Set<string> | null>(null);
+  const working = useRef(false);
 
-  const search = useCallback((): Promise<void> => {
-    if (searching.current) return Promise.resolve();
-    searching.current = true;
-    return searchPhone()
-      .then(setFound, (e) => {
-        setFound({ memories: [], backups: [], already: 0 });
-        toastFailed('Couldn’t search this phone', e);
-      })
+  /** `tell`: say what's new; 'always' also says when there's nothing. */
+  const search = useCallback((tell?: 'new' | 'always'): Promise<void> => {
+    if (searching.current) return searching.current;
+    const job = searchPhone()
+      .then(
+        (f) => {
+          const before = known.current;
+          const memories = before ? f.memories.filter((x) => !before.has(x.memory.id)) : [];
+          const backups = before ? f.backups.filter((x) => !before.has(x.uri)) : [];
+          known.current = new Set([...(before ?? []), ...f.memories.map((x) => x.memory.id), ...f.backups.map((x) => x.uri)]);
+          if (memories.length > 0) setFresh((s) => new Set([...s, ...memories.map((x) => x.memory.id)]));
+          setFound(f);
+          if (tell && memories.length + backups.length > 0) toastDone(newText(memories.length, backups.length));
+          else if (tell === 'always') toastDone('Nothing new found');
+        },
+        (e) => {
+          setFound((f) => f ?? { memories: [], backups: [], already: 0 });
+          toastFailed('Couldn’t search this phone', e);
+        },
+      )
       .finally(() => {
-        searching.current = false;
+        searching.current = null;
       });
+    searching.current = job;
+    return job;
   }, []);
 
-  // Search on opening, and when coming back from Android's switch.
+  // Search on opening, and again each time the user comes back to the app: from Android's
+  // switch, or from another app where they may have just saved a memory.
   useEffect(() => {
     if (access) void search();
   }, [access, search]);
   useEffect(() => {
     const sub = AppState.addEventListener('change', (s) => {
-      if (s === 'active') setAccess(hasPhoneAccess());
+      if (s !== 'active') return;
+      const allowed = hasPhoneAccess();
+      setAccess(allowed);
+      if (allowed && known.current && !working.current) void search('new');
     });
     return () => sub.remove();
-  }, []);
+  }, [search]);
+
+  async function scan() {
+    if (busy || scanning) return;
+    setScanning(true);
+    await searching.current; // one that began before the tap may have missed the newest file
+    await search('always');
+    setScanning(false);
+  }
 
   const chosen = found?.memories.filter((f) => !off.has(f.memory.id)) ?? [];
   const barHeight = insets.bottom + space.md * 2 + 56;
@@ -76,6 +116,7 @@ export default function Import() {
   /** Runs one job at a time, then looks again so the list is right. */
   async function run(text: string, job: () => Promise<void>) {
     if (busy) return;
+    working.current = true;
     setBusy(text);
     try {
       await job();
@@ -83,7 +124,9 @@ export default function Import() {
       showDialog('Couldn’t import', e instanceof Error ? e.message : String(e));
     } finally {
       await refreshLibrary();
+      await searching.current; // began before the job ended: out of date
       if (hasPhoneAccess()) await search();
+      working.current = false;
       setBusy(null);
     }
   }
@@ -151,22 +194,11 @@ export default function Import() {
       return next;
     });
 
-  const link = (label: string, onPress: () => void) => (
-    <Text
-      variant="label"
-      color={busy ? colors.textMuted : colors.accentText}
-      accessibilityRole="button"
-      accessibilityState={{ disabled: !!busy }}
-      style={styles.link}
-      onPress={busy ? undefined : onPress}
-    >
-      {label}
-    </Text>
-  );
-
   const columns = gridColumns(width) + 1;
   const tile = Math.floor((width - SIDE * 2 - GAP * (columns - 1)) / columns);
   const backups = found?.backups ?? [];
+  const isNew = (f: FoundMemory) => fresh.has(f.memory.id);
+  const listed = found ? [...found.memories.filter(isNew), ...found.memories.filter((f) => !isNew(f))] : [];
 
   let body: React.ReactNode;
   if (!access) {
@@ -191,8 +223,10 @@ export default function Import() {
         ) : (
           <PrimaryButton label="Choose files" busy={!!busy} onPress={() => void pickFiles()} />
         )}
-        {CAN_SEARCH_PHONE && link('Choose files instead', () => void pickFiles())}
-        {process.env.EXPO_OS === 'android' && link('Bring back memories from before reinstalling', () => void run('Looking…', () => recoverWithDialogs(showDialog, refreshLibrary)))}
+        {CAN_SEARCH_PHONE && <Link label="Choose files instead" disabled={!!busy} onPress={() => void pickFiles()} />}
+        {process.env.EXPO_OS === 'android' && (
+          <Link label="Bring back memories from before reinstalling" disabled={!!busy} onPress={() => void run('Looking…', () => recoverWithDialogs(showDialog, refreshLibrary))} />
+        )}
         {busy && (
           <Text variant="caption" muted accessibilityLiveRegion="polite">
             {busy}
@@ -213,7 +247,8 @@ export default function Import() {
     const nothing = found.memories.length === 0;
     body = (
       <FlatList
-        data={found.memories}
+        data={listed}
+        refreshControl={<RefreshControl refreshing={false} onRefresh={() => void scan()} colors={[colors.primary]} progressBackgroundColor={colors.surface} />}
         key={columns}
         numColumns={columns}
         keyExtractor={(f) => f.memory.id}
@@ -230,7 +265,7 @@ export default function Import() {
                     <BackupRow key={b.uri} backup={b} first={i === 0} disabled={!!busy} onRestore={() => void restore(b)} />
                   ))}
                 </View>
-                {!allBackups && backups.length > FEW_BACKUPS && link(`Show all ${backups.length}`, () => setAllBackups(true))}
+                {!allBackups && backups.length > FEW_BACKUPS && <Link label={`Show all ${backups.length}`} disabled={!!busy} onPress={() => setAllBackups(true)} />}
               </View>
             )}
             {nothing ? (
@@ -239,7 +274,7 @@ export default function Import() {
                 <Text muted>
                   {found.already > 0
                     ? `The ${memoriesText(found.already)} on this phone ${found.already === 1 ? 'is' : 'are'} already in Melo Moment.`
-                    : 'Save a memory someone sent you to this phone, and it shows up here.'}
+                    : 'Save a memory someone sent you to this phone, then come back or tap Scan.'}
                 </Text>
               </View>
             ) : (
@@ -248,9 +283,11 @@ export default function Import() {
                   <Text variant="title" style={{ flex: 1 }}>
                     Memories
                   </Text>
-                  {link(chosen.length === found.memories.length ? 'Select none' : 'Select all', () =>
-                    setOff(chosen.length === found.memories.length ? new Set(found.memories.map((f) => f.memory.id)) : new Set()),
-                  )}
+                  <Link
+                    label={chosen.length === found.memories.length ? 'Select none' : 'Select all'}
+                    disabled={!!busy}
+                    onPress={() => setOff(chosen.length === found.memories.length ? new Set(found.memories.map((f) => f.memory.id)) : new Set())}
+                  />
                 </View>
                 <Text variant="caption" muted>
                   Tap one to leave it out.{found.already > 0 ? ` ${found.already} more already in Melo Moment.` : ''}
@@ -264,7 +301,7 @@ export default function Import() {
             <Text variant="caption" muted>
               Not here? It may be in Google Drive or another app.
             </Text>
-            {link('Choose files instead', () => void pickFiles())}
+            <Link label="Choose files instead" disabled={!!busy} onPress={() => void pickFiles()} />
             {!showBar && busy && (
               <Text variant="caption" muted accessibilityLiveRegion="polite">
                 {busy}
@@ -272,7 +309,7 @@ export default function Import() {
             )}
           </View>
         }
-        renderItem={({ item }) => <FoundTile found={item} size={tile} on={!off.has(item.memory.id)} disabled={!!busy} onPress={() => toggle(item.memory.id)} />}
+        renderItem={({ item }) => <FoundTile found={item} size={tile} on={!off.has(item.memory.id)} isNew={isNew(item)} disabled={!!busy} onPress={() => toggle(item.memory.id)} />}
       />
     );
   }
@@ -280,9 +317,11 @@ export default function Import() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       <View style={[styles.header, { paddingTop: insets.top + space.sm }]}>
-        <IconButton icon="back" label="Back" onPress={() => router.back()} />
+        <View style={{ width: SCAN_WIDTH }}>
+          <IconButton icon="back" label="Back" onPress={() => router.back()} />
+        </View>
         <Text variant="title">Import memories</Text>
-        <View style={{ width: 48 }} />
+        {access && found ? <ScanButton scanning={scanning} disabled={!!busy} label="Scan for new memories" onPress={() => void scan()} /> : <View style={{ width: SCAN_WIDTH }} />}
       </View>
       <View style={{ flex: 1 }}>{body}</View>
       {showBar && (
@@ -300,8 +339,25 @@ export default function Import() {
   );
 }
 
+/** A text button. */
+function Link({ label, disabled, onPress }: { label: string; disabled: boolean; onPress(): void }) {
+  const { colors } = useTheme();
+  return (
+    <Text
+      variant="label"
+      color={disabled ? colors.textMuted : colors.accentText}
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      style={styles.link}
+      onPress={disabled ? undefined : onPress}
+    >
+      {label}
+    </Text>
+  );
+}
+
 /** One memory found: its cover, title and date, and whether it will be imported. */
-function FoundTile({ found, size, on, disabled, onPress }: { found: FoundMemory; size: number; on: boolean; disabled: boolean; onPress(): void }) {
+function FoundTile({ found, size, on, isNew, disabled, onPress }: { found: FoundMemory; size: number; on: boolean; isNew: boolean; disabled: boolean; onPress(): void }) {
   const { colors } = useTheme();
   const m = found.memory;
   const title = memoryTitle(m);
@@ -310,7 +366,7 @@ function FoundTile({ found, size, on, disabled, onPress }: { found: FoundMemory;
     <Pressable
       accessibilityRole="checkbox"
       accessibilityState={{ checked: on, disabled }}
-      accessibilityLabel={title === date ? date : `${title}, ${date}`}
+      accessibilityLabel={`${isNew ? 'New. ' : ''}${title === date ? date : `${title}, ${date}`}`}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => ({ width: size, gap: 2, opacity: pressed ? 0.8 : 1 })}
@@ -325,6 +381,11 @@ function FoundTile({ found, size, on, disabled, onPress }: { found: FoundMemory;
         <View style={[styles.tick, on ? { backgroundColor: colors.primary, borderColor: colors.primary } : { backgroundColor: '#0006', borderColor: '#FFFFFF' }]}>
           {on && <Icon name="check" size={16} color={colors.onPrimary} />}
         </View>
+        {isNew && (
+          <View style={styles.isNew}>
+            <NewTag />
+          </View>
+        )}
       </View>
       <Text variant="caption" numberOfLines={1}>
         {title}
@@ -379,6 +440,7 @@ const styles = StyleSheet.create({
   group: { borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
   backup: { alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.md },
   restore: { minHeight: 44, justifyContent: 'center', paddingHorizontal: space.lg, borderRadius: radius.pill, borderWidth: 1 },
+  isNew: { position: 'absolute', top: space.xs, left: space.xs },
   tick: { position: 'absolute', top: space.xs, right: space.xs, width: 26, height: 26, borderRadius: 13, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   bar: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: space.md, paddingHorizontal: space.lg, borderTopWidth: StyleSheet.hairlineWidth },
 });

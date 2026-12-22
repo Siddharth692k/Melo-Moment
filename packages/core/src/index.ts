@@ -10,3 +10,4 @@ export * from './vault/backup';
 export { createWebCryptoAdapter } from './vault/webcrypto';
 export * from './exif/exif';
 export * from './memories/memories';
+export * from './updates/updates';

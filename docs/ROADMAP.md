@@ -41,10 +41,12 @@ Legend: **Free** = no running cost. **Paid** = needs a server, storage or accoun
 
 | # | Feature | Notes |
 |---|---|---|
-| F14 | Update pop-up in the app | Read a small `version.json` on the website (not the GitHub API: 60 requests an hour per IP address). Pop-up with what's new, download the release APK, check its SHA-256, open Android's installer. Needs `REQUEST_INSTALL_PACKAGES` and a line in the privacy policy. |
+| F14 | Update pop-up in the app | **Built 22 Dec 2026, confirmed on the phone:** `lib/updates.ts`, `components/UpdateHost.tsx`, Settings › Updates (how many versions behind, and what each added). Reads `website/version.json` once a day, offers a newer version on the home screen, downloads the release APK, checks its SHA-256, opens Android's installer. Uses `REQUEST_INSTALL_PACKAGES`; Google Play doesn't allow apps to update themselves, so remove the permission and the feature before a Play release. |
 | F15 | Tell memories from originals in the gallery | **Mark built 22 Dec 2026:** automatic, one tap for older memories, one switch in Appearance. Still proposed: a private safety copy so a memory deleted in the gallery can be restored; an offer to remove the original after saving. |
 | F16 | Short messages (toasts) at the bottom | **Built 22 Dec 2026, confirmed on the phone:** says when an action worked or failed; closes by itself, with the cross or with a swipe to either side. `components/Toast.tsx`. |
 | F17 | Import list | **Built 22 Dec 2026, confirmed on the phone:** Settings › Import memories shows the memories and backups found on the phone (`lib/phone-files.ts`, `app/settings/import.tsx`). Uses `MANAGE_EXTERNAL_STORAGE`, asked for only there; Google Play allows it only for some kinds of apps, so remove it (the file picker stays) before a Play release. |
+| F18 | Slideshow speed | **Built 22 Dec 2026, confirmed on the phone:** Settings › Slideshow, 2 to 15 seconds per photo when a collection plays with its song. |
+| F19 | Scan again in lists | **Built 22 Dec 2026, confirmed on the phone:** Import memories and Choose audio list again when the user comes back to the app, with Scan, or by pulling down; new items come first, marked New. |
 | D1 | Android developer verification | Global rollout starts January 2027, spreading over several months. Unregistered apps need Android's advanced flow. Free limited account: up to 20 devices. The owner has to register. |
 
 ## Website and outreach: now, free

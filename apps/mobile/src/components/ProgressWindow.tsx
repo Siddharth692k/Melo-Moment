@@ -1,0 +1,38 @@
+import { radius, space } from '@melo/design';
+import { Modal, StyleSheet, View } from 'react-native';
+import { useTheme } from '@/theme/theme';
+import { Pressable } from './Pressable';
+import { Text } from './ui';
+
+/** A window for something that takes a moment and can be cancelled: a video, an update. */
+export function ProgressWindow({ title, percent, waiting, onCancel }: { title: string; percent: number; /** Shown until there's a percentage. */ waiting: string; onCancel(): void }) {
+  const { colors } = useTheme();
+  return (
+    <Modal visible transparent animationType="fade" onRequestClose={onCancel}>
+      <View style={styles.backdrop}>
+        <View style={[styles.card, { backgroundColor: colors.surfaceRaised }]} accessibilityViewIsModal>
+          <Text variant="title">{title}</Text>
+          <Text muted>{percent > 0 ? `${percent}%` : waiting}</Text>
+          <View
+            style={[styles.track, { backgroundColor: colors.border }]}
+            accessibilityRole="progressbar"
+            accessibilityValue={{ min: 0, max: 100, now: percent }}
+          >
+            <View style={[styles.fill, { width: `${Math.max(2, percent)}%`, backgroundColor: colors.primary }]} />
+          </View>
+          <Pressable accessibilityRole="button" onPress={onCancel} hitSlop={6} style={styles.cancel}>
+            <Text muted>Cancel</Text>
+          </Pressable>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  backdrop: { flex: 1, backgroundColor: '#0000008C', justifyContent: 'center', padding: space.xl },
+  card: { borderRadius: radius.sheet - 6, paddingHorizontal: space.xl, paddingTop: space.xl, paddingBottom: space.md, gap: space.md, elevation: 12 },
+  cancel: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  track: { height: 6, borderRadius: 3, overflow: 'hidden' },
+  fill: { height: 6, borderRadius: 3 },
+});

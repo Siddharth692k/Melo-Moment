@@ -11,6 +11,8 @@ Produces `dist/MeloMoment-<version>-<versionCode>.aab`, signed with the **upload
 1. **Bump `android.versionCode`** in `apps/mobile/app.json`. Play rejects a versionCode it has seen before. Bump `version` (shown to users, e.g. `0.2.0`) when the release has user-visible changes.
 2. Make sure tests and checks pass: `npm test`, `npm run typecheck`, `npm run lint --workspace @melo/mobile`.
 
+3. Take out what Google Play doesn't allow (kept for the APK from GitHub): `REQUEST_INSTALL_PACKAGES` with the in-app updates (`lib/updates.ts`, Settings › Updates; Play updates the app itself), and `MANAGE_EXTERNAL_STORAGE` with the import search (`lib/phone-files.ts`; the file picker stays). Update the privacy policy to match.
+
 ## Build
 From the repo root, in a normal terminal (not a sandboxed shell, where Gradle fails with "Unable to establish loopback connection"):
 ```powershell

@@ -253,7 +253,18 @@ Users download Melo Moment from <https://github.com/Siddharth692k/Melo-Moment/re
    ```
 
 5. Update the website: in `website/index.html`, change the three places marked `RELEASE`
-   (version and download link) and the size, then deploy it (§6b).
+   (version and download link) and the size. Then write the file the app's update pop-up reads,
+   with the exact APK from step 4 and 1 to 6 short lines about what's new:
+   ```powershell
+   node scripts/make-version-json.mjs dist\MeloMoment_DDMMYYYY_vX.Y.Z.apk "First new thing" "Second new thing"
+   ```
+   Deploy the website last (§6b): phones offer the update as soon as `version.json` is live.
+
+   To try the pop-up before a release, build a test app that counts itself as old. It offers the
+   newest published version (never publish this build):
+   ```powershell
+   $env:EXPO_PUBLIC_UPDATE_TEST='1'; npm run build:apk; Remove-Item Env:EXPO_PUBLIC_UPDATE_TEST
+   ```
 
 Released so far: **v0.1.0** (15 Dec 2026), `MeloMoment_15122026.apk`; **v0.2.0** (16 Dec 2026), `MeloMoment_16122026.apk`; **v0.3.0** (16 Dec 2026), `MeloMoment_16122026_v0.3.0.apk`; **v0.4.0** (16 Dec 2026), `MeloMoment_16122026_v0.4.0.apk`; **v0.5.0** (21 Dec 2026), `MeloMoment_21122026_v0.5.0.apk`; **v0.6.0** (21 Dec 2026), `MeloMoment_21122026_v0.6.0.apk`; **v0.6.1** (21 Dec 2026), `MeloMoment_21122026_v0.6.1.apk`; **v0.6.2** (22 Dec 2026), `MeloMoment_22122026_v0.6.2.apk`; **v0.7.0** (22 Dec 2026), `MeloMoment_22122026_v0.7.0.apk`.
 

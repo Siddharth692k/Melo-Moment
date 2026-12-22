@@ -12,6 +12,7 @@ import { AnimatedSplash } from '@/components/AnimatedSplash';
 import { DialogHost } from '@/components/Dialog';
 import { ToastHost } from '@/components/Toast';
 import { VideoProgressHost } from '@/components/ShareMemory';
+import { UpdateHost } from '@/components/UpdateHost';
 import { noteActivity, idleMs } from '@/lib/activity';
 import { hasOpenLocks, refreshLibrary, relockAll } from '@/lib/library-store';
 import { AppLockGate } from '@/components/AppLockGate';
@@ -131,6 +132,7 @@ function App() {
         </Stack>
         <ToastHost />
         <VideoProgressHost />
+        <UpdateHost ready={splashDone} />
         <DialogHost />
         <AppLockGate />
         {!splashDone && <AnimatedSplash scheme={scheme} onDone={() => setSplashDone(true)} />}

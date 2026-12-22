@@ -605,6 +605,28 @@ class MeloStoreModule : Module() {
       Unit
     }.runOnQueue(expo.modules.kotlin.functions.Queues.MAIN)
 
+    Function("canInstallApks") {
+      val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
+      Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls()
+    }
+
+    /**
+     * Opens Android's installer for a downloaded update. Android asks the user, asks once for
+     * "install unknown apps", and refuses an APK signed with another key.
+     */
+    AsyncFunction("installApk") { contentUri: String, mime: String ->
+      try {
+        appContext.throwingActivity.startActivity(
+          Intent(Intent.ACTION_VIEW)
+            .setDataAndType(Uri.parse(contentUri), mime)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        )
+      } catch (e: ActivityNotFoundException) {
+        throw MeloStoreException("This phone has no app installer.")
+      }
+      Unit
+    }.runOnQueue(expo.modules.kotlin.functions.Queues.MAIN)
+
     /** Memories and backups anywhere in shared storage outside the library folder. Only reads. */
     AsyncFunction("findMeloFiles") {
       if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || !Environment.isExternalStorageManager()) {

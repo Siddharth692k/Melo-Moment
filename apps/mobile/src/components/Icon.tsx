@@ -35,7 +35,8 @@ export type IconName =
   | 'dropper'
   | 'pin'
   | 'muted'
-  | 'alert';
+  | 'alert'
+  | 'download';
 
 interface Props {
   name: IconName;
@@ -51,6 +52,7 @@ export function Icon({ name, size = 24, color }: Props) {
       {name === 'plus' && <Path d="M12 5v14M5 12h14" {...stroke} />}
       {name === 'back' && <Path d="M15 5l-7 7 7 7" {...stroke} />}
       {name === 'close' && <Path d="M6 6l12 12M18 6L6 18" {...stroke} />}
+      {name === 'download' && <Path d="M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 19.5h14" {...stroke} />}
       {name === 'alert' && <Path d="M12 5v8.5M12 18.5v.01" {...stroke} strokeWidth={2.6} />}
       {name === 'check' && <Path d="M5 12.5l4.5 4.5L19 7.5" {...stroke} />}
       {name === 'play' && <Path d="M8 5.5v13l10.5-6.5z" fill={color} stroke={color} strokeWidth={1.5} strokeLinejoin="round" />}

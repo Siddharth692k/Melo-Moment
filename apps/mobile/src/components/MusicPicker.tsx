@@ -1,9 +1,10 @@
 import { fonts, radius, space, type as typeScale } from '@melo/design';
-import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, Modal, PermissionsAndroid, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, AppState, FlatList, Modal, PermissionsAndroid, Platform, RefreshControl, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Pressable } from '@/components/Pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from './Icon';
+import { NewTag, SCAN_WIDTH, ScanButton } from './ScanButton';
 import { IconButton, PrimaryButton, Text } from './ui';
 import { formatDuration } from '@/lib/format';
 import { SOURCES, SUGGESTIONS, creditLine, type FreeTrack } from '@/lib/free-music';
@@ -41,12 +42,22 @@ function shortDate(ms: number): string {
   return ms > 0 ? new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
 }
 
+const audioPermission = () =>
+  Number(Platform.Version) >= 33 ? ('android.permission.READ_MEDIA_AUDIO' as never) : PermissionsAndroid.PERMISSIONS.READ_EXTERNAL_STORAGE;
+
 /** Asks for permission to see the phone's audio. */
 async function askAudioAccess(): Promise<boolean> {
   if (Platform.OS !== 'android') return false;
-  const api = typeof Platform.Version === 'number' ? Platform.Version : Number(Platform.Version);
-  const permission = api >= 33 ? ('android.permission.READ_MEDIA_AUDIO' as never) : PermissionsAndroid.PERMISSIONS.READ_EXTERNAL_STORAGE;
-  return (await PermissionsAndroid.request(permission)) === PermissionsAndroid.RESULTS.GRANTED;
+  return (await PermissionsAndroid.request(audioPermission())) === PermissionsAndroid.RESULTS.GRANTED;
+}
+
+/** Whether it's allowed already, without asking. */
+const hasAudioAccess = async () => Platform.OS === 'android' && (await PermissionsAndroid.check(audioPermission()));
+
+/** "New: 2 in Songs, 1 in WhatsApp" */
+function newText(added: PhoneSong[]): string {
+  const parts = CATEGORIES.map((c) => ({ label: c.label, n: added.filter((s) => s.category === c.key).length })).filter((c) => c.n > 0);
+  return `New: ${parts.map((c) => `${c.n} in ${c.label}`).join(', ')}`;
 }
 
 /** The phone's own audio. "denied" still lets Free music work. */
@@ -79,21 +90,78 @@ export function MusicPicker({
   const { previewing, toggle: preview, stop: stopPreview } = usePreview();
   const { state: free, search, cancel: cancelFree } = useFreeSearch();
 
+  /** Added to the phone since the picker opened: at the top of their tab, marked New. */
+  const [fresh, setFresh] = useState<ReadonlySet<string>>(new Set());
+  /** A scan the user asked for is running. */
+  const [scanning, setScanning] = useState(false);
+  /** What the last scan found; shown here because toasts sit under this sheet. */
+  const [note, setNote] = useState<string | null>(null);
+  /** Which opening of the picker this is; 0 while closed, so late answers are dropped. */
+  const opening = useRef(0);
+  const openings = useRef(0);
+  /** The files listed so far; null before the first list. */
+  const known = useRef<Set<string> | null>(null);
+
+  /** Lists the phone's audio (again). `tell` also says when there's nothing new. */
+  async function scan(tell = false) {
+    const mine = opening.current;
+    if (!mine || !MeloStore?.listAudio) return;
+    if (tell) {
+      setScanning(true);
+      setNote(null);
+    }
+    try {
+      const songs = await MeloStore.listAudio();
+      if (opening.current !== mine) return;
+      const before = known.current;
+      const added = before ? songs.filter((s) => !before.has(s.uri)) : [];
+      known.current = new Set([...(before ?? []), ...songs.map((s) => s.uri)]);
+      setPhone({ kind: 'ready', songs });
+      if (added.length > 0) {
+        setFresh((s) => new Set([...s, ...added.map((a) => a.uri)]));
+        setNote(newText(added));
+      } else if (tell) setNote('Nothing new on this phone');
+    } catch (e) {
+      const message = e instanceof Error ? e.message : String(e);
+      if (opening.current !== mine) return;
+      if (!known.current) setPhone({ kind: 'error', message });
+      else if (tell) setNote(`Couldn’t scan. ${message}`);
+    } finally {
+      if (tell) setScanning(false);
+    }
+  }
+
+  // Back from another app, where they may have just saved a song: list again.
   useEffect(() => {
     if (!visible) return;
-    let cancelled = false;
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'active') void hasAudioAccess().then((ok) => (ok ? scan() : undefined));
+    });
+    return () => sub.remove();
+  }, [visible]);
+
+  useEffect(() => {
+    if (!note) return;
+    const timer = setTimeout(() => setNote(null), 6000);
+    return () => clearTimeout(timer);
+  }, [note]);
+
+  useEffect(() => {
+    if (!visible) return;
+    const mine = ++openings.current;
+    opening.current = mine;
+    known.current = null;
     (async () => {
       if (!MeloStore?.listAudio) return setPhone({ kind: 'error', message: 'Your audio can’t be listed on this device.' });
-      if (!(await askAudioAccess())) return !cancelled && setPhone({ kind: 'denied' });
-      try {
-        const songs = await MeloStore.listAudio();
-        if (!cancelled) setPhone({ kind: 'ready', songs });
-      } catch (e) {
-        if (!cancelled) setPhone({ kind: 'error', message: e instanceof Error ? e.message : String(e) });
-      }
+      const allowed = await askAudioAccess();
+      if (opening.current !== mine) return;
+      setFresh(new Set());
+      setNote(null);
+      if (!allowed) return setPhone({ kind: 'denied' });
+      await scan();
     })();
     return () => {
-      cancelled = true;
+      opening.current = 0;
       stopPreview();
       cancelFree();
     };
@@ -104,10 +172,11 @@ export function MusicPicker({
   /** The phone's tabs that have something in them, each with its files sorted. */
   const groups = useMemo(() => {
     if (phone.kind !== 'ready') return [];
-    return CATEGORIES.map((c) => ({ ...c, items: sortFor(c.key, phone.songs.filter((s) => s.category === c.key)) })).filter(
-      (g) => g.items.length > 0,
-    );
-  }, [phone]);
+    return CATEGORIES.map((c) => {
+      const items = sortFor(c.key, phone.songs.filter((s) => s.category === c.key));
+      return { ...c, items: [...items.filter((s) => fresh.has(s.uri)), ...items.filter((s) => !fresh.has(s.uri))] };
+    }).filter((g) => g.items.length > 0);
+  }, [phone, fresh]);
 
   /** All tabs: the phone's songs first, then Free music, then the rest of the phone's audio. */
   const tabs = useMemo(() => {
@@ -173,11 +242,7 @@ export function MusicPicker({
     setPhone({ kind: 'loading' });
     void (async () => {
       if (!(await askAudioAccess())) return setPhone({ kind: 'denied' });
-      try {
-        setPhone({ kind: 'ready', songs: await MeloStore!.listAudio!() });
-      } catch (e) {
-        setPhone({ kind: 'error', message: e instanceof Error ? e.message : String(e) });
-      }
+      await scan();
     })();
   }
 
@@ -278,7 +343,7 @@ export function MusicPicker({
         />
       );
     if (phone.kind === 'error') return <Message title="Couldn’t list your audio" body={`${phone.message} Use Free music or Browse files.`} />;
-    if (!current) return <Message title="No audio on this phone yet" body="Try Free music, or pick a file." />;
+    if (!current) return <Message title="No audio on this phone yet" body="Save a song or recording to this phone, then come back or tap Scan. Or try Free music." />;
     return (
       <View style={styles.fill}>
         <SearchBox
@@ -289,6 +354,7 @@ export function MusicPicker({
         />
         <FlatList
           data={shown}
+          refreshControl={<RefreshControl refreshing={false} onRefresh={() => void scan(true)} colors={[colors.primary]} progressBackgroundColor={colors.surface} />}
           keyExtractor={(s) => s.uri}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ paddingBottom: space.lg }}
@@ -297,6 +363,7 @@ export function MusicPicker({
             <AudioRow
               title={cleanTitle(item.title)}
               detail={[item.category === 'music' ? item.artist : shortDate(item.addedMs), formatDuration(item.durationMs)].filter(Boolean).join(', ')}
+              isNew={fresh.has(item.uri)}
               playing={previewing === item.uri}
               onPreview={() => preview(item.uri, item.uri, item.durationMs, item.category === 'music')}
               onUse={() => {
@@ -315,9 +382,15 @@ export function MusicPicker({
     <Modal visible={visible} animationType="slide" onRequestClose={close} statusBarTranslucent>
       <View style={[styles.fill, { backgroundColor: colors.background, paddingTop: insets.top }]}>
         <View style={styles.header}>
-          <IconButton icon="close" label="Close" onPress={close} />
+          <View style={{ width: SCAN_WIDTH }}>
+            <IconButton icon="close" label="Close" onPress={close} />
+          </View>
           <Text variant="title">Choose audio</Text>
-          <View style={{ width: 48 }} />
+          {phone.kind === 'ready' && activeKey !== 'free' ? (
+            <ScanButton scanning={scanning} label="Scan for new audio" onPress={() => void scan(true)} />
+          ) : (
+            <View style={{ width: SCAN_WIDTH }} />
+          )}
         </View>
 
         <View style={[readable, styles.fill]}>
@@ -346,6 +419,12 @@ export function MusicPicker({
               );
             })}
           </ScrollView>
+
+          {note && (
+            <Text variant="caption" muted accessibilityLiveRegion="polite" style={{ paddingHorizontal: space.lg, paddingBottom: space.sm }}>
+              {note}
+            </Text>
+          )}
 
           {activeKey === 'free' ? renderFree() : renderPhone()}
 
@@ -386,7 +465,7 @@ function SearchBox({ value, onChange, placeholder, label, onSubmit }: { value: s
   );
 }
 
-function AudioRow({ title, detail, playing, onPreview, onUse }: { title: string; detail: string; playing: boolean; onPreview(): void; onUse(): void }) {
+function AudioRow({ title, detail, isNew, playing, onPreview, onUse }: { title: string; detail: string; isNew?: boolean; playing: boolean; onPreview(): void; onUse(): void }) {
   const { colors } = useTheme();
   return (
     <View style={[styles.row, { borderBottomColor: colors.border }]}>
@@ -400,7 +479,7 @@ function AudioRow({ title, detail, playing, onPreview, onUse }: { title: string;
       </Pressable>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`Use ${title}`}
+        accessibilityLabel={`Use ${title}${isNew ? ', new' : ''}`}
         onPress={onUse}
         style={({ pressed }) => [styles.rowMain, { opacity: pressed ? 0.6 : 1 }]}
       >
@@ -412,6 +491,7 @@ function AudioRow({ title, detail, playing, onPreview, onUse }: { title: string;
             {detail}
           </Text>
         </View>
+        {isNew && <NewTag />}
         <Text variant="label" color={colors.accentText}>
           Use
         </Text>

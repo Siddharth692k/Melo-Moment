@@ -30,7 +30,13 @@ export interface Settings {
   galleryMark: boolean;
   /** The home screen's offer to mark older memories was answered. */
   markOfferSeen: boolean;
+  /** Look for a new version once a day and offer it on the home screen. */
+  updateCheck: boolean;
+  /** Playing a collection with its song: how long each photo shows before the next. */
+  slideSeconds: number;
 }
+
+export const SLIDE_SECONDS = { min: 2, max: 15 };
 
 export type Hand = 'both' | 'right' | 'left';
 
@@ -43,7 +49,7 @@ export type Rotation = 'device' | 'auto' | 'portrait';
 export type AutoLockMinutes = 0 | 1 | 5 | 15;
 export const AUTO_LOCK_CHOICES: AutoLockMinutes[] = [1, 5, 15, 0];
 
-const DEFAULTS: Settings = { appearance: 'system', shareTipSeen: false, autoLockMinutes: 5, tourSeen: false, driveAuto: true, driveWifiOnly: true, biometricUnlock: false, rotation: 'device', vibration: 'low', clickSound: 'off', hand: 'both', galleryMark: true, markOfferSeen: false };
+const DEFAULTS: Settings = { appearance: 'system', shareTipSeen: false, autoLockMinutes: 5, tourSeen: false, driveAuto: true, driveWifiOnly: true, biometricUnlock: false, rotation: 'device', vibration: 'low', clickSound: 'off', hand: 'both', galleryMark: true, markOfferSeen: false, updateCheck: true, slideSeconds: 5 };
 
 function settingsFile(): File {
   return new File(privateDir(), 'settings.json');
@@ -71,6 +77,11 @@ export function loadSettings(): Settings {
       hand: raw.hand === 'right' || raw.hand === 'left' ? raw.hand : 'both',
       galleryMark: raw.galleryMark !== false,
       markOfferSeen: raw.markOfferSeen === true,
+      updateCheck: raw.updateCheck !== false,
+      slideSeconds:
+        typeof raw.slideSeconds === 'number' && raw.slideSeconds >= SLIDE_SECONDS.min && raw.slideSeconds <= SLIDE_SECONDS.max
+          ? raw.slideSeconds
+          : DEFAULTS.slideSeconds,
     };
   } catch {
     return DEFAULTS;

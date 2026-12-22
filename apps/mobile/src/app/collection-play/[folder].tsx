@@ -18,12 +18,11 @@ import { firstPhotoKey, useFirstPhotos } from '@/lib/first-photo';
 import { extractPhoto, photoIds, versionedSource } from '@/lib/library';
 import { useLibrary } from '@/lib/library-store';
 import { listFor } from '@/lib/memory-lists';
+import { loadSettings } from '@/lib/settings';
 import { memoryName } from '@/lib/sorting';
 
 /** How long after a move lands before the page or photo beyond is made. */
 const SETTLE_MS = 250;
-/** How long each photo shows when playing on its own. */
-const SLIDE_MS = 5000;
 /** A flick this fast (points per second) is enough to move on, like Reels. */
 const FLICK = 600;
 
@@ -48,6 +47,8 @@ export default function PlayCollection() {
   const wrap = (n: number) => (count ? ((n % count) + count) % count : 0);
   const at = (s: number) => (count ? memories[wrap(startIndex + s)] : undefined);
   const mi = wrap(startIndex + step);
+  /** How long each photo shows when playing on its own (Settings › Slideshow). */
+  const [slideMs] = useState(() => loadSettings().slideSeconds * 1000);
   const [paused, setPaused] = useState(false);
   const [holding, setHolding] = useState(false);
   const [photos, setPhotos] = useState<Record<string, string[]>>({});
@@ -66,7 +67,11 @@ export default function PlayCollection() {
     let live = true;
     Promise.all(photoIds(m).map((id) => extractPhoto(m, id))).then(
       (uris) => live && setPhotos((p) => ({ ...p, [m.id]: uris })),
-      (e) => console.warn('Could not open the photos', e),
+      (e) => {
+        console.warn('Could not open the photos', e);
+        // The cover alone, so the slideshow still moves on.
+        if (live) setPhotos((p) => ({ ...p, [m.id]: [firstPhoto(m)] }));
+      },
     );
     return () => {
       live = false;
@@ -187,18 +192,20 @@ export default function PlayCollection() {
   const gesture = useCompetingGestures(pan, tap);
 
   // Left alone: the next photo slides in sideways; after the last, the next memory comes up.
+  // Waits for the memory's photos: until they're out of the file it seems to have only one.
+  const opened = !!memoryId && !!photos[memoryId];
   useEffect(() => {
-    if (paused || holding || !memory) return;
+    if (paused || holding || !opened) return;
     const timer = setTimeout(() => {
       if (photoAt < shots.length - 1) {
         dragX.set(withTiming(-W, { duration: 450 }, (done) => done && finishPhoto(1)));
       } else if (count > 1) {
         dragY.set(withTiming(-H, { duration: 500 }, (done) => done && finishMemory(1)));
       }
-    }, SLIDE_MS);
+    }, slideMs);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paused, holding, step, photoAt, shots.length, count, W, H]);
+  }, [paused, holding, opened, step, photoAt, shots.length, count, W, H, slideMs]);
 
   const vStyle = useAnimatedStyle(() => ({ transform: [{ translateY: baseY.get() + dragY.get() }] }));
   const hStyle = useAnimatedStyle(() => ({ transform: [{ translateX: baseX.get() + dragX.get() }] }));

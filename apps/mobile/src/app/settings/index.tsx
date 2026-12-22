@@ -1,5 +1,4 @@
 import { radius, space } from '@melo/design';
-import Constants from 'expo-constants';
 import { SvgXml } from 'react-native-svg';
 import { APP_QR_SVG, APP_URL } from '@/lib/app-qr';
 import { router } from 'expo-router';
@@ -9,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, type IconName } from '@/components/Icon';
 import { IconButton, Text } from '@/components/ui';
 import { IS_SUPPORTED } from '@/lib/library';
+import { APP_VERSION, behindText, CAN_UPDATE, useUpdate } from '@/lib/updates';
 import { readable } from '@/theme/layout';
 import { useTheme } from '@/theme/theme';
 
@@ -23,13 +23,15 @@ interface Row {
 export default function Settings() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const section = (s: 'appearance' | 'sound' | 'security' | 'backup' | 'storage') => () => router.push({ pathname: '/settings/[section]', params: { section: s } });
+  const update = useUpdate();
+  const section = (s: 'appearance' | 'sound' | 'slideshow' | 'security' | 'backup' | 'storage' | 'updates') => () => router.push({ pathname: '/settings/[section]', params: { section: s } });
 
   const main: Row[] = [
     { icon: 'photo', title: 'Appearance', detail: 'Theme, screen rotation', go: section('appearance') },
     { icon: 'sound', title: 'Sound and vibration', detail: 'Vibration and click sounds on taps', go: section('sound') },
     ...(IS_SUPPORTED
       ? ([
+          { icon: 'music', title: 'Slideshow', detail: 'How fast a collection with a song moves on', go: section('slideshow') },
           { icon: 'lock', title: 'Privacy and security', detail: 'App lock, fingerprint, auto-lock', go: section('security') },
           { icon: 'share', title: 'Backup', detail: 'Google Drive, backup file', go: section('backup') },
           { icon: 'folderPlus', title: 'Import memories', detail: 'Memories and backups found on this phone', go: () => router.push('/settings/import') },
@@ -38,6 +40,9 @@ export default function Settings() {
       : []),
   ];
   const help: Row[] = [
+    ...(CAN_UPDATE
+      ? ([{ icon: 'download', title: 'Updates', detail: update ? `${behindText(update)}. Tap to update` : 'Check for a newer version', go: section('updates') }] as Row[])
+      : []),
     { icon: 'play', title: 'How to use', detail: 'Guide and welcome tour', go: () => router.push('/guide') },
     { icon: 'heart', title: 'Privacy policy', detail: 'What the app keeps, and where', go: () => router.push('/privacy') },
   ];
@@ -88,7 +93,7 @@ export default function Settings() {
           </Text>
         </View>
         <Text variant="caption" muted style={{ textAlign: 'center' }}>
-          Melo Moment {Constants.expoConfig?.version ?? ''}
+          Melo Moment {APP_VERSION}
         </Text>
       </ScrollView>
     </View>

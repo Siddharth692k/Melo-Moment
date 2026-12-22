@@ -676,7 +676,7 @@ function DriveSection() {
 }
 
 /** A setting that is on or off. */
-function ToggleRow({
+export function ToggleRow({
   label,
   detail,
   value,
