@@ -266,7 +266,7 @@ Users download Melo Moment from <https://github.com/Siddharth692k/Melo-Moment/re
    $env:EXPO_PUBLIC_UPDATE_TEST='1'; npm run build:apk; Remove-Item Env:EXPO_PUBLIC_UPDATE_TEST
    ```
 
-Released so far: **v0.1.0** (15 Dec 2026), `MeloMoment_15122026.apk`; **v0.2.0** (16 Dec 2026), `MeloMoment_16122026.apk`; **v0.3.0** (16 Dec 2026), `MeloMoment_16122026_v0.3.0.apk`; **v0.4.0** (16 Dec 2026), `MeloMoment_16122026_v0.4.0.apk`; **v0.5.0** (21 Dec 2026), `MeloMoment_21122026_v0.5.0.apk`; **v0.6.0** (21 Dec 2026), `MeloMoment_21122026_v0.6.0.apk`; **v0.6.1** (21 Dec 2026), `MeloMoment_21122026_v0.6.1.apk`; **v0.6.2** (22 Dec 2026), `MeloMoment_22122026_v0.6.2.apk`; **v0.7.0** (22 Dec 2026), `MeloMoment_22122026_v0.7.0.apk`.
+Released so far: **v0.1.0** (15 Dec 2026), `MeloMoment_15122026.apk`; **v0.2.0** (16 Dec 2026), `MeloMoment_16122026.apk`; **v0.3.0** (16 Dec 2026), `MeloMoment_16122026_v0.3.0.apk`; **v0.4.0** (16 Dec 2026), `MeloMoment_16122026_v0.4.0.apk`; **v0.5.0** (21 Dec 2026), `MeloMoment_21122026_v0.5.0.apk`; **v0.6.0** (21 Dec 2026), `MeloMoment_21122026_v0.6.0.apk`; **v0.6.1** (21 Dec 2026), `MeloMoment_21122026_v0.6.1.apk`; **v0.6.2** (22 Dec 2026), `MeloMoment_22122026_v0.6.2.apk`; **v0.7.0** (22 Dec 2026), `MeloMoment_22122026_v0.7.0.apk`; **v0.8.0** (22 Dec 2026), `MeloMoment_22122026_v0.8.0.apk`.
 
 ## 6a. Google Drive backup: one-time Google Cloud setup
 

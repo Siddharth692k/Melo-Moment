@@ -16,7 +16,7 @@ A summary of the project and the conversations that built it, written so a perso
 
 - **Android first.** Windows, iOS and Mac are planned. `apps/desktop` (Tauri) exists for Windows.
 - **Sideload only for now**: signed APKs on GitHub Releases and the website, no Play Store yet.
-- Releases: v0.1.0 (15 Dec 2026), v0.2.0, v0.3.0, v0.4.0 (16 Dec 2026), v0.5.0 (21 Dec 2026), v0.6.0, v0.6.1 (21 Dec 2026), v0.6.2 (22 Dec 2026), v0.7.0 (22 Dec 2026, latest).
+- Releases: v0.1.0 (15 Dec 2026), v0.2.0, v0.3.0, v0.4.0 (16 Dec 2026), v0.5.0 (21 Dec 2026), v0.6.0, v0.6.1 (21 Dec 2026), v0.6.2 (22 Dec 2026), v0.7.0, v0.8.0 (22 Dec 2026, latest).
 
 ## Tech stack
 
@@ -87,7 +87,7 @@ A summary of the project and the conversations that built it, written so a perso
   2. Build and check the APK.
   3. Write notes in `dist/release/notes-X.md` (git-ignored).
   4. Publish with `gh release create`.
-  5. Update the website download links, What's new (`website/updates.html`) and README.
+  5. Update the website download links, What's new (`website/updates.html`) and README, and run `scripts/make-version-json.mjs` (the file the app's update pop-up reads). Deploy the website after the GitHub release.
 - Deploy the website: `npx wrangler@4 pages deploy website --project-name melo-moment --branch main`. Bump the `style.css?v=` value when the CSS changes.
 
 ## Lessons learned

@@ -1,17 +1,27 @@
 {
-  "version": "0.7.0",
-  "versionCode": 9,
+  "version": "0.8.0",
+  "versionCode": 10,
   "date": "2026-12-22",
-  "url": "https://github.com/Siddharth692k/Melo-Moment/releases/download/v0.7.0/MeloMoment_22122026_v0.7.0.apk",
-  "size": 27627689,
-  "sha256": "c4a530844585b4b2788b4d24239715a0689cb6043e5da4de45f8a6b78cde04fc",
+  "url": "https://github.com/Siddharth692k/Melo-Moment/releases/download/v0.8.0/MeloMoment_22122026_v0.8.0.apk",
+  "size": 27662857,
+  "sha256": "9da1c94bf58beb94b9ccfc389a8fbee396da5f0304a7b027ae859205a8f4fb44",
   "notes": [
-    "Choose a memory’s cover from any picture",
-    "Import memories and backups found on your phone",
-    "A small, faint sun marks your memories in the gallery",
-    "Short messages say when something worked or didn’t"
+    "Updates inside the app, with what each version added",
+    "Slideshow speed: 2 to 15 seconds per photo",
+    "New songs and memories appear in lists when you come back, or tap Scan"
   ],
   "earlier": [
+    {
+      "version": "0.7.0",
+      "versionCode": 9,
+      "date": "2026-12-22",
+      "notes": [
+        "Choose a memory’s cover from any picture",
+        "Import memories and backups found on your phone",
+        "A small, faint sun marks your memories in the gallery",
+        "Short messages say when something worked or didn’t"
+      ]
+    },
     {
       "version": "0.6.2",
       "versionCode": 8,
