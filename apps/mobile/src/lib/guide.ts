@@ -33,7 +33,7 @@ export const GUIDE: GuideStep[] = [
       'Choose photos. Pick several to make a slideshow; reorder them or choose the cover.',
       'Add a song that is saved on your phone (MP3, M4A, WAV), and drag the handles to pick the part you want.',
       'Or add a voice note: record one now, or choose one you saved before. With a song, your voice plays on top.',
-      'Write a caption if you like, choose a collection, and tap Save.',
+      'Add a title and a story if you like, choose a collection, and tap Save.',
     ],
   },
   {

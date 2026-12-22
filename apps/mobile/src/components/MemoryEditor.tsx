@@ -688,13 +688,14 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
     </ChoiceRow>
 
     <View style={{ gap: space.sm }}>
-      <Text variant="label">Name</Text>
+      <FieldLabel name="Title" />
       <TextInput
         value={title}
         onChangeText={(t) => setTitle(t.replace(/\n/g, ' '))}
-        placeholder="Give it a name (optional)"
+        placeholder="Goa sunset, Amma’s birthday…"
         placeholderTextColor={colors.textMuted}
-        accessibilityLabel="Memory name"
+        accessibilityLabel="Title, optional"
+        accessibilityHint="Shown under the photo on your home screen"
         maxLength={80}
         returnKeyType="done"
         style={[
@@ -704,17 +705,21 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
           { color: colors.text, backgroundColor: colors.surface, borderColor: colors.border, fontFamily: fonts.regular },
         ]}
       />
+      <Text variant="caption" muted>
+        Shown under the photo on your home screen.
+      </Text>
     </View>
 
     <View style={{ gap: space.sm }}>
-      <Text variant="label">Caption</Text>
+      <FieldLabel name="Story" />
       <TextInput
         value={caption}
         onChangeText={setCaption}
         placeholder="Where was this? Who was there?"
         placeholderTextColor={colors.textMuted}
-        accessibilityLabel="Caption"
-        // Bring the caption box above the keyboard once it has opened.
+        accessibilityLabel="Story, optional"
+        accessibilityHint="Shown when you open the memory"
+        // Bring the story box above the keyboard once it has opened.
         onFocus={() => setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 300)}
         multiline
         maxLength={2200}
@@ -724,6 +729,9 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
           { color: colors.text, backgroundColor: colors.surface, borderColor: colors.border, fontFamily: fonts.regular },
         ]}
       />
+      <Text variant="caption" muted>
+        Shown when you open the memory.
+      </Text>
     </View>
     </>
   );
@@ -884,6 +892,18 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
 
       {sheets}
     </KeyboardAvoidingView>
+  );
+}
+
+/** "Title (optional)" above a text box. */
+function FieldLabel({ name }: { name: string }) {
+  return (
+    <Text variant="label">
+      {name}{' '}
+      <Text variant="caption" muted>
+        (optional)
+      </Text>
+    </Text>
   );
 }
 

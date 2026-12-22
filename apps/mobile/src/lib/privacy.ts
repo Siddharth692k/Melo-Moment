@@ -19,7 +19,7 @@ export const PRIVACY: PrivacySection[] = [
   {
     title: 'What stays on your phone',
     paragraphs: [
-      'Your memories are saved as photos in Pictures › Melo Moment on your phone, with their song, voice note, caption and extra photos inside the file.',
+      'Your memories are saved as photos in Pictures › Melo Moment on your phone, with their song, voice note, title, story and extra photos inside the file.',
       'Settings, favourites, collection details and saved voice recordings are kept in the app’s private storage, which other apps can’t read.',
       'Locked memories are encrypted on your phone. Their keys are protected by your PIN, pattern or password and by your phone’s secure hardware (Android Keystore). Nobody, including the developer, can open them without your PIN or recovery code.',
     ],
@@ -64,7 +64,7 @@ export const PRIVACY: PrivacySection[] = [
   {
     title: 'Sharing',
     paragraphs: [
-      'When you share a memory, the app hands the file to the app you choose (Drive, Gmail, WhatsApp…). The file contains the photo, its sound, its caption and its place name, if you added one. What happens next is up to that app and the people you send it to.',
+      'When you share a memory, the app hands the file to the app you choose (Drive, Gmail, WhatsApp…). The file contains the photo, its sound, its title and story, and its place name, if you added one. What happens next is up to that app and the people you send it to.',
     ],
   },
   {

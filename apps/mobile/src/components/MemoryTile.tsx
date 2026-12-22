@@ -5,13 +5,14 @@ import { StyleSheet, View } from 'react-native';
 import { Pressable } from '@/components/Pressable';
 import { formatMemoryDate } from '@/lib/format';
 import type { Memory } from '@/lib/library';
+import { memoryName } from '@/lib/sorting';
 import { useTheme } from '@/theme/theme';
 import { Icon } from './Icon';
 import { SunMark } from './SunMark';
 import { Text } from './ui';
 
 export function memoryTitle(m: Memory): string {
-  return m.manifest.title || m.caption || m.manifest.tracks[0]?.title || formatMemoryDate(m);
+  return memoryName(m) || formatMemoryDate(m);
 }
 
 /** A square photo with its title and date. Tapping plays the memory. */
@@ -33,11 +34,14 @@ export function MemoryTile({
   onLongPress?(): void;
 }) {
   const { colors } = useTheme();
+  const date = formatMemoryDate(memory);
   const title = memoryTitle(memory);
+  // Without a title or story the date is the title; it isn't repeated below.
+  const dated = title !== date;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${title}, ${formatMemoryDate(memory)}${memory.manifest.photos.length ? `, ${memory.manifest.photos.length + 1} photos` : ''}${favorite ? ', favourite' : ''}. Play memory`}
+      accessibilityLabel={`${title}${dated ? `, ${date}` : ''}${memory.manifest.photos.length ? `, ${memory.manifest.photos.length + 1} photos` : ''}${favorite ? ', favourite' : ''}. Play memory`}
       accessibilityHint={onLongPress ? 'Long press for more options' : undefined}
       onPress={onPress ?? (() => router.push({ pathname: '/memory/[id]', params: list ? { id: memory.id, list } : { id: memory.id } }))}
       onLongPress={onLongPress}
@@ -76,7 +80,7 @@ export function MemoryTile({
         {title}
       </Text>
       <Text variant="caption" muted numberOfLines={1}>
-        {formatMemoryDate(memory)}
+        {dated ? date : ' '}
       </Text>
     </Pressable>
   );

@@ -13,7 +13,7 @@ export const SORTS: { key: SortKey; label: string; short: string }[] = [
   { key: 'taken-old', label: 'Oldest first (date taken)', short: 'Oldest first' },
   { key: 'added-new', label: 'Recently added', short: 'Recently added' },
   { key: 'edited-new', label: 'Recently edited', short: 'Recently edited' },
-  { key: 'name', label: 'By name (A to Z)', short: 'By name' },
+  { key: 'name', label: 'By title (A to Z)', short: 'By title' },
   { key: 'custom', label: 'Your order', short: 'Your order' },
 ];
 
@@ -88,8 +88,9 @@ export function renameCollectionSort(from: string, to: string): void {
   save({ ...s, collections: { ...rest, [to]: c } });
 }
 
+/** What a memory is called: its title, else the first line of its story; "" when it has neither. */
 export function memoryName(m: Memory): string {
-  return (m.manifest.title || m.caption || m.manifest.tracks.find((t) => t.title)?.title || '').trim();
+  return m.manifest.title?.trim() || (m.caption.trim().split('\n')[0] ?? '').trim();
 }
 
 const taken = (m: Memory) => m.takenAt?.slice(0, 19) ?? m.createdAt;
@@ -109,7 +110,7 @@ export function sortMemories(list: Memory[], key: SortKey, order: string[] = [])
       return out.sort((a, b) => {
         const x = memoryName(a);
         const y = memoryName(b);
-        // Unnamed memories go last, newest first.
+        // Memories without a title or story go last, newest first.
         if (!x || !y) return x ? -1 : y ? 1 : taken(b).localeCompare(taken(a));
         return x.localeCompare(y, undefined, { sensitivity: 'base', numeric: true });
       });

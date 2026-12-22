@@ -37,7 +37,7 @@ Add the song that belongs to a moment, or record a voice, and every time you ope
 - **Make a memory in three steps:** Photos, Sound, Details, with your photo shown whole at the top the whole time
 - **Swipe through your memories:** up and down between memories, left and right through a memory's photos, smooth and following your finger
 - **A song for a whole collection:** play every memory in a collection as a slideshow under one song
-- Name your memories, sort them (date taken, added, edited or name) and arrange collections by hand
+- Give your memories a title and a story, sort them (date taken, added, edited or title) and arrange collections by hand
 - Choose the part of a song on its waveform (15s, 30s, 60s or the full song), and trim a voice note the same way
 - A QR code in Settings so a friend can get the app
 - **Edit your photos:** crop to any shape, rotate and flip; ten filters with brightness, contrast, warmth and more; text in six fonts with text and box colours, and emoji you can move, pinch and turn

@@ -33,7 +33,7 @@ export function useMemoryMenu() {
     if (!m.lock && !m.opened) {
       buttons.push(
         ...extra,
-        { text: m.manifest.title ? 'Rename' : 'Name it', onPress: () => setRenaming(m) },
+        { text: m.manifest.title ? 'Edit title' : 'Add title', onPress: () => setRenaming(m) },
         {
           text: 'Share',
           onPress: () => {
@@ -93,7 +93,7 @@ export function useMemoryMenu() {
       await renameMemory(m, title);
       await refreshLibrary();
     } catch (e) {
-      showDialog('Couldn’t rename the memory', errorText(e));
+      showDialog('Couldn’t save the title', errorText(e));
     }
   }
 
@@ -102,7 +102,7 @@ export function useMemoryMenu() {
       <CollectionPicker visible={moving !== null} title="Move to" selected={moving?.folder ?? ''} onClose={() => setMoving(null)} onPick={move} />
       <NameDialog
         visible={renaming !== null}
-        title={renaming?.manifest.title ? 'Rename memory' : 'Name this memory'}
+        title={renaming?.manifest.title ? 'Edit title' : 'Add title'}
         confirmLabel="Save"
         initial={renaming?.manifest.title ?? ''}
         placeholder="Goa sunset, Amma’s birthday…"

@@ -1,6 +1,6 @@
 {
   "name": "@melo/mobile",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "main": "expo-router/entry",
   "dependencies": {
     "@expo-google-fonts/onest": "^0.4.2",

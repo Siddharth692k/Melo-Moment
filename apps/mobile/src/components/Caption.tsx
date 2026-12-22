@@ -26,7 +26,7 @@ export function Caption({ text, color, linkColor, small = false }: { text: strin
       </Text>
       {expanded ? (
         <ScrollView style={{ maxHeight: height * 0.3 }} nestedScrollEnabled>
-          <Pressable onPress={toggle} accessibilityRole="button" accessibilityHint="Collapses the caption">
+          <Pressable onPress={toggle} accessibilityRole="button" accessibilityHint="Collapses the story">
             <Text style={style}>{text}</Text>
           </Pressable>
         </ScrollView>
@@ -35,7 +35,7 @@ export function Caption({ text, color, linkColor, small = false }: { text: strin
           onPress={toggle}
           disabled={!long}
           accessibilityRole={long ? 'button' : 'text'}
-          accessibilityHint={long ? 'Shows the whole caption' : undefined}
+          accessibilityHint={long ? 'Shows the whole story' : undefined}
         >
           <Text style={style} numberOfLines={COLLAPSED_LINES} ellipsizeMode="tail">
             {text}

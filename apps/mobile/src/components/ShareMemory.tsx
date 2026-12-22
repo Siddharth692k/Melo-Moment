@@ -34,7 +34,7 @@ const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 /** Asks how to share, then shares. Locked memories must be unlocked before this. */
 export function shareWithChoice(m: Memory): void {
   if (!VIDEO_SUPPORTED) return sharePhoto(m);
-  showDialog('Share as', 'A video plays right in the chat, status or Instagram. A Melo photo is the memory itself: song, voice, caption and place included. It opens in Melo Moment.', [
+  showDialog('Share as', 'A video plays right in the chat, status or Instagram. A Melo photo is the memory itself: song, voice, title, story and place included. It opens in Melo Moment.', [
     { text: 'Video (MP4)', onPress: () => void shareVideo(m) },
     { text: 'Melo photo', onPress: () => sharePhoto(m) },
     { text: 'Cancel', style: 'cancel' },
@@ -46,7 +46,7 @@ function sharePhoto(m: Memory) {
   if (loadSettings().shareTipSeen) return void go();
   showDialog(
     'Sharing a Melo photo',
-    'It’s sent as a file (in WhatsApp, a Document), so everything stays inside: the photo, song, voice, caption and place. The person you send it to opens it with Melo Moment. For something that plays right in the chat, choose Video.',
+    'It’s sent as a file (in WhatsApp, a Document), so everything stays inside: the photo, song, voice, title, story and place. The person you send it to opens it with Melo Moment. For something that plays right in the chat, choose Video.',
     [
       { text: 'Cancel', style: 'cancel' },
       {
