@@ -1,0 +1,21 @@
+# Melo Moment
+
+> Melo Moment is a free, open-source Android app that keeps a photo together with a song or a voice note. Open the photo in the app and its sound plays again. No account, no ads, no tracking.
+
+Key facts:
+
+- Works on phones and tablets with Android 7 or newer. Versions for iPhone and iPad, Windows and Mac are planned, not available yet.
+- Installed from an APK on GitHub; it is not on Google Play.
+- Each memory is a normal JPEG in Pictures › Melo Moment with its sound inside the same file. Any gallery shows the photo; only Melo Moment plays the sound.
+- Made by Siddharth and published under the MIT licence.
+
+## Pages
+
+- [Home](https://melo-moment.pages.dev/): what the app does, features, how to install it, common questions
+- [What's new](https://melo-moment.pages.dev/updates): every version and its changes
+- [Privacy policy](https://melo-moment.pages.dev/privacy): what stays on the phone, and each permission
+
+## Source and downloads
+
+- [Source code](https://github.com/Siddharth692k/Melo-Moment)
+- [Latest release](https://github.com/Siddharth692k/Melo-Moment/releases/latest)
