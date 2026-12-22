@@ -29,6 +29,47 @@ export function readDateTaken(jpeg: Uint8Array): string | null {
   }
 }
 
+/**
+ * Adds an EXIF block with just the date taken to a JPEG that has none, so galleries keep it in
+ * its place in time. `takenAt` as readDateTaken() returns it; the JPEG comes back unchanged when
+ * there is no usable date.
+ */
+export function withDateTaken(jpeg: Uint8Array, takenAt: string | null): Uint8Array {
+  const m = takenAt ? /^(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2}:\d{2})(?:\.\d+)?([+-]\d{2}:\d{2})?/.exec(takenAt) : null;
+  if (!m || jpeg[0] !== 0xff || jpeg[1] !== 0xd8 || findExifTiff(jpeg)) return jpeg;
+  const values: [number, string][] = [[TAG_DATETIME_ORIGINAL, `${m[1]}:${m[2]}:${m[3]} ${m[4]}\0`]];
+  if (m[5]) values.push([TAG_OFFSET_TIME_ORIGINAL, `${m[5]}\0`]);
+  const exifAt = 26; // header (8) + IFD0 with one entry (2 + 12 + 4)
+  let dataAt = exifAt + 2 + values.length * 12 + 4;
+  const tiff = new Uint8Array(dataAt + values.reduce((n, [, v]) => n + v.length, 0));
+  const w = new DataView(tiff.buffer);
+  w.setUint16(0, 0x4949);
+  w.setUint16(2, 42, true);
+  w.setUint32(4, 8, true);
+  w.setUint16(8, 1, true);
+  w.setUint16(10, TAG_EXIF_IFD, true);
+  w.setUint16(12, TYPE_LONG, true);
+  w.setUint32(14, 1, true);
+  w.setUint32(18, exifAt, true);
+  w.setUint16(exifAt, values.length, true);
+  values.forEach(([tag, v], i) => {
+    const e = exifAt + 2 + i * 12;
+    w.setUint16(e, tag, true);
+    w.setUint16(e + 2, TYPE_ASCII, true);
+    w.setUint32(e + 4, v.length, true);
+    w.setUint32(e + 8, dataAt, true);
+    for (let k = 0; k < v.length; k++) tiff[dataAt + k] = v.charCodeAt(k);
+    dataAt += v.length;
+  });
+  const length = 2 + 6 + tiff.length;
+  const head = [0xff, 0xe1, length >> 8, length & 0xff, 0x45, 0x78, 0x69, 0x66, 0, 0];
+  const out = new Uint8Array(jpeg.length + head.length + tiff.length);
+  out.set([0xff, 0xd8, ...head], 0);
+  out.set(tiff, 2 + head.length);
+  out.set(jpeg.subarray(2), 2 + head.length + tiff.length);
+  return out;
+}
+
 function findExifTiff(b: Uint8Array): Uint8Array | null {
   if (b[0] !== 0xff || b[1] !== 0xd8) return null;
   let i = 2;

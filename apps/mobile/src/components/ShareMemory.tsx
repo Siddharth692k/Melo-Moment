@@ -3,6 +3,7 @@ import * as Sharing from 'expo-sharing';
 import { useSyncExternalStore } from 'react';
 import { Modal, StyleSheet, View } from 'react-native';
 import { showDialog } from './Dialog';
+import { toastFailed } from './Toast';
 import { Pressable } from './Pressable';
 import { Text } from './ui';
 import { success } from '@/lib/feedback';
@@ -42,7 +43,7 @@ export function shareWithChoice(m: Memory): void {
 }
 
 function sharePhoto(m: Memory) {
-  const go = () => shareMemory(m).catch((e) => showDialog('Couldn’t share', errorText(e)));
+  const go = () => shareMemory(m).catch((e) => toastFailed('Couldn’t share', e));
   if (loadSettings().shareTipSeen) return void go();
   showDialog(
     'Sharing a Melo photo',
@@ -69,7 +70,7 @@ async function shareVideo(m: Memory) {
   } catch (e) {
     set(null);
     if (errorText(e).includes('cancelled')) return;
-    return showDialog('Couldn’t make the video', errorText(e));
+    return toastFailed('Couldn’t make the video', e);
   }
   set(null);
   success();
@@ -77,7 +78,7 @@ async function shareVideo(m: Memory) {
     if (!(await Sharing.isAvailableAsync())) throw new Error('Sharing isn’t available on this device.');
     await Sharing.shareAsync(uri, { mimeType: 'video/mp4', UTI: 'public.mpeg-4', dialogTitle: 'Share video' });
   } catch (e) {
-    showDialog('Couldn’t share', errorText(e));
+    toastFailed('Couldn’t share', e);
   }
 }
 

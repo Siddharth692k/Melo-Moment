@@ -98,6 +98,13 @@ const manifestObject = z.object({
     tracks: z.array(trackSchema),
     /** Extra photos after the cover (empty for single-photo memories and older files). */
     photos: z.array(photoObject).default([]),
+    /**
+     * Set when the cover was chosen separately: the JPEG is then only the cover, and `photos`
+     * holds every slide (at least one). `from` is the slide it was copied from; absent when it
+     * is a picture of its own. `mark`: the JPEG carries the Melo mark (which look, see MARK_STYLE), so galleries tell it
+     * apart from the original; the slides are clean. Without this field the JPEG is the cover and the first slide.
+     */
+    cover: z.object({ from: z.string().min(1).optional(), mark: z.union([z.boolean(), z.number()]).optional() }).passthrough().optional(),
     app: z
       .object({
         name: z.string(),

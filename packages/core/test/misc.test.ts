@@ -8,6 +8,7 @@ import {
   mixDurationMs,
   onThisDay,
   readDateTaken,
+  withDateTaken,
   reconcile,
   sanitizeFolderName,
   searchMemories,
@@ -152,5 +153,17 @@ describe('on this day', () => {
   it('search skips locked memories', () => {
     expect(searchMemories(mems, 'hid')).toEqual([]);
     expect(searchMemories(mems, 'GOA').map((m) => m.id)).toEqual(['1']);
+  });
+});
+
+describe('withDateTaken', () => {
+  const bare = Uint8Array.from([0xff, 0xd8, 0xff, 0xd9]);
+  it('writes a date readDateTaken reads back', () => {
+    for (const t of ['2024-05-02T18:04:11', '2024-05-02T18:04:11+05:30']) expect(readDateTaken(withDateTaken(bare, t))).toBe(t);
+  });
+  it('leaves a JPEG alone without a date, or when it already has one', () => {
+    expect(withDateTaken(bare, null)).toBe(bare);
+    const dated = withDateTaken(bare, '2024-05-02T18:04:11');
+    expect(withDateTaken(dated, '2020-01-01T00:00:00')).toBe(dated);
   });
 });

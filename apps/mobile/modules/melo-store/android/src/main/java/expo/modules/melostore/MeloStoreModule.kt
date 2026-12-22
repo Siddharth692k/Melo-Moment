@@ -2,12 +2,16 @@ package expo.modules.melostore
 
 import android.app.Activity
 import android.app.RecoverableSecurityException
+import android.content.ActivityNotFoundException
 import android.content.ContentResolver
 import android.content.ContentValues
+import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.os.storage.StorageManager
 import android.provider.MediaStore
+import android.provider.Settings
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.exception.Exceptions
@@ -581,6 +585,37 @@ class MeloStoreModule : Module() {
       val dir = java.io.File(Environment.getExternalStorageDirectory(), relativePath)
       dir.isDirectory && (dir.list()?.isEmpty() == true) && dir.delete()
     }
+
+    /** "All files access" (Android 11+): needed to see files other apps saved, such as a .melo from a chat. */
+    Function("hasAllFilesAccess") {
+      Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && Environment.isExternalStorageManager()
+    }
+
+    /** Opens Android's "All files access" switch for this app. */
+    AsyncFunction("openAllFilesSettings") {
+      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) throw MeloStoreException("This needs Android 11 or newer.")
+      val activity = appContext.throwingActivity
+      try {
+        activity.startActivity(
+          Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${activity.packageName}"))
+        )
+      } catch (e: ActivityNotFoundException) {
+        activity.startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) // the list of all apps
+      }
+      Unit
+    }.runOnQueue(expo.modules.kotlin.functions.Queues.MAIN)
+
+    /** Memories and backups anywhere in shared storage outside the library folder. Only reads. */
+    AsyncFunction("findMeloFiles") {
+      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || !Environment.isExternalStorageManager()) {
+        throw MeloStoreException("Melo Moment isn’t allowed to look through this phone’s files.")
+      }
+      val storage = appContext.reactContext?.getSystemService(StorageManager::class.java) ?: throw Exceptions.ReactContextLost()
+      storage.storageVolumes
+        .filter { it.state == Environment.MEDIA_MOUNTED }
+        .mapNotNull { it.directory }
+        .flatMap { findMeloFiles(it) }
+    }.runOnQueue(appContext.backgroundCoroutineScope)
   }
 
   private fun displayName(uri: Uri): String? =

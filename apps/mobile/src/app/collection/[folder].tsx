@@ -6,6 +6,7 @@ import { FlatList, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Pressable } from '@/components/Pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { showDialog } from '@/components/Dialog';
+import { toastDone, toastFailed, useToastLift } from '@/components/Toast';
 import { CollectionPicker } from '@/components/CollectionPicker';
 import { Icon } from '@/components/Icon';
 import { LockedTile } from '@/components/LockedTile';
@@ -42,6 +43,8 @@ export default function CollectionScreen() {
   const { colors } = useTheme();
   const hand = useHand();
   const insets = useSafeAreaInsets();
+  // Toasts sit above the round + button.
+  useToastLift(insets.bottom + space.xl + 64);
   const { width } = useWindowDimensions();
   const columns = gridColumns(width);
   const tile = (width - SIDE * 2 - GAP * (columns - 1)) / columns;
@@ -75,7 +78,7 @@ export default function CollectionScreen() {
       const s = await get();
       if (s) setSong({ folder, song: s });
     } catch (e) {
-      showDialog('Couldn’t use that song', e instanceof Error ? e.message : String(e));
+      toastFailed('Couldn’t use that song', e);
     } finally {
       setSongBusy(false);
     }
@@ -114,8 +117,9 @@ export default function CollectionScreen() {
     try {
       await removeLock(lockId!);
       await refreshLibrary();
+      toastDone('Lock removed');
     } catch (e) {
-      showDialog('Couldn’t remove the lock', e instanceof Error ? e.message : String(e));
+      toastFailed('Couldn’t remove the lock', e);
     }
   }
   const allFolders = library?.collections.map((c) => c.folder) ?? [];
@@ -128,8 +132,9 @@ export default function CollectionScreen() {
       renameCollectionSong(folder, to);
       await refreshLibrary();
       router.setParams({ folder: to });
+      toastDone(`Renamed to “${to}”`);
     } catch (e) {
-      showDialog('Couldn’t rename the collection', e instanceof Error ? e.message : String(e));
+      toastFailed('Couldn’t rename the collection', e);
     }
   }
 
@@ -148,8 +153,9 @@ export default function CollectionScreen() {
         removeCollectionSong(folder);
         await refreshLibrary();
         router.back();
+        toastDone('Collection deleted', n === 0 ? undefined : mode === 'keep' ? 'Its memories are in Unsorted.' : 'Its memories are deleted too.');
       } catch (e) {
-        showDialog('Couldn’t delete the collection', e instanceof Error ? e.message : String(e));
+        toastFailed('Couldn’t delete the collection', e);
       }
     };
     if (n === 0) {
@@ -177,6 +183,7 @@ export default function CollectionScreen() {
         onPress: async () => {
           setCollectionCover(folder, m.id);
           await refreshLibrary();
+          toastDone('Collection cover changed');
         },
       },
     ]);
@@ -189,8 +196,9 @@ export default function CollectionScreen() {
     try {
       await moveMemory(m, to);
       await refreshLibrary();
+      toastDone(`Moved to “${to || 'Unsorted'}”`);
     } catch (e) {
-      showDialog('Couldn’t move the memory', e instanceof Error ? e.message : String(e));
+      toastFailed('Couldn’t move the memory', e);
     }
   }
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   FOOTER_SIZE,
+  MARK_STYLE,
   bytesEqual,
   concatBytes,
   findJpegEnd,
@@ -10,6 +11,10 @@ import {
   stripMelo,
   updateMelo,
   writeMelo,
+  coverChoiceOf,
+  hasSeparateCover,
+  slidesOf,
+  setCover,
   type ManifestDraft,
 } from '../src';
 import { fakeJpeg } from './fixtures';
@@ -194,6 +199,58 @@ describe('Melo photo', () => {
   it('older files without photos read as single-photo memories', () => {
     const { bytes } = writeMelo({ image: fakeJpeg(), manifest: draft(), audio: { t1: music, t2: voice } });
     expect(readMelo(bytes)!.manifest.photos).toEqual([]);
+  });
+
+  it('changes only the cover: photos, their order, sound and date stay', () => {
+    const [a, b, own] = ['2024:05:02 18:04:11', '2024:05:03 07:15:02', '2020:01:01 00:00:00'].map((dateTaken) => fakeJpeg({ dateTaken })) as [Uint8Array, Uint8Array, Uint8Array];
+    const d = { ...draft(), photos: [{ id: 'p2', mime: 'image/jpeg' as const }] };
+    const start = writeMelo({ image: a, manifest: d, audio: { t1: music, t2: voice }, photos: { p2: b } }).bytes;
+    const check = (bytes: Uint8Array, cover: Uint8Array, slides: Uint8Array[], from?: string) => {
+      const m = readMelo(bytes)!;
+      expect(bytesEqual(m.image, cover)).toBe(true);
+      const kept = m.manifest.photos.map((p) => m.photoData(p.id));
+      const all = hasSeparateCover(m.manifest) ? kept : [m.image, ...kept];
+      expect(all.length).toBe(slides.length);
+      all.forEach((x, i) => expect(bytesEqual(x, slides[i]!)).toBe(true));
+      expect(m.manifest.cover?.from).toBe(from);
+      expect(m.manifest.takenAt).toBe(d.takenAt);
+      expect(bytesEqual(m.trackData('t2'), voice)).toBe(true);
+    };
+    const own1 = setCover(start, { type: 'picture', image: own }, { updatedAt: 'now' }).bytes;
+    check(own1, own, [a, b]);
+    const second = setCover(own1, { type: 'photo', index: 1 }, { updatedAt: 'now' }).bytes;
+    check(second, b, [a, b], 'p2');
+    // Other changes keep the cover as it was.
+    check(updateMelo(second, (m) => ({ ...m, title: 'x' })).bytes, b, [a, b], 'p2');
+    const back = setCover(second, { type: 'first' }, { updatedAt: 'now' });
+    check(back.bytes, a, [a, b]);
+    expect(back.manifest.cover).toBeUndefined();
+    expect(() => setCover(start, { type: 'photo', index: 5 }, { updatedAt: 'now' })).toThrow(/no such photo/);
+  });
+
+  it('a marked cover keeps every photo clean, and comes off without a trace', () => {
+    const [a, b, marked] = ['2024:05:02 18:04:11', '2024:05:03 07:15:02', '2020:01:01 00:00:00'].map((dateTaken) => fakeJpeg({ dateTaken })) as [Uint8Array, Uint8Array, Uint8Array];
+    const d = { ...draft(), photos: [{ id: 'p2', mime: 'image/jpeg' as const }] };
+    const start = writeMelo({ image: a, manifest: d, audio: { t1: music, t2: voice }, photos: { p2: b } }).bytes;
+    for (const choice of [{ type: 'first' }, { type: 'photo', index: 1 }] as const) {
+      const m = readMelo(setCover(start, choice, { marked }).bytes)!;
+      expect(bytesEqual(m.image, marked)).toBe(true);
+      expect(m.manifest.cover?.mark).toBe(MARK_STYLE);
+      expect(m.manifest.updatedAt).toBeUndefined();
+      expect(coverChoiceOf(m)).toEqual(choice);
+      expect(slidesOf(m).map((x, i) => bytesEqual(x, [a, b][i]!))).toEqual([true, true]);
+    }
+    const on = setCover(start, { type: 'first' }, { marked }).bytes;
+    expect(bytesEqual(setCover(on, { type: 'first' }).bytes, start)).toBe(true);
+  });
+
+  it('a separate cover works for a memory with one photo', () => {
+    const photo = fakeJpeg();
+    const cover = fakeJpeg({ dateTaken: '2020:01:01 00:00:00' });
+    const { bytes } = writeMelo({ image: photo, manifest: draft(), audio: { t1: music, t2: voice } });
+    const m = readMelo(setCover(bytes, { type: 'picture', image: cover }, { updatedAt: 'now' }).bytes)!;
+    expect(hasSeparateCover(m.manifest)).toBe(true);
+    expect(bytesEqual(m.photoData('p1'), photo)).toBe(true);
   });
 
   it('rejects extra photos that are not JPEGs or are missing', () => {

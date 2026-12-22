@@ -7,7 +7,7 @@
 // recovery code (the PIN also needs the phone's own key, which a backup can't carry).
 
 import { backupHeaderLength, backupMemoryPath, decodeBackupHeader, encodeBackupHeader, isSafeBackupPath, readMelo, type BackupEntry } from '@melo/core';
-import { Directory, File, Paths } from 'expo-file-system';
+import { Directory, File, FileMode, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { backend } from './backend';
 import { listMemories, readMemory, storeFor } from './library';
@@ -176,7 +176,7 @@ async function memoriesHere(): Promise<Set<string>> {
  */
 export async function restoreBackup(uri: string, onProgress?: (text: string) => void): Promise<RestoreResult> {
   const src = new File(uri);
-  const h = src.open();
+  const h = src.open(FileMode.ReadOnly); // it may be the user's own file
   let locks = 0;
   let recordings = 0;
   let memories = 0;
@@ -259,7 +259,7 @@ export function restoredText(r: RestoreResult): string {
     r.recordings ? `${r.recordings} ${r.recordings === 1 ? 'recording' : 'recordings'}` : '',
   ].filter(Boolean);
   if (r.declined) {
-    return 'Your memories are still in your gallery, but Android wasn’t allowed to give them back to Melo Moment. Restore again and tap Allow, or use Find them on the home screen.';
+    return 'Your memories are still in your gallery, but Android wasn’t allowed to give them back to Melo Moment. Restore again and tap Allow, or go to Settings › Import memories.';
   }
   if (parts.length === 0) return 'Everything in this backup is already in Melo Moment.';
   return (
@@ -276,7 +276,7 @@ function mergeSettings(bytes: Uint8Array) {
   } catch {
     return;
   }
-  const keep: (keyof Settings)[] = ['appearance', 'autoLockMinutes', 'rotation', 'driveAuto', 'driveWifiOnly', 'shareTipSeen', 'vibration', 'clickSound'];
+  const keep: (keyof Settings)[] = ['appearance', 'autoLockMinutes', 'rotation', 'driveAuto', 'driveWifiOnly', 'shareTipSeen', 'vibration', 'clickSound', 'galleryMark'];
   const next: Settings = { ...loadSettings() };
   for (const k of keep) if (incoming[k] !== undefined) (next as unknown as Record<string, unknown>)[k] = incoming[k];
   saveSettings(next);

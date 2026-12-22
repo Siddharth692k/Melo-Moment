@@ -28,6 +28,18 @@ export interface PhoneSong {
 /** How the song picker groups the phone's audio. */
 export type AudioCategory = 'music' | 'recording' | 'whatsapp' | 'podcast' | 'alert' | 'other';
 
+/** A memory or backup found in the phone's shared storage. */
+export interface MeloFile {
+  /** file:// */
+  uri: string;
+  path: string;
+  name: string;
+  size: number;
+  /** ms since 1970 */
+  modified: number;
+  kind: 'memory' | 'backup';
+}
+
 interface MeloStoreNative {
   isSupported: boolean;
   list(rootRelativePath: string): Promise<MediaStoreEntry[]>;
@@ -64,6 +76,11 @@ interface MeloStoreNative {
   listAudio?(): Promise<PhoneSong[]>;
   /** Deletes files this app doesn't own, after Android's confirmation dialog. True if allowed. */
   deleteWithConsent?(uris: string[]): Promise<boolean>;
+  /** Whether Android's "All files access" is on for the app (Android 11+). */
+  hasAllFilesAccess?(): boolean;
+  openAllFilesSettings?(): Promise<void>;
+  /** Memories and backups outside the library folder (all files access needed). */
+  findMeloFiles?(): Promise<MeloFile[]>;
   /** Native PBKDF2-HMAC-SHA256 (much faster than JavaScript). */
   pbkdf2Sha256?(secret: Uint8Array, salt: Uint8Array, iterations: number, length: number): Promise<Uint8Array>;
 }

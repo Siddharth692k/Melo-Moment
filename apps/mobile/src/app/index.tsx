@@ -18,8 +18,11 @@ import { IconButton, PrimaryButton, Text } from '@/components/ui';
 import { createCollection, type Collection } from '@/lib/collections';
 import { recoverWithDialogs } from '@/lib/recover';
 import type { StoredFile } from '@/lib/backend';
-import { IS_SUPPORTED, copyToCache, type Memory } from '@/lib/library';
+import { markedText, markOlder, useMarkProgress } from '@/lib/mark-older';
+import { loadSettings, saveSettings } from '@/lib/settings';
+import { coverSource, IS_SUPPORTED, copyToCache, needsMarkChange, type Memory } from '@/lib/library';
 import { showDialog } from '@/components/Dialog';
+import { toastDone, toastFailed, useToastLift } from '@/components/Toast';
 import { favoriteMemories, refreshLibrary, stillLocked, useLibrary } from '@/lib/library-store';
 import { gridColumns } from '@/theme/layout';
 import { useTheme } from '@/theme/theme';
@@ -47,6 +50,8 @@ export default function Home() {
   const favorites = library ? favoriteMemories(library) : [];
   const favIds = new Set(library?.favorites ?? []);
   const insets = useSafeAreaInsets();
+  // Toasts sit above the round + button.
+  useToastLift(insets.bottom + space.xl + 64);
   const { colors } = useTheme();
   const hand = useHand();
   const { width } = useWindowDimensions();
@@ -119,6 +124,7 @@ export default function Home() {
             <Collections collections={collections} favorites={favorites} onNew={() => setNaming(true)} />
             {library && library.plain.length > 0 && <WithoutSound photos={library.plain} />}
             {library && maybeAfterReinstall(library.collections) && <AfterReinstall />}
+            {library && <MarkOffer memories={library.memories} />}
             <View style={styles.titleRow}>
               <Text variant="title">All memories</Text>
               <SortButton
@@ -193,6 +199,53 @@ function maybeAfterReinstall(collections: Collection[]): boolean {
   return Platform.OS === 'android' && collections.some((c) => !c.lockId && c.count === 0);
 }
 
+/** Once, for memories made before the Melo mark: one tap marks them all. */
+function MarkOffer({ memories }: { memories: Memory[] }) {
+  const { colors } = useTheme();
+  const progress = useMarkProgress();
+  const [open, setOpen] = useState(() => {
+    const s = loadSettings();
+    return s.galleryMark && !s.markOfferSeen;
+  });
+  const older = memories.filter((m) => needsMarkChange(m, true)).length;
+  if (!open || (older === 0 && !progress)) return null;
+  const answered = () => {
+    saveSettings({ ...loadSettings(), markOfferSeen: true });
+    setOpen(false);
+  };
+  return (
+    <View style={[styles.notice, { backgroundColor: colors.surface, borderColor: colors.border, marginHorizontal: SIDE }]}>
+      <Text variant="label">Spot your memories in the gallery</Text>
+      <Text variant="caption" muted>
+        New memories get a small, faint sun on the photo, so you don’t delete one by mistake. Add it to the {older === 1 ? 'one' : older} you already have?
+      </Text>
+      <View style={{ flexDirection: 'row', gap: space.lg, alignItems: 'center' }}>
+        <Text
+          variant="label"
+          color={colors.accentText}
+          accessibilityRole="button"
+          style={{ paddingVertical: space.xs }}
+          onPress={async () => {
+            const r = await markOlder(true);
+            if (!r) return;
+            answered();
+            const { title, message } = markedText(true, r);
+            if (r.done > 0 && r.failed === 0) toastDone(title, message);
+            else showDialog(title, message);
+          }}
+        >
+          {progress ? (progress.total ? `${progress.done} of ${progress.total}…` : 'Starting…') : 'Add the mark'}
+        </Text>
+        {!progress && (
+          <Text variant="label" muted accessibilityRole="button" style={{ paddingVertical: space.xs }} onPress={answered}>
+            Not now
+          </Text>
+        )}
+      </View>
+    </View>
+  );
+}
+
 /** "Memories missing?": finds the ones from before reinstalling and brings them back. */
 function AfterReinstall() {
   const { colors } = useTheme();
@@ -255,7 +308,7 @@ function WithoutSound({ photos }: { photos: StoredFile[] }) {
                 const photo = await copyToCache(p);
                 router.push({ pathname: '/create', params: { photo, replace: p.uri, replaceName: p.name, folder: p.folder } });
               } catch (e) {
-                showDialog('Couldn’t open the photo', e instanceof Error ? e.message : String(e));
+                toastFailed('Couldn’t open the photo', e);
               }
             }}
             style={({ pressed }) => ({ width: 96, gap: 4, opacity: pressed ? 0.8 : 1 })}
@@ -287,7 +340,7 @@ function Collections({ collections, favorites, onNew }: { collections: Collectio
             style={({ pressed }) => [{ width: CARD, gap: space.xs, opacity: pressed ? 0.8 : 1 }]}
           >
             <View>
-              <Image source={{ uri: favorites[0]!.uri }} style={[styles.cover, { backgroundColor: colors.border }]} contentFit="cover" />
+              <Image source={coverSource(favorites[0]!)} style={[styles.cover, { backgroundColor: colors.border }]} contentFit="cover" />
               <View style={[styles.favBadge, { backgroundColor: colors.primary }]}>
                 <Icon name="heartFilled" size={16} color={colors.onPrimary} />
               </View>
@@ -315,7 +368,7 @@ function Collections({ collections, favorites, onNew }: { collections: Collectio
                 <Icon name="lock" size={32} color={colors.accentText} />
               </View>
             ) : c.cover ? (
-              <Image source={{ uri: c.cover.uri }} style={[styles.cover, { backgroundColor: colors.border }]} contentFit="cover" />
+              <Image source={coverSource(c.cover)} style={[styles.cover, { backgroundColor: colors.border }]} contentFit="cover" />
             ) : (
               <View style={[styles.cover, styles.coverEmpty, { backgroundColor: colors.surface, borderColor: colors.border }]}>
                 <Icon name="folder" size={32} color={colors.textMuted} />
@@ -364,7 +417,7 @@ function OnThisDay({ groups }: { groups: ReturnType<typeof onThisDay<Memory>> })
             onPress={() => router.push({ pathname: '/memory/[id]', params: { id: m.id } })}
             style={{ width: 220, gap: space.xs }}
           >
-            <Image source={{ uri: m.uri }} style={{ width: 220, height: 150, borderRadius: radius.card, backgroundColor: colors.border }} contentFit="cover" />
+            <Image source={coverSource(m)} style={{ width: 220, height: 150, borderRadius: radius.card, backgroundColor: colors.border }} contentFit="cover" />
             <Text variant="label" color={colors.accentText}>
               {yearsAgo} {yearsAgo === 1 ? 'year' : 'years'} ago
             </Text>

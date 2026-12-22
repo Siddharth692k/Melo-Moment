@@ -1,7 +1,7 @@
 // The privacy policy, shown in Settings › Privacy policy. The website has the same text
 // (website/privacy.html): change both together, and the date.
 
-export const PRIVACY_UPDATED = '16 December 2026';
+export const PRIVACY_UPDATED = '22 December 2026';
 export const PRIVACY_URL = 'https://melo-moment.pages.dev/privacy';
 
 export interface PrivacySection {
@@ -19,7 +19,9 @@ export const PRIVACY: PrivacySection[] = [
   {
     title: 'What stays on your phone',
     paragraphs: [
-      'Your memories are saved as photos in Pictures › Melo Moment on your phone, with their song, voice note, title, story and extra photos inside the file.',
+      'Your memories are saved as photos in Pictures › Melo Moment on your phone, with their song, voice note, title, story, cover and extra photos inside the file.',
+      'The picture your gallery shows has a small Melo Moment sun on it, so you can tell a memory from the original photo. It is added on your phone, your original photo isn’t changed, and you can turn it off in Settings › Appearance.',
+      'When you import memories, the app saves a copy of each one you choose in Pictures › Melo Moment. The files you import from stay as they were, and nothing is uploaded.',
       'Settings, favourites, collection details and saved voice recordings are kept in the app’s private storage, which other apps can’t read.',
       'Locked memories are encrypted on your phone. Their keys are protected by your PIN, pattern or password and by your phone’s secure hardware (Android Keystore). Nobody, including the developer, can open them without your PIN or recovery code.',
     ],
@@ -27,7 +29,8 @@ export const PRIVACY: PrivacySection[] = [
   {
     title: 'Permissions the app uses',
     paragraphs: [
-      'Photos: only the photos you pick, to make a memory.',
+      'Photos: only the photos you pick, to make a memory or its cover. If you bring back memories from before reinstalling, or restore a backup, Android asks for photo access so the app can look for them in Pictures › Melo Moment.',
+      'All files: only if you allow it in Settings › Import memories, so the app can find memories and backups saved on your phone, for example in Downloads or WhatsApp. It searches only while you use that page. It checks a few bytes of photos and Melo Moment files to recognise its own, opens only those, and never changes or uploads the files it finds. You can turn this off at any time in Android’s settings, and pick files yourself instead.',
       'Microphone: only while you record a voice note.',
       'Audio files: to list the songs and recordings on your phone so you can pick one. Nothing is uploaded.',
       'Fingerprint or face: only if you turn on fingerprint unlock. Android checks it; the app never sees your fingerprint, only whether the check passed.',

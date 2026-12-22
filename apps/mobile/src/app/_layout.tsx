@@ -10,6 +10,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AnimatedSplash } from '@/components/AnimatedSplash';
 import { DialogHost } from '@/components/Dialog';
+import { ToastHost } from '@/components/Toast';
 import { VideoProgressHost } from '@/components/ShareMemory';
 import { noteActivity, idleMs } from '@/lib/activity';
 import { hasOpenLocks, refreshLibrary, relockAll } from '@/lib/library-store';
@@ -122,11 +123,13 @@ function App() {
           <Stack.Screen name="favorites" />
           <Stack.Screen name="settings/index" />
           <Stack.Screen name="settings/[section]" />
+          <Stack.Screen name="settings/import" />
           <Stack.Screen name="open" options={{ animation: 'fade' }} />
           <Stack.Screen name="tour" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
           <Stack.Screen name="guide" />
           <Stack.Screen name="privacy" />
         </Stack>
+        <ToastHost />
         <VideoProgressHost />
         <DialogHost />
         <AppLockGate />

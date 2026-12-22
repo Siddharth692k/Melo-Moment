@@ -14,7 +14,8 @@ import { IconButton, Text } from '@/components/ui';
 import { holdFocus, releaseFocus } from '@/lib/audio-focus';
 import { getCollectionSong } from '@/lib/collection-song';
 import { formatMemoryDate } from '@/lib/format';
-import { extractPhoto, photoIds, type Memory } from '@/lib/library';
+import { firstPhotoKey, useFirstPhotos } from '@/lib/first-photo';
+import { extractPhoto, photoIds, versionedSource } from '@/lib/library';
 import { useLibrary } from '@/lib/library-store';
 import { listFor } from '@/lib/memory-lists';
 import { memoryName } from '@/lib/sorting';
@@ -25,8 +26,6 @@ const SETTLE_MS = 250;
 const SLIDE_MS = 5000;
 /** A flick this fast (points per second) is enough to move on, like Reels. */
 const FLICK = 600;
-
-const cacheKey = (m: Memory) => `${m.id}:${m.manifest.updatedAt ?? m.manifest.createdAt}`;
 
 /**
  * Play collection: the collection's memories with its own song playing throughout (their own
@@ -54,10 +53,11 @@ export default function PlayCollection() {
   const [photos, setPhotos] = useState<Record<string, string[]>>({});
 
   const memory = at(step);
-  const shots = memory ? (photos[memory.id] ?? [memory.uri]) : [];
+  const firstPhoto = useFirstPhotos([at(step - 1), memory, at(step + 1)]);
+  const shots = memory ? (photos[memory.id] ?? [firstPhoto(memory)]) : [];
   const photoAt = Math.min(pi, Math.max(0, shots.length - 1));
 
-  // Each memory's photos, copied out of its file when it comes up (cover first, at once).
+  // Each memory's photos, copied out of its file when it comes up (the first at once).
   const memoryId = memory?.id;
   useEffect(() => {
     if (!memoryId || photos[memoryId]) return;
@@ -229,7 +229,7 @@ export default function PlayCollection() {
               const m = s === step ? memory : count > 1 ? at(s) : undefined;
               if (!m || (s !== step && !calm && s !== from.step)) return null;
               const current = s === step;
-              const pics = current ? shots : [m.uri];
+              const pics = current ? shots : [firstPhoto(m)];
               const centre = current ? photoAt : 0;
               return (
                 <View key={`${m.id}@${s}`} style={[StyleSheet.absoluteFill, { transform: [{ translateY: s * H }] }]}>
@@ -239,7 +239,7 @@ export default function PlayCollection() {
                         <Shot
                           key={`${m.id}-${k}`}
                           uri={pics[k]!}
-                          cache={k === 0 ? cacheKey(m) : undefined}
+                          cache={k === 0 ? firstPhotoKey(m, pics[k]) : undefined}
                           x={k * W}
                           label={current && k === centre ? name || 'Photo' : undefined}
                         />
@@ -297,7 +297,7 @@ export default function PlayCollection() {
 function Shot({ uri, cache, x = 0, y = 0, label }: { uri: string; cache?: string; x?: number; y?: number; label?: string }) {
   return (
     <Image
-      source={cache ? { uri, cacheKey: cache } : { uri }}
+      source={!uri ? null : cache ? versionedSource(uri, cache) : { uri }}
       style={[StyleSheet.absoluteFill, { transform: [{ translateX: x }, { translateY: y }] }]}
       contentFit="contain"
       accessible={!!label}

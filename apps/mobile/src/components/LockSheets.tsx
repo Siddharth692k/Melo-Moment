@@ -27,6 +27,7 @@ import { readable } from '@/theme/layout';
 import { useTheme } from '@/theme/theme';
 import { Icon } from './Icon';
 import { SecretEntry, type SecretValue } from './SecretEntry';
+import { toastDone } from './Toast';
 import { IconButton, PrimaryButton, Text } from './ui';
 import { warning } from '@/lib/feedback';
 
@@ -220,6 +221,7 @@ function SetupFlow({ target, onClose, onLocked }: { target: LockTarget; onClose(
             finishSetup(s.lockId);
             onClose();
             await refreshLibrary();
+            toastDone(target.type === 'collection' ? 'Collection locked' : 'Memory locked');
           } catch (e) {
             setError(e instanceof Error ? e.message : String(e));
             setBusy(false);

@@ -15,6 +15,7 @@ import type { MediaStoreEntry } from '../../modules/melo-store';
 /** Asks for permission to see photos. Partial access ("selected photos") counts too. */
 export async function askPhotoAccess(): Promise<boolean> {
   if (Platform.OS !== 'android') return false;
+  if (mediaStore().hasAllFilesAccess?.()) return true; // allowed for Import memories; covers photos
   const api = typeof Platform.Version === 'number' ? Platform.Version : Number(Platform.Version);
   if (api >= 33) {
     const r = await PermissionsAndroid.requestMultiple([
@@ -38,10 +39,10 @@ export async function findOrphans(): Promise<MediaStoreEntry[]> {
 
 export type RecoverResult = { found: number; recovered: number; declined: boolean };
 
-/** Finds and takes back the memories from an earlier install. */
-export async function recoverOrphans(onProgress?: (text: string) => void): Promise<RecoverResult> {
+/** Finds and takes back the memories from an earlier install (or only those with the given addresses). */
+export async function recoverOrphans(onProgress?: (text: string) => void, only?: ReadonlySet<string>): Promise<RecoverResult> {
   if (!(await askPhotoAccess())) throw new Error('Melo Moment needs to see your photos to find them. You can allow it in Android Settings › Apps › Melo Moment › Permissions.');
-  const orphans = await findOrphans();
+  const orphans = (await findOrphans()).filter((o) => !only || only.has(o.uri));
   if (orphans.length === 0) return { found: 0, recovered: 0, declined: false };
   const store = mediaStore();
   if (!store.deleteWithConsent || !store.rename) throw new Error('This build can’t recover memories yet. Update the app.');

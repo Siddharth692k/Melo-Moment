@@ -297,7 +297,7 @@ export async function restoreFromDrive(): Promise<DriveRestoreResult> {
       ...listVault().flatMap((l) => l.items.map((i) => i.memoryId)),
     ]);
     // Memories still in the gallery from before a reinstall (visible with photo permission):
-    // don't download them again; "Find memories from before reinstalling" brings them back.
+    // don't download them again; Settings › Import memories brings them back.
     for (const o of await findOrphans().catch(() => [])) {
       const m = await readMemory({ uri: o.uri, name: o.name, folder: '' }).catch(() => null);
       if (m) have.add(m.id);

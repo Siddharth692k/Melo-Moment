@@ -4,7 +4,11 @@
 
 import {
   FOOTER_SIZE,
+  MARK_STYLE,
+  coverChoiceOf,
+  coverLayout,
   crc32,
+  hasSeparateCover,
   isJpeg,
   meloFileName,
   parseManifest,
@@ -12,9 +16,12 @@ import {
   updateMelo,
   readFooter,
   readMelo,
+  setCover,
+  slidesOf,
   utf8Decode,
   uuidV4,
   writeMelo,
+  type CoverChoice,
   type Manifest,
   type MemorySummary,
   type TrackCredit,
@@ -26,6 +33,9 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { Platform } from 'react-native';
 import { audioExtension } from './audio';
 import { backend, filesBackend, mediaStoreBackend, type Backend, type StoredFile } from './backend';
+import { markForGallery } from './gallery-mark';
+import { overwriteSafely } from './safe-write';
+import { loadSettings } from './settings';
 import { playbackCacheDir } from './storage-paths';
 
 export const IS_SUPPORTED = Platform.OS !== 'web';
@@ -169,23 +179,41 @@ export interface NewMemoryInput {
   folder: string;
   /** More photos after the first, shown as slides. */
   morePhotos?: { uri: string }[];
+  /** The cover; the first photo when missing. A picture of its own isn't one of the photos. */
+  cover?: CoverInput;
 }
 
-/** Most photos one memory can hold (the cover included). */
+export type CoverInput = { type: 'first' } | { type: 'photo'; index: number } | { type: 'picture'; uri: string };
+
+/** Most photos one memory can hold (a separate cover picture isn't counted). */
 export const MAX_PHOTOS = 20;
 
-/** Reads the extra photos as JPEGs and gives them the ids the file format uses (p2, p3…). */
-async function readMorePhotos(input: { uri: string }[] = []) {
-  if (input.length + 1 > MAX_PHOTOS) throw new Error(`A memory can hold up to ${MAX_PHOTOS} photos.`);
-  const bytes: Record<string, Uint8Array> = {};
-  const list = await Promise.all(
-    input.map(async ({ uri }, i) => {
-      const id = `p${i + 2}`;
-      bytes[id] = await photoAsJpeg(uri);
-      return { id, mime: 'image/jpeg' as const };
-    }),
-  );
-  return { bytes, list };
+/** Reads the photos and the cover as JPEGs and lays them out the way the file stores them. */
+async function readPhotos(input: NewMemoryInput, keptTakenAt?: string | null, markedCover?: string) {
+  const all = [input.photo, ...(input.morePhotos ?? [])];
+  if (all.length > MAX_PHOTOS) throw new Error(`A memory can hold up to ${MAX_PHOTOS} photos.`);
+  const slides = await Promise.all(all.map((p) => photoAsJpeg(p.uri)));
+  const takenAt =
+    keptTakenAt !== undefined ? keptTakenAt : input.photo.takenAt !== undefined ? input.photo.takenAt : readDateTaken(slides[0]!);
+  const choice = await readCover(input.cover);
+  // A cover picture of its own that already carries the mark is used as it is.
+  const marked =
+    choice.type === 'picture' && input.cover?.type === 'picture' && input.cover.uri === markedCover
+      ? choice.image
+      : await markCover(slides, choice, takenAt);
+  return { takenAt, ...coverLayout(slides, choice, marked) };
+}
+
+/** The chosen cover with the Melo mark, or null when the mark is off (Settings › Appearance). */
+async function markCover(slides: Uint8Array[], choice: CoverChoice, takenAt: string | null): Promise<Uint8Array | null> {
+  if (!loadSettings().galleryMark) return null;
+  const image = choice.type === 'picture' ? choice.image : slides[choice.type === 'photo' ? choice.index : 0];
+  return image ? markForGallery(image, takenAt) : null;
+}
+
+async function readCover(cover: CoverInput | undefined): Promise<CoverChoice> {
+  if (!cover) return { type: 'first' };
+  return cover.type === 'picture' ? { type: 'picture', image: await photoAsJpeg(cover.uri) } : cover;
 }
 
 /** Returns JPEG bytes for the picked photo. Other formats (PNG, HEIC, WebP) are converted. */
@@ -201,20 +229,19 @@ async function photoAsJpeg(uri: string): Promise<Uint8Array> {
 export async function buildNewMemory(input: NewMemoryInput): Promise<{ bytes: Uint8Array; id: string; fileName: string }> {
   if (!IS_SUPPORTED) throw new Error('Saving memories works in the Android and iOS apps.');
   if (input.tracks.length === 0) throw new Error('Add a song or a voice note first.');
-  const image = await photoAsJpeg(input.photo.uri);
   const { audio, tracks } = await readTracks(input.tracks);
-  const more = await readMorePhotos(input.morePhotos);
+  const pics = await readPhotos(input);
   const now = new Date();
 
   const id = uuidV4(random);
   const { bytes } = writeMelo({
-    image,
+    image: pics.image,
     audio,
-    photos: more.bytes,
+    photos: pics.photos,
     manifest: {
       id,
       createdAt: now.toISOString(),
-      takenAt: input.photo.takenAt !== undefined ? input.photo.takenAt : readDateTaken(image),
+      takenAt: pics.takenAt,
       caption: input.caption.trim(),
       ...(input.location?.trim() ? { location: { name: input.location.trim() } } : {}),
       ...(input.title?.trim() ? { title: input.title.trim() } : {}),
@@ -222,7 +249,7 @@ export async function buildNewMemory(input: NewMemoryInput): Promise<{ bytes: Ui
       collection: input.folder ? { id: input.folder, name: input.folder } : null,
       app: { name: 'Melo Moment', version: APP_VERSION, platform: Platform.OS },
       tracks,
-      photos: more.list,
+      ...pics.manifest,
     },
   });
 
@@ -253,7 +280,7 @@ async function readTracks(input: NewTrack[]) {
 }
 
 export interface EditMemoryInput extends NewMemoryInput {
-  /** False keeps the original photo bytes exactly as they are. */
+  /** False while the first photo is the one the memory had: its date stays. */
   photoChanged: boolean;
 }
 
@@ -261,28 +288,29 @@ export interface EditMemoryInput extends NewMemoryInput {
 export async function buildUpdatedMemory(memory: Memory, input: EditMemoryInput): Promise<Uint8Array> {
   if (input.tracks.length === 0) throw new Error('Add a song or a voice note first.');
   // Read everything before rewriting: the tracks may come from this memory's own cache.
-  const image = input.photoChanged
-    ? await photoAsJpeg(input.photo.uri)
-    : await storeFor(memory.file).readRange(memory.file, 0, memory.trailerStart);
+  const pics = await readPhotos(
+    input,
+    input.photoChanged ? undefined : memory.manifest.takenAt,
+    memory.manifest.cover?.mark ? photoCacheFor(memory, 'cover').uri : undefined,
+  );
   const { audio, tracks } = await readTracks(input.tracks);
-  const more = await readMorePhotos(input.morePhotos);
   const { format: _f, version: _v, durationMs: _d, tracks: _t, photos: _p, ...kept } = memory.manifest;
 
   const { bytes } = writeMelo({
-    image,
+    image: pics.image,
     audio,
-    photos: more.bytes,
+    photos: pics.photos,
     manifest: {
       ...kept,
       caption: input.caption.trim(),
       location: input.location?.trim() ? { name: input.location.trim() } : undefined,
       title: input.title?.trim() || undefined,
       updatedAt: new Date().toISOString(),
-      takenAt: !input.photoChanged ? kept.takenAt : input.photo.takenAt !== undefined ? input.photo.takenAt : readDateTaken(image),
+      takenAt: pics.takenAt,
       collection: input.folder ? { id: input.folder, name: input.folder } : null,
       app: { name: 'Melo Moment', version: APP_VERSION, platform: Platform.OS },
       tracks,
-      photos: more.list,
+      ...pics.manifest,
     },
   });
 
@@ -296,7 +324,7 @@ export async function buildUpdatedMemory(memory: Memory, input: EditMemoryInput)
 export async function updateMemory(memory: Memory, input: EditMemoryInput): Promise<Memory> {
   const bytes = await buildUpdatedMemory(memory, input);
   clearPlaybackCache(memory);
-  await backend.overwrite(memory.file, bytes);
+  await overwriteSafely(memory.file, bytes);
   const file = input.folder !== memory.folder ? await backend.move(memory.file, input.folder) : memory.file;
   const saved = await readMemory(file);
   if (!saved) throw new Error('The changes were saved but could not be read back.');
@@ -319,7 +347,42 @@ export async function renameMemory(memory: Memory, title: string): Promise<void>
   const next = title.trim();
   const { bytes: out } = updateMelo(bytes, (d) => ({ ...d, title: next || undefined, updatedAt: new Date().toISOString() }));
   clearPlaybackCache(memory);
-  await backend.overwrite(memory.file, out);
+  await overwriteSafely(memory.file, out);
+}
+
+/** Changes only the cover, in place: the photos, their order, the sound and the date stay. */
+export async function changeCover(memory: Memory, cover: CoverInput): Promise<void> {
+  const store = storeFor(memory.file);
+  const bytes = await store.readRange(memory.file, 0, await store.size(memory.file));
+  const melo = readMelo(bytes);
+  if (!melo) throw new Error('This memory could not be read.');
+  const choice = await readCover(cover);
+  const marked = await markCover(slidesOf(melo), choice, melo.manifest.takenAt);
+  const { bytes: out } = setCover(bytes, choice, { updatedAt: new Date().toISOString(), marked });
+  clearPlaybackCache(memory);
+  await overwriteSafely(memory.file, out);
+}
+
+/** True when a memory's gallery picture doesn't match the setting and can be changed to. */
+export function needsMarkChange(m: Memory, on: boolean): boolean {
+  if (m.lock || m.opened) return false;
+  const { mark, from } = m.manifest.cover ?? {};
+  if (!mark) return on;
+  // A marked picture of its own has no clean copy, so its mark stays. An earlier look is redrawn.
+  return !!from && (!on || mark !== MARK_STYLE);
+}
+
+/** Adds the Melo mark to a memory's gallery picture, or takes it off. It doesn't count as an edit. */
+export async function setGalleryMark(memory: Memory, on: boolean): Promise<void> {
+  const bytes = await backend.readRange(memory.file, 0, await backend.size(memory.file));
+  const melo = readMelo(bytes);
+  if (!melo) throw new Error('This memory could not be read.');
+  const choice = coverChoiceOf(melo);
+  const image = choice.type === 'picture' ? choice.image : slidesOf(melo)[choice.type === 'photo' ? choice.index : 0]!;
+  const marked = on ? await markForGallery(image, melo.manifest.takenAt) : null;
+  if (on && !marked) throw new Error('The mark could not be drawn.');
+  await overwriteSafely(memory.file, setCover(bytes, choice, { marked }).bytes);
+  clearPlaybackCache(memory);
 }
 
 export async function moveMemory(memory: Memory, folder: string): Promise<void> {
@@ -372,9 +435,28 @@ export async function extractTrack(memory: Memory, trackId: string): Promise<str
 const photoCacheFor = (memory: Memory, photoId: string) =>
   new File(mediaDirFor(memory), `${memory.id}-${versionTag(memory)}-${photoId}.jpg`);
 
-/** All photos of a memory in slide order: the cover first, then the extra photos. */
+/**
+ * A picture whose address stays the same when its contents change (a memory's file is edited in
+ * place), so image caches could keep showing the old one. On Android the image component uses
+ * cacheKey only for web addresses, so there the version goes into the address itself; reading
+ * a file ignores it.
+ */
+export function versionedSource(uri: string, version: string): { uri: string; cacheKey: string } {
+  return { uri: Platform.OS === 'android' ? `${uri}?v=${encodeURIComponent(version)}` : uri, cacheKey: version };
+}
+
+/** The cover for showing in lists, always the current one. */
+export function coverSource(m: Memory): { uri: string; cacheKey: string } {
+  return versionedSource(m.uri, versionOf(m));
+}
+
+/** Changes whenever the memory's file does. */
+export const versionOf = (m: Memory) => `${m.id}:${m.manifest.updatedAt ?? m.manifest.createdAt}:${m.trailerStart}`;
+
+/** All photos of a memory in slide order. The cover is the first, unless it was chosen separately. */
 export function photoIds(memory: Memory): string[] {
-  return ['cover', ...memory.manifest.photos.map((p) => p.id)];
+  const extra = memory.manifest.photos.map((p) => p.id);
+  return hasSeparateCover(memory.manifest) ? extra : ['cover', ...extra];
 }
 
 /**
@@ -392,6 +474,31 @@ export async function extractPhoto(memory: Memory, photoId: string): Promise<str
   out.create();
   out.writeSync(data);
   return out.uri;
+}
+
+/**
+ * The cover on its own, copied out of the file (exact bytes, without the sound). A memory keeps
+ * its address when it changes, so image caches could show an old picture for memory.uri; this
+ * copy has a new name for each version.
+ */
+export async function extractCover(memory: Memory): Promise<string> {
+  const out = photoCacheFor(memory, 'cover');
+  if (out.exists && out.size === memory.trailerStart) return out.uri;
+  const data = await storeFor(memory.file).readRange(memory.file, 0, memory.trailerStart);
+  if (out.exists) out.delete();
+  out.create();
+  out.writeSync(data);
+  return out.uri;
+}
+
+/** All photos in slide order, and the cover, as copies for the editor and the cover sheet. */
+export async function extractForEditing(memory: Memory): Promise<{ photos: string[]; cover: string; coverAt: number }> {
+  const ids = photoIds(memory);
+  const cover = await extractCover(memory);
+  const photos = await Promise.all(ids.map((id) => (id === 'cover' ? cover : extractPhoto(memory, id))));
+  // Which photo is the cover; -1 for a picture of its own.
+  const coverAt = ids[0] === 'cover' ? 0 : ids.indexOf(memory.manifest.cover?.from ?? '');
+  return { photos, cover, coverAt };
 }
 
 /** Removes every copy made for playing this memory (all versions). */

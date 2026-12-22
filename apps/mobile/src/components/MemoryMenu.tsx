@@ -1,4 +1,4 @@
-// Long-press menus. Memories: open, favourite, rename, share, move, delete. Collections: open,
+// Long-press menus. Memories: open, favourite, rename, change cover, share, move, delete. Collections: open,
 // rename, delete (done on the collection screen, so its checks for locked memories apply).
 //
 // Locked memories offer only Open and favourite here: sharing, moving and deleting them
@@ -7,22 +7,24 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { CollectionPicker } from './CollectionPicker';
+import { CoverSheet, pickCoverPicture } from './CoverSheet';
 import { NameDialog } from './NameDialog';
 import { showDialog, type DialogButton } from './Dialog';
+import { toastDone, toastFailed } from './Toast';
 import { memoryTitle } from './MemoryTile';
 import type { Collection } from '@/lib/collections';
-import { deleteMemory, moveMemory, renameMemory, type Memory } from '@/lib/library';
+import { changeCover, deleteMemory, extractForEditing, moveMemory, renameMemory, type CoverInput, type Memory } from '@/lib/library';
 import { refreshLibrary, toggleFavorite, useLibrary } from '@/lib/library-store';
 import { shareWithChoice } from './ShareMemory';
 import { lockForCollection, lockMemory, isUnlocked } from '@/lib/vault';
-
-const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /** The memory long-press menu. Render `element` once in the screen. */
 export function useMemoryMenu() {
   const library = useLibrary();
   const [moving, setMoving] = useState<Memory | null>(null);
   const [renaming, setRenaming] = useState<Memory | null>(null);
+  /** The memory whose cover is being chosen, with its photos copied out to show them. */
+  const [covering, setCovering] = useState<({ memory: Memory } & Awaited<ReturnType<typeof extractForEditing>>) | null>(null);
 
   function open(m: Memory, extra: DialogButton[] = []) {
     const favorite = library?.favorites.includes(m.id) ?? false;
@@ -34,6 +36,7 @@ export function useMemoryMenu() {
       buttons.push(
         ...extra,
         { text: m.manifest.title ? 'Edit title' : 'Add title', onPress: () => setRenaming(m) },
+        { text: 'Change cover', onPress: () => void openCover(m) },
         {
           text: 'Share',
           onPress: () => {
@@ -54,8 +57,9 @@ export function useMemoryMenu() {
                   try {
                     await deleteMemory(m);
                     await refreshLibrary();
+                    toastDone('Memory deleted');
                   } catch (e) {
-                    showDialog('Couldn’t delete the memory', errorText(e));
+                    toastFailed('Couldn’t delete the memory', e);
                   }
                 },
               },
@@ -80,8 +84,38 @@ export function useMemoryMenu() {
         await moveMemory(m, to);
       }
       await refreshLibrary();
+      toastDone(`Moved to “${to || 'Unsorted'}”`);
     } catch (e) {
-      showDialog('Couldn’t move the memory', errorText(e));
+      toastFailed('Couldn’t move the memory', e);
+    }
+  }
+
+  async function openCover(m: Memory) {
+    try {
+      setCovering({ memory: m, ...(await extractForEditing(m)) });
+    } catch (e) {
+      toastFailed('Couldn’t open the photos', e);
+    }
+  }
+
+  async function saveCover(m: Memory, cover: CoverInput) {
+    setCovering(null);
+    try {
+      await changeCover(m, cover);
+      await refreshLibrary();
+      toastDone('Cover changed');
+    } catch (e) {
+      toastFailed('Couldn’t change the cover', e);
+    }
+  }
+
+  async function otherCover(m: Memory) {
+    setCovering(null);
+    try {
+      const uri = await pickCoverPicture();
+      if (uri) await saveCover(m, { type: 'picture', uri });
+    } catch (e) {
+      toastFailed('Couldn’t open your gallery', e);
     }
   }
 
@@ -92,14 +126,24 @@ export function useMemoryMenu() {
     try {
       await renameMemory(m, title);
       await refreshLibrary();
+      toastDone(title.trim() ? 'Title saved' : 'Title removed');
     } catch (e) {
-      showDialog('Couldn’t save the title', errorText(e));
+      toastFailed('Couldn’t save the title', e);
     }
   }
 
   const element = (
     <>
       <CollectionPicker visible={moving !== null} title="Move to" selected={moving?.folder ?? ''} onClose={() => setMoving(null)} onPick={move} />
+      <CoverSheet
+        visible={covering !== null}
+        photos={covering?.photos ?? []}
+        selected={covering?.coverAt ?? 0}
+        picture={covering && covering.coverAt < 0 ? covering.cover : null}
+        onClose={() => setCovering(null)}
+        onPick={(pick) => covering && void saveCover(covering.memory, pick)}
+        onOther={() => covering && void otherCover(covering.memory)}
+      />
       <NameDialog
         visible={renaming !== null}
         title={renaming?.manifest.title ? 'Edit title' : 'Add title'}

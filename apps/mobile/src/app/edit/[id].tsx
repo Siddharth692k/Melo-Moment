@@ -7,7 +7,7 @@ import { IconButton, Text } from "@/components/ui";
 import {
   buildUpdatedMemory,
   clearPlaybackCache,
-  extractPhoto,
+  extractForEditing,
   extractTrack,
   updateMemory,
   type Memory,
@@ -27,16 +27,23 @@ import { useTheme } from "@/theme/theme";
 async function initialFrom(m: Memory): Promise<EditorInitial> {
   const music = m.manifest.tracks.find((t) => t.role === "music");
   const voice = m.manifest.tracks.find((t) => t.role === "voice");
+  const media = await extractForEditing(m);
+  const photos = media.photos.map((uri, i) => ({
+    uri,
+    width: 0,
+    height: 0,
+    name: `Photo ${i + 1}`,
+  }));
   return {
-    photo: { uri: m.uri, width: 0, height: 0, name: "Current photo" },
-    morePhotos: await Promise.all(
-      m.manifest.photos.map(async (p, i) => ({
-        uri: await extractPhoto(m, p.id),
-        width: 0,
-        height: 0,
-        name: `Photo ${i + 2}`,
-      })),
-    ),
+    photo: photos[0]!,
+    morePhotos: photos.slice(1),
+    // Chosen separately: one of the photos, or a picture of its own.
+    cover:
+      media.coverAt === 0
+        ? null
+        : media.coverAt > 0
+          ? { uri: photos[media.coverAt]!.uri, own: false }
+          : { uri: media.cover, own: true },
     caption: m.caption,
     location: m.manifest.location?.name ?? '',
     title: m.manifest.title ?? '',
@@ -165,8 +172,7 @@ export default function EditMemory() {
             // photos point at them, so copy them out again (same names).
             for (const t of current.manifest.tracks)
               await extractTrack(current, t.id);
-            for (const p of current.manifest.photos)
-              await extractPhoto(current, p.id);
+            await extractForEditing(current);
           }
           if (current.lock) {
             // A locked memory is saved back into its lock, never into the gallery.

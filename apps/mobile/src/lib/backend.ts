@@ -4,7 +4,7 @@
 // A collection is a folder; "" means the top level (Unsorted).
 
 import { LIBRARY_FOLDER, normalizeRelPath } from '@melo/core';
-import { Directory, File, Paths } from 'expo-file-system';
+import { Directory, File, FileMode, Paths } from 'expo-file-system';
 import { Platform } from 'react-native';
 import { MeloStore } from '../../modules/melo-store';
 
@@ -90,7 +90,7 @@ export const filesBackend: Backend = {
   },
 
   async readRange(f, offset, length) {
-    const h = new File(f.uri).open();
+    const h = new File(f.uri).open(FileMode.ReadOnly);
     try {
       h.offset = offset;
       return h.readBytesSync(length);

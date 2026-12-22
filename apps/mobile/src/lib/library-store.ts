@@ -6,6 +6,7 @@ import { loadFavorites, saveFavorites } from './favorites';
 import { IS_SUPPORTED, listLibrary, migrateToPublicLibrary, type Memory } from './library';
 import type { StoredFile } from './backend';
 import { backend } from './backend';
+import { finishInterruptedWrites } from './safe-write';
 import { isUnlocked, listVault, lockEverything, openItem, removeEmptyMemoryLocks, type LockSummary } from './vault';
 
 // A tiny shared store so every screen sees the same library and updates together.
@@ -58,6 +59,7 @@ export function refreshLibrary(): Promise<void> {
           } catch (e) {
             console.warn('Cache clean-up failed', e);
           }
+          await finishInterruptedWrites().catch((e) => console.warn('Could not check interrupted changes', e));
           const n = await migrateToPublicLibrary();
           if (n) console.log(`Moved ${n} memories to Pictures/Melo Moment`);
         }

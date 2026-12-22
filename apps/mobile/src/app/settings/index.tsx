@@ -32,6 +32,7 @@ export default function Settings() {
       ? ([
           { icon: 'lock', title: 'Privacy and security', detail: 'App lock, fingerprint, auto-lock', go: section('security') },
           { icon: 'share', title: 'Backup', detail: 'Google Drive, backup file', go: section('backup') },
+          { icon: 'folderPlus', title: 'Import memories', detail: 'Memories and backups found on this phone', go: () => router.push('/settings/import') },
           { icon: 'folder', title: 'Storage', detail: 'Space used, clear cache', go: section('storage') },
         ] as Row[])
       : []),

@@ -26,6 +26,10 @@ export interface Settings {
   clickSound: FeedbackLevel;
   /** Which hand the main buttons are placed for. */
   hand: Hand;
+  /** Put the Melo mark on the picture the gallery shows. */
+  galleryMark: boolean;
+  /** The home screen's offer to mark older memories was answered. */
+  markOfferSeen: boolean;
 }
 
 export type Hand = 'both' | 'right' | 'left';
@@ -39,7 +43,7 @@ export type Rotation = 'device' | 'auto' | 'portrait';
 export type AutoLockMinutes = 0 | 1 | 5 | 15;
 export const AUTO_LOCK_CHOICES: AutoLockMinutes[] = [1, 5, 15, 0];
 
-const DEFAULTS: Settings = { appearance: 'system', shareTipSeen: false, autoLockMinutes: 5, tourSeen: false, driveAuto: true, driveWifiOnly: true, biometricUnlock: false, rotation: 'device', vibration: 'low', clickSound: 'off', hand: 'both' };
+const DEFAULTS: Settings = { appearance: 'system', shareTipSeen: false, autoLockMinutes: 5, tourSeen: false, driveAuto: true, driveWifiOnly: true, biometricUnlock: false, rotation: 'device', vibration: 'low', clickSound: 'off', hand: 'both', galleryMark: true, markOfferSeen: false };
 
 function settingsFile(): File {
   return new File(privateDir(), 'settings.json');
@@ -65,6 +69,8 @@ export function loadSettings(): Settings {
       vibration: isLevel(raw.vibration) ? raw.vibration : DEFAULTS.vibration,
       clickSound: isLevel(raw.clickSound) ? raw.clickSound : DEFAULTS.clickSound,
       hand: raw.hand === 'right' || raw.hand === 'left' ? raw.hand : 'both',
+      galleryMark: raw.galleryMark !== false,
+      markOfferSeen: raw.markOfferSeen === true,
     };
   } catch {
     return DEFAULTS;

@@ -11,6 +11,7 @@ import {
 } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
+import { versionedSource } from '@/lib/library';
 
 const MAX_SCALE = 5;
 const DOUBLE_TAP_SCALE = 2.5;
@@ -250,7 +251,7 @@ export function ZoomableImage({
     <GestureDetector gesture={gesture}>
       <Animated.View style={[StyleSheet.absoluteFill, style]}>
         <Image
-          source={cacheKey ? { uri, cacheKey } : { uri }}
+          source={!uri ? null : cacheKey ? versionedSource(uri, cacheKey) : { uri }}
           style={StyleSheet.absoluteFill}
           contentFit="contain"
           transition={250}

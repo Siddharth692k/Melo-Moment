@@ -204,6 +204,71 @@ export function writeMelo(input: WriteMeloInput): { bytes: Uint8Array; manifest:
   return { bytes: concatBytes([image, ...blobs, manifestBytes, footer]), manifest };
 }
 
+/** The look of the Melo mark drawn now, stored with the cover so earlier looks can be redrawn. */
+export const MARK_STYLE = 3;
+
+/** True when the JPEG is only the cover and every slide is in `photos` (see manifest.cover). */
+export function hasSeparateCover(m: Pick<Manifest, 'cover' | 'photos'>): boolean {
+  return !!m.cover && m.photos.length > 0;
+}
+
+/** Which cover to use: the first photo, a copy of one of the photos (by place, from 0), or a picture of its own. */
+export type CoverChoice = { type: 'first' } | { type: 'photo'; index: number } | { type: 'picture'; image: Uint8Array };
+
+/** The photos in slide order (exact bytes). */
+export function slidesOf(melo: MeloPhoto): Uint8Array[] {
+  const extra = melo.manifest.photos.map((p) => melo.photoData(p.id));
+  return hasSeparateCover(melo.manifest) ? extra : [melo.image, ...extra];
+}
+
+/** The cover a memory has now. */
+export function coverChoiceOf(melo: MeloPhoto): CoverChoice {
+  if (!hasSeparateCover(melo.manifest)) return { type: 'first' };
+  const index = melo.manifest.photos.findIndex((p) => p.id === melo.manifest.cover?.from);
+  return index < 0 ? { type: 'picture', image: melo.image } : index === 0 ? { type: 'first' } : { type: 'photo', index };
+}
+
+/**
+ * Changes only the cover. The photos, their order, the sound and the date stay as they are.
+ * `marked` is a copy of the chosen cover with the Melo mark. Without `updatedAt` the memory
+ * doesn't count as edited.
+ */
+export function setCover(bytes: Uint8Array, choice: CoverChoice, { updatedAt, marked }: { updatedAt?: string; marked?: Uint8Array | null } = {}): { bytes: Uint8Array; manifest: Manifest } {
+  const melo = readMelo(bytes);
+  if (!melo) throw new MeloFormatError('This photo has no audio yet.');
+  const { format: _f, version: _v, durationMs: _d, tracks, photos: _p, cover: _c, ...rest } = melo.manifest;
+  const layout = coverLayout(slidesOf(melo), choice, marked);
+  return writeMelo({
+    image: layout.image,
+    audio: Object.fromEntries(tracks.map((t) => [t.id, melo.trackData(t.id)])),
+    photos: layout.photos,
+    manifest: { ...rest, ...layout.manifest, ...(updatedAt ? { updatedAt } : {}), tracks: tracks.map(({ offset: _o, length: _l, ...t }) => t) },
+  });
+}
+
+/** Lays the slides and the chosen cover out the way the file stores them. */
+export function coverLayout(
+  slides: Uint8Array[],
+  choice: CoverChoice,
+  marked?: Uint8Array | null,
+): { image: Uint8Array; photos: Record<string, Uint8Array>; manifest: Pick<ManifestDraft, 'cover' | 'photos'> } {
+  const picked = choice.type === 'picture' ? choice.image : slides[choice.type === 'photo' ? choice.index : 0];
+  if (!picked || slides.length === 0) throw new MeloFormatError('The memory has no such photo.');
+  const index = choice.type === 'photo' ? choice.index : 0;
+  // The first photo as an unmarked cover needs nothing extra: it is the JPEG, as in every older file.
+  const own = !!marked || choice.type === 'picture' || index > 0;
+  const stored = own ? slides : slides.slice(1);
+  const id = (i: number) => `p${i + (own ? 1 : 2)}`;
+  return {
+    image: marked ?? picked,
+    photos: Object.fromEntries(stored.map((b, i) => [id(i), b])),
+    manifest: {
+      photos: stored.map((_, i) => ({ id: id(i), mime: 'image/jpeg' as const })),
+      cover: own ? { ...(choice.type === 'picture' ? {} : { from: id(index) }), ...(marked ? { mark: MARK_STYLE } : {}) } : undefined,
+    },
+  };
+}
+
 /** Returns only the JPEG image, without any Melo trailer ("remove audio"). */
 export function stripMelo(bytes: Uint8Array): Uint8Array {
   return bytes.subarray(0, findJpegEnd(bytes));

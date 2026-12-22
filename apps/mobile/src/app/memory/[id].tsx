@@ -16,6 +16,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { showDialog } from '@/components/Dialog';
+import { toastDone, toastFailed, useToastLift } from '@/components/Toast';
 import { CollectionPicker } from '@/components/CollectionPicker';
 import { Caption } from '@/components/Caption';
 import { Icon } from '@/components/Icon';
@@ -33,6 +34,7 @@ import { useMixPlayer, type MixTrack } from '@/lib/mix-player';
 import { shareWithChoice } from '@/components/ShareMemory';
 import { centredInset } from '@/theme/layout';
 import { useHand } from '@/lib/hand';
+import { firstPhotoKey, useFirstPhotos } from '@/lib/first-photo';
 import { listFor } from '@/lib/memory-lists';
 import { playerColors as c } from '@/theme/theme';
 
@@ -80,7 +82,7 @@ export default function PlayerScreen() {
   // Tap the photo to hide the controls for a full-screen view (kept from memory to memory).
   const [chrome, setChrome] = useState(true);
 
-  // Slides: the cover and any extra photos, copied out of the file when needed.
+  // Slides: the memory's photos, copied out of the file when needed.
   const memoryId = memory?.id;
   const contentKey = memory ? contentKeyOf(memory) : '';
   const [slides, setSlides] = useState<{ key: string; uris: string[] } | null>(null);
@@ -98,7 +100,8 @@ export default function PlayerScreen() {
   }, [memoryId, contentKey]);
   // Which photo shows. Like a carousel: you change it by swiping; the music just keeps going.
   const [slidePick, setSlidePick] = useState<{ id: string; index: number; from?: number }>({ id, index: 0 });
-  const slideUris = memory ? (slides?.key === contentKey ? slides.uris : [memory.uri]) : [];
+  const firstPhoto = useFirstPhotos([prevMemory, memory, nextMemory]);
+  const slideUris = memory ? (slides?.key === contentKey ? slides.uris : [firstPhoto(memory)]) : [];
   const slideCount = slideUris.length;
   const slide = Math.min(slideCount - 1, Math.max(0, slidePick.id === id ? slidePick.index : 0));
   /** Swiping changes only the photo (stops at the first and last, like Instagram); the audio is untouched. */
@@ -153,19 +156,19 @@ export default function PlayerScreen() {
                 pointerEvents={i === 1 ? 'auto' : 'none'}
               >
                 {/* The memory's photos on a sideways strip: photo k sits at k widths and keeps its key,
-                    so the one coming in becomes the current one (neighbour pages show their cover,
+                    so the one coming in becomes the current one (neighbour pages show their first photo,
                     under the same key as the current page's first photo). */}
                 <Animated.View style={[StyleSheet.absoluteFill, i === 1 ? photoStrip : null]}>
                   {(i === 1 ? [slide - 1, slide, slide + 1] : [0]).map((k) => {
-                    const uris = i === 1 ? slideUris : [m.uri];
+                    const uris = i === 1 ? slideUris : [firstPhoto(m)];
                     const centre = i !== 1 || k === slide;
                     if (k < 0 || k >= uris.length || (!centre && !photoCalm && k !== slidePick.from)) return null;
                     const live = i === 1 && centre;
                     return (
                       <View key={`${m.id}-${k}`} style={[StyleSheet.absoluteFill, { transform: [{ translateX: k * screenW }] }]} pointerEvents={live ? 'auto' : 'none'}>
                         <ZoomableImage
-                          uri={uris[k] ?? m.uri}
-                          cacheKey={k === 0 ? `${m.id}:${m.manifest.updatedAt ?? m.manifest.createdAt}` : undefined}
+                          uri={uris[k] ?? ''}
+                          cacheKey={k === 0 ? firstPhotoKey(m, uris[k]) : undefined}
                           accessibilityLabel={live ? `${m.caption || 'Photo'}${slideCount > 1 ? `, photo ${slide + 1} of ${slideCount}` : ''}` : ''}
                           {...(live
                             ? {
@@ -225,6 +228,9 @@ function Player({
   const memory = memoryIn(library, id);
   const favorite = library?.favorites.includes(id) ?? false;
   const insets = useSafeAreaInsets();
+  // Toasts sit above the controls while they show.
+  const [panelHeight, setPanelHeight] = useState(0);
+  useToastLift(chrome ? panelHeight : 0);
   // On tablets the controls stay a readable width, centred over the photo.
   const side = centredInset(useWindowDimensions().width);
   const [sources, setSources] = useState<{
@@ -379,8 +385,9 @@ function Player({
       await saveOpenedMemory(memory!);
       await refreshLibrary();
       forgetOpened(memory!.id);
+      toastDone('Memory saved');
     } catch (e) {
-      showDialog('Couldn’t save the memory', e instanceof Error ? e.message : String(e));
+      toastFailed('Couldn’t save the memory', e);
     } finally {
       setSaving(false);
     }
@@ -409,8 +416,9 @@ function Player({
         await lockMemory(memory!, c.lockId, c.folder);
       }
       await refreshLibrary();
+      toastDone(c.then === 'remove' ? 'Lock removed' : `Moved to “${c.folder || 'Unsorted'}”`);
     } catch (e) {
-      showDialog(c.then === 'remove' ? 'Couldn’t remove the lock' : 'Couldn’t move the memory', e instanceof Error ? e.message : String(e));
+      toastFailed(c.then === 'remove' ? 'Couldn’t remove the lock' : 'Couldn’t move the memory', e);
     }
   }
 
@@ -458,8 +466,9 @@ function Player({
                     try {
                       await moveLockedItem(memory!.lock!.item, folder);
                       await refreshLibrary();
+                      toastDone(`Moved to “${folder || 'Unsorted'}”`, 'It isn’t locked any more.');
                     } catch (e) {
-                      showDialog('Couldn’t move the memory', e instanceof Error ? e.message : String(e));
+                      toastFailed('Couldn’t move the memory', e);
                     }
                   },
                 }),
@@ -472,8 +481,9 @@ function Player({
         await moveMemory(memory!, folder);
       }
       await refreshLibrary();
+      toastDone(`Moved to “${folder || 'Unsorted'}”`);
     } catch (e) {
-      showDialog('Couldn’t move the memory', e instanceof Error ? e.message : String(e));
+      toastFailed('Couldn’t move the memory', e);
     }
   }
 
@@ -491,8 +501,9 @@ function Player({
               else await deleteMemory(memory!);
               await refreshLibrary();
               router.back();
+              toastDone('Memory deleted');
             } catch (e) {
-              showDialog('Couldn’t delete the memory', e instanceof Error ? e.message : String(e));
+              toastFailed('Couldn’t delete the memory', e);
             }
           };
           if (locked) setGuard({ lockId: locked.lockId, title: 'Confirm to delete', run });
@@ -580,6 +591,7 @@ function Player({
 
       {chrome && (
         <Animated.View
+          onLayout={(e) => setPanelHeight(e.nativeEvent.layout.height)}
           style={[
             panelFade,
             styles.panel,

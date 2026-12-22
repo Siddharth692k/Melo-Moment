@@ -8,7 +8,7 @@ import { Icon } from './Icon';
 import { memoryTitle } from './MemoryTile';
 import { Pressable } from './Pressable';
 import { IconButton, PrimaryButton, Text } from './ui';
-import type { Memory } from '@/lib/library';
+import { coverSource, type Memory } from '@/lib/library';
 import { SORTS, type SortKey } from '@/lib/sorting';
 import { useTheme } from '@/theme/theme';
 
@@ -89,7 +89,7 @@ function ArrangeBody({ memories, onCancel, onDone }: { memories: Memory[]; onCan
         contentContainerStyle={{ paddingHorizontal: space.lg, gap: space.sm, paddingBottom: space.lg }}
         renderItem={({ item, index }) => (
           <View style={[styles.row, { backgroundColor: colors.surface }]}>
-            <Image source={{ uri: item.uri }} style={styles.thumb} contentFit="cover" recyclingKey={item.id} />
+            <Image source={coverSource(item)} style={styles.thumb} contentFit="cover" recyclingKey={item.id} />
             <Text numberOfLines={2} style={{ flex: 1 }}>
               {memoryTitle(item)}
             </Text>

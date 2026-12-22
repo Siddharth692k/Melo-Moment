@@ -37,6 +37,16 @@ Legend: **Free** = no running cost. **Paid** = needs a server, storage or accoun
 | F12 | ✅ Done (21 Dec 2026). A QR code to get the app: on the website (wide screens) and in Settings | S |
 | F13 | Videos in a memory, with a switch to mute the video's own sound. **Plan below, waiting for approval** | L |
 
+## Proposed 22 Dec 2026, waiting for approval
+
+| # | Feature | Notes |
+|---|---|---|
+| F14 | Update pop-up in the app | Read a small `version.json` on the website (not the GitHub API: 60 requests an hour per IP address). Pop-up with what's new, download the release APK, check its SHA-256, open Android's installer. Needs `REQUEST_INSTALL_PACKAGES` and a line in the privacy policy. |
+| F15 | Tell memories from originals in the gallery | **Mark built 22 Dec 2026:** automatic, one tap for older memories, one switch in Appearance. Still proposed: a private safety copy so a memory deleted in the gallery can be restored; an offer to remove the original after saving. |
+| F16 | Short messages (toasts) at the bottom | **Built 22 Dec 2026, confirmed on the phone:** says when an action worked or failed; closes by itself, with the cross or with a swipe to either side. `components/Toast.tsx`. |
+| F17 | Import list | **Built 22 Dec 2026, confirmed on the phone:** Settings › Import memories shows the memories and backups found on the phone (`lib/phone-files.ts`, `app/settings/import.tsx`). Uses `MANAGE_EXTERNAL_STORAGE`, asked for only there; Google Play allows it only for some kinds of apps, so remove it (the file picker stays) before a Play release. |
+| D1 | Android developer verification | Global rollout starts January 2027, spreading over several months. Unregistered apps need Android's advanced flow. Free limited account: up to 20 devices. The owner has to register. |
+
 ## Website and outreach: now, free
 
 | # | Item |

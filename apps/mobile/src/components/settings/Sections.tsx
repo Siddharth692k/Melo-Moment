@@ -6,13 +6,17 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Pressable } from '@/components/Pressable';
 import { showDialog } from '@/components/Dialog';
+import { toastDone, toastFailed } from '@/components/Toast';
 import { Icon } from '@/components/Icon';
 import { PrimaryButton, Text } from '@/components/ui';
 import { backend } from '@/lib/backend';
-import { backupSummary, exportBackup, FOUND_TITLE, foundMessage, hasLockedMemories, RestoreCancelled, restoredText, restoreEverything, type BackupSummary } from '@/lib/backup';
+import { backupSummary, exportBackup, hasLockedMemories, type BackupSummary } from '@/lib/backup';
 import { backUpNow, forgetDriveIndex, restoreFromDrive, useDriveStatus } from '@/lib/drive-backup';
 import { connectGoogle, disconnectGoogle, googleEmail, isGoogleConnected } from '@/lib/google';
 import { clearCache, storageUse, type StorageUse } from '@/lib/cache';
+import { IS_SUPPORTED, needsMarkChange } from '@/lib/library';
+import { markedText, markOlder, useMarkProgress } from '@/lib/mark-older';
+import { restoreWithDialogs } from '@/lib/restore-dialogs';
 import { formatBytes } from '@/lib/format';
 import { refreshLibrary, relockAll, useLibrary } from '@/lib/library-store';
 import { AUTO_LOCK_CHOICES, FEEDBACK_LEVELS, loadSettings, saveSettings, type Appearance, type AutoLockMinutes, type FeedbackLevel, type Rotation, type Hand } from '@/lib/settings';
@@ -21,7 +25,7 @@ import { AppLockConfirmSheet, AppLockSetupSheet } from '@/components/LockSheets'
 import { appLockStatus, removeAppLock, setAppLockEnabled, type AppLockStatus } from '@/lib/app-lock';
 import { biometricsAvailable, confirmWithBiometrics, forgetAllLockKeys } from '@/lib/biometrics';
 import { applyRotation } from '@/lib/rotation';
-import { askPhotoAccess, recoverWithDialogs } from '@/lib/recover';
+import { askPhotoAccess } from '@/lib/recover';
 import { useTheme } from '@/theme/theme';
 
 const OPTIONS: { value: Appearance; label: string; detail: string }[] = [
@@ -85,6 +89,7 @@ export function AppearancePage() {
           <Choice key={o.value} first={i === 0} label={o.label} detail={o.detail} selected={appearance === o.value} onPress={() => setAppearance(o.value)} />
         ))}
       </Group>
+      <GalleryMarkSection />
       <RotationSection />
       <HandSection />
     </>
@@ -96,6 +101,47 @@ const HANDS: { value: Hand; label: string; detail: string }[] = [
   { value: 'right', label: 'Right hand', detail: 'The + button and play on the right, easy to reach with your right thumb' },
   { value: 'left', label: 'Left hand', detail: 'The + button and play on the left, easy to reach with your left thumb' },
 ];
+
+/** Settings › Appearance › In your gallery: the Melo mark, and one tap to bring older memories in line. */
+function GalleryMarkSection() {
+  const library = useLibrary();
+  const progress = useMarkProgress();
+  const [on, setOn] = useState(() => loadSettings().galleryMark);
+  const older = library?.memories.filter((m) => needsMarkChange(m, on)).length ?? 0;
+  if (!IS_SUPPORTED) return null;
+  const count = `${older} ${older === 1 ? 'memory' : 'memories'}`;
+  return (
+    <View style={{ gap: space.sm }}>
+      <Group title="In your gallery" note="So you don’t delete a memory thinking it’s a copy of your photo. Inside Melo Moment your photos stay clean.">
+        <ToggleRow
+          first
+          label="Melo mark"
+          detail="A small, faint sun on the photo, bottom right"
+          value={on}
+          disabled={progress !== null}
+          onChange={(v) => {
+            saveSettings({ ...loadSettings(), galleryMark: v });
+            setOn(v);
+          }}
+        />
+      </Group>
+      {(older > 0 || progress) && (
+        <PrimaryButton
+          label={progress ? (progress.total ? `${progress.done} of ${progress.total}…` : 'Starting…') : on ? `Mark ${count} made earlier` : `Remove the mark from ${count}`}
+          variant="secondary"
+          disabled={progress !== null}
+          onPress={async () => {
+            const r = await markOlder(on);
+            if (!r) return;
+            const { title, message } = markedText(on, r);
+            if (r.done > 0 && r.failed === 0) toastDone(title, message);
+            else showDialog(title, message);
+          }}
+        />
+      )}
+    </View>
+  );
+}
 
 /** Settings › Appearance › Buttons for: which side the main buttons sit on. */
 function HandSection() {
@@ -168,12 +214,12 @@ export function SecurityPage() {
   );
 }
 
-/** Settings › Storage: space used, clear cache, memories from before reinstalling. */
+/** Settings › Storage: space used, clear cache. */
 export function StoragePage() {
   const { colors } = useTheme();
   const library = useLibrary();
   const [use, setUse] = useState<(StorageUse & { memories: number }) | null>(null);
-  const [busy, setBusy] = useState<'clear' | 'recover' | null>(null);
+  const [busy, setBusy] = useState<'clear' | null>(null);
   const [version, setVersion] = useState(0);
   const memoriesKey = library?.memories.map((m) => m.file.uri).join('|') ?? '';
 
@@ -199,6 +245,9 @@ export function StoragePage() {
       relockAll(); // open locked memories use cached copies
       await clearCache();
       await refreshLibrary();
+      toastDone('Cache cleared');
+    } catch (e) {
+      toastFailed('Couldn’t clear the cache', e);
     } finally {
       setBusy(null);
       setVersion((v) => v + 1);
@@ -229,19 +278,6 @@ export function StoragePage() {
           Never deletes your memories or recordings.
         </Text>
       </View>
-      <View style={{ gap: space.sm }}>
-        <PrimaryButton
-          label="Find memories from before reinstalling"
-          variant="secondary"
-          busy={busy === 'recover'}
-          onPress={async () => {
-            setBusy('recover');
-            await recoverWithDialogs(showDialog, refreshLibrary);
-            setBusy(null);
-            setVersion((v) => v + 1);
-          }}
-        />
-      </View>
     </>
   );
 }
@@ -267,7 +303,7 @@ export function BackupPage() {
     try {
       await exportBackup();
     } catch (e) {
-      showDialog('Couldn’t make the backup', e instanceof Error ? e.message : String(e));
+      toastFailed('Couldn’t make the backup', e);
     } finally {
       setBusy(null);
     }
@@ -277,23 +313,9 @@ export function BackupPage() {
     const picked = await onePicker(() => DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true }));
     if (!picked || picked.canceled || !picked.assets[0]) return;
     setBusy('restore');
-    try {
-      const r = await restoreEverything(picked.assets[0].uri, undefined, (count) =>
-        new Promise((resolve) =>
-          showDialog(FOUND_TITLE, foundMessage(count), [
-            { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
-            { text: 'Continue', onPress: () => resolve(true) },
-          ]),
-        ),
-      );
-      await refreshLibrary();
-      showDialog('Backup restored', restoredText(r));
-    } catch (e) {
-      if (!(e instanceof RestoreCancelled)) showDialog('Couldn’t restore the backup', e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(null);
-      setVersion((v) => v + 1);
-    }
+    await restoreWithDialogs(picked.assets[0].uri);
+    setBusy(null);
+    setVersion((v) => v + 1);
   }
 
   return (
@@ -525,7 +547,11 @@ function DriveSection() {
       const e = await connectGoogle();
       if (e) {
         setEmail(e);
-        backUpNow().catch(() => {}); // the first backup starts straight away
+        toastDone('Google Drive connected', 'Your first backup has started.');
+        backUpNow().then(
+          () => toastDone('Backed up to Google Drive'),
+          (err) => toastFailed('Couldn’t back up', err),
+        );
       }
     } catch (e) {
       showDialog('Couldn’t connect Google Drive', e instanceof Error ? e.message : String(e));
@@ -547,6 +573,7 @@ function DriveSection() {
             await disconnectGoogle();
             forgetDriveIndex();
             setEmail(null);
+            toastDone('Google Drive disconnected');
           },
         },
       ],
@@ -624,7 +651,11 @@ function DriveSection() {
             busy={drive.running === 'backup'}
             disabled={drive.running !== null}
             onPress={async () => {
-              if (await confirmLockedBackup()) backUpNow().catch(() => {});
+              if (!(await confirmLockedBackup())) return;
+              backUpNow().then(
+                () => toastDone('Backed up to Google Drive'),
+                (err) => toastFailed('Couldn’t back up', err),
+              );
             }}
           />
           <PrimaryButton
