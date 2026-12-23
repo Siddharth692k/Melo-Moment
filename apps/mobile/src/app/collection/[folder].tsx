@@ -1,4 +1,5 @@
 import { fabSide, useHand } from '@/lib/hand';
+import { openScreen } from '@/lib/open-screen';
 import { space } from '@melo/design';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
@@ -25,7 +26,7 @@ import { lockMemory, removeLock } from '@/lib/vault';
 import { gridColumns } from '@/theme/layout';
 import { useTheme } from '@/theme/theme';
 import { ArrangeSheet, SortButton } from '@/components/SortControls';
-import { collectionSort, renameCollectionSort, setCollectionSort, sortMemories, type SortKey } from '@/lib/sorting';
+import { collectionSort, removeCollectionSort, renameCollectionSort, setCollectionSort, sortMemories, type SortKey } from '@/lib/sorting';
 
 interface Cell {
   key: string;
@@ -59,8 +60,8 @@ export default function CollectionScreen() {
     ? (library?.unlocked.filter((m) => m.lock?.lockId === lockId) ?? [])
     : (library?.memories.filter((m) => m.folder === folder) ?? []);
   // Memories in this collection locked one by one: open ones as photos, the rest as lock tiles.
-  const ownLocked = lockId ? [] : (library?.unlocked.filter((m) => m.folder === folder && m.lock && m.lock.lockId !== lockId) ?? []);
-  const lockedHere = lockId ? [] : stillLocked(library, folder);
+  const ownLocked = library?.unlocked.filter((m) => m.folder === folder && m.lock && m.lock.lockId !== lockId) ?? [];
+  const lockedHere = stillLocked(library, folder).filter((e) => e.lockId !== lockId);
   // The order chosen for this collection (or arranged by hand).
   const [sorting, setSorting] = useState<{ folder: string; sort: SortKey; order: string[] }>(() => ({ folder, ...collectionSort(folder) }));
   const current = sorting.folder === folder ? sorting : { folder, ...collectionSort(folder) };
@@ -151,9 +152,10 @@ export default function CollectionScreen() {
       try {
         await deleteCollection(folder, library?.memories ?? [], mode);
         removeCollectionSong(folder);
+        removeCollectionSort(folder);
         await refreshLibrary();
         router.back();
-        toastDone('Collection deleted', n === 0 ? undefined : mode === 'keep' ? 'Its memories are in Unsorted.' : 'Its memories are deleted too.');
+        toastDone('Collection deleted', n === 0 ? undefined : mode === 'keep' ? n === 1 ? 'Its memory is in Unsorted.' : 'Its memories are in Unsorted.' : n === 1 ? 'Its memory is deleted too.' : 'Its memories are deleted too.');
       } catch (e) {
         toastFailed('Couldn’t delete the collection', e);
       }
@@ -167,11 +169,11 @@ export default function CollectionScreen() {
     }
     showDialog(
       `Delete “${folder}”?`,
-      `It has ${n} ${n === 1 ? 'memory' : 'memories'}. Keep them in Unsorted, or delete them too? Deleting can’t be undone.`,
+      `It has ${n} ${n === 1 ? 'memory' : 'memories'}. Keep ${n === 1 ? 'it' : 'them'} in Unsorted, or delete ${n === 1 ? 'it' : 'them'} too? Deleting can’t be undone.`,
       [
         { text: 'Cancel', style: 'cancel' },
-        { text: 'Keep memories', onPress: () => done('keep') },
-        { text: 'Delete memories', style: 'destructive', onPress: () => done('delete') },
+        { text: n === 1 ? 'Keep the memory' : 'Keep memories', onPress: () => done('keep') },
+        { text: n === 1 ? 'Delete the memory' : 'Delete memories', style: 'destructive', onPress: () => done('delete') },
       ],
     );
   }
@@ -284,7 +286,7 @@ export default function CollectionScreen() {
             Add a memory to this collection, or move one here from its player screen.
           </Text>
           <View style={{ alignSelf: 'stretch', marginTop: space.md }}>
-            <PrimaryButton label="Add a memory" icon="plus" onPress={() => router.push({ pathname: '/create', params: { folder } })} />
+            <PrimaryButton label="Add a memory" icon="plus" onPress={() => openScreen({ pathname: '/create', params: { folder } })} />
           </View>
         </View>
       ) : (
@@ -315,7 +317,7 @@ export default function CollectionScreen() {
                       color={colors.onPrimary}
                       background={colors.primary}
                       // A new route: typed-route names are regenerated at build time.
-                      onPress={() => router.push({ pathname: '/collection-play/[folder]', params: { folder } } as unknown as Href)}
+                      onPress={() => openScreen({ pathname: '/collection-play/[folder]', params: { folder } } as unknown as Href)}
                     />
                   </>
                 ) : null}
@@ -343,7 +345,7 @@ export default function CollectionScreen() {
                 // With a collection song, memories play in the collection player, under that song.
                 onPress={
                   collectionSong
-                    ? () => router.push({ pathname: '/collection-play/[folder]', params: { folder, start: item.memory!.id } } as unknown as Href)
+                    ? () => openScreen({ pathname: '/collection-play/[folder]', params: { folder, start: item.memory!.id } } as unknown as Href)
                     : undefined
                 }
                 memory={item.memory}
@@ -381,7 +383,7 @@ export default function CollectionScreen() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Add a memory to ${folder}`}
-          onPress={() => router.push({ pathname: '/create', params: { folder } })}
+          onPress={() => openScreen({ pathname: '/create', params: { folder } })}
           style={({ pressed }) => [styles.fab, fabSide(hand), { bottom: insets.bottom + space.xl, opacity: pressed ? 0.85 : 1 }]}
         >
           <View style={[styles.fabInner, { backgroundColor: colors.primary }]}>
@@ -417,7 +419,7 @@ export default function CollectionScreen() {
           const target = unlockingItem;
           setUnlockingItem(null);
           await refreshLibrary();
-          if (target) router.push({ pathname: '/memory/[id]', params: { id: target.memoryId } });
+          if (target) openScreen({ pathname: '/memory/[id]', params: { id: target.memoryId } });
         }}
       />
       <NameDialog

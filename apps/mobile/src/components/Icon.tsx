@@ -143,8 +143,8 @@ export function Icon({ name, size = 24, color }: Props) {
       {name === 'crop' && <Path d="M7 3v12.5a1.5 1.5 0 0 0 1.5 1.5H21M3 7h12.5A1.5 1.5 0 0 1 17 8.5V21" {...stroke} />}
       {name === 'rotate' && (
         <>
-          <Rect x={9.5} y={9.5} width={10} height={10} rx={1.5} {...stroke} />
-          <Path d="M4.5 13A8 8 0 0 1 12.5 5H15M12.5 2.5L15 5l-2.5 2.5" {...stroke} />
+          <Rect x={4.5} y={9.5} width={10} height={10} rx={1.5} {...stroke} />
+          <Path d="M19.5 13A8 8 0 0 0 11.5 5H9M11.5 2.5L9 5l2.5 2.5" {...stroke} />
         </>
       )}
       {name === 'flip' && <Path d="M12 3v18M9 6.5L3.5 17.5H9zM15 6.5l5.5 11H15z" {...stroke} />}

@@ -395,7 +395,10 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
   /** "Browse files instead": the system file picker, for songs outside the music library. */
   async function browseSongFile() {
     setSheet(null);
-    const result = await onePicker(() => DocumentPicker.getDocumentAsync({ type: 'audio/*', copyToCacheDirectory: true }));
+    const result = await onePicker(() => DocumentPicker.getDocumentAsync({ type: 'audio/*', copyToCacheDirectory: true })).catch((e) => {
+      setError(e instanceof Error ? e.message : String(e));
+      return null;
+    });
     if (!result || result.canceled || !result.assets[0]) return;
     const a = result.assets[0];
     setBusy('audio');
@@ -1042,7 +1045,8 @@ const styles = StyleSheet.create({
   footer: { gap: space.sm, paddingHorizontal: space.lg, paddingTop: space.sm, width: '100%', alignSelf: 'center' },
   footerRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   backButton: { minHeight: 54, paddingHorizontal: space.xl, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' },
-  counter: { position: 'absolute', right: space.sm, bottom: space.sm, paddingHorizontal: space.sm, paddingVertical: 2, borderRadius: 999 },
+  // In the middle: a square or upright photo is narrower than its frame, so a corner would miss it.
+  counter: { position: 'absolute', alignSelf: 'center', bottom: space.sm, paddingHorizontal: space.sm, paddingVertical: 2, borderRadius: 999 },
   thumb: { width: 64, height: 64, borderRadius: 12, borderWidth: 2, overflow: 'hidden' },
   thumbImage: { width: '100%', height: '100%' },
   addThumb: { alignItems: 'center', justifyContent: 'center', borderStyle: 'dashed' },

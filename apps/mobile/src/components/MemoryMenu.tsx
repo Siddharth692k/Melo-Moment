@@ -4,7 +4,7 @@
 // Locked memories offer only Open and favourite here: sharing, moving and deleting them
 // ask for the PIN, which happens on their own screen.
 
-import { router } from 'expo-router';
+
 import { useState } from 'react';
 import { CollectionPicker } from './CollectionPicker';
 import { CoverSheet, pickCoverPicture } from './CoverSheet';
@@ -13,6 +13,7 @@ import { showDialog, type DialogButton } from './Dialog';
 import { toastDone, toastFailed } from './Toast';
 import { memoryTitle } from './MemoryTile';
 import type { Collection } from '@/lib/collections';
+import { openScreen } from '@/lib/open-screen';
 import { changeCover, deleteMemory, extractForEditing, moveMemory, renameMemory, type CoverInput, type Memory } from '@/lib/library';
 import { refreshLibrary, toggleFavorite, useLibrary } from '@/lib/library-store';
 import { shareWithChoice } from './ShareMemory';
@@ -29,7 +30,7 @@ export function useMemoryMenu() {
   function open(m: Memory, extra: DialogButton[] = []) {
     const favorite = library?.favorites.includes(m.id) ?? false;
     const buttons: DialogButton[] = [
-      { text: 'Open', onPress: () => router.push({ pathname: '/memory/[id]', params: { id: m.id } }) },
+      { text: 'Open', onPress: () => openScreen({ pathname: '/memory/[id]', params: { id: m.id } }) },
       { text: favorite ? 'Remove from favourites' : 'Add to favourites', onPress: () => toggleFavorite(m.id) },
     ];
     if (!m.lock && !m.opened) {
@@ -161,7 +162,7 @@ export function useMemoryMenu() {
 /** The collection long-press menu (Rename and Delete run on the collection screen). */
 export function openCollectionMenu(c: Collection) {
   const go = (action?: 'rename' | 'delete') =>
-    router.push({ pathname: '/collection/[folder]', params: action ? { folder: c.folder, action } : { folder: c.folder } });
+    openScreen({ pathname: '/collection/[folder]', params: action ? { folder: c.folder, action } : { folder: c.folder } });
   const buttons: DialogButton[] = [{ text: 'Open', onPress: () => go() }];
   if (!c.lockId) {
     buttons.push({ text: 'Rename', onPress: () => go('rename') }, { text: 'Delete', style: 'destructive', onPress: () => go('delete') });

@@ -1,5 +1,6 @@
 import { createAudioPlayer, type AudioPlayer } from 'expo-audio';
 import { useEffect, useRef, useState } from 'react';
+import { holdFocus, releaseFocus } from '@/lib/audio-focus';
 import { searchFreeMusic, type FreeTrack } from '@/lib/free-music';
 
 /**
@@ -9,10 +10,15 @@ import { searchFreeMusic, type FreeTrack } from '@/lib/free-music';
 export function usePreview() {
   const [previewing, setPreviewing] = useState<string | null>(null);
   const player = useRef<AudioPlayer | null>(null);
+  /** How whatever takes the sound next stops this preview. */
+  const held = useRef<(() => void) | null>(null);
 
   function release() {
     const p = player.current;
     player.current = null;
+    const pause = held.current;
+    held.current = null;
+    if (pause) releaseFocus(pause);
     if (!p) return;
     try {
       p.pause();
@@ -39,6 +45,8 @@ export function usePreview() {
       sub.remove();
       if (player.current !== p) return;
       if (intoSong && durationMs > 60_000) p.seekTo(30);
+      held.current = stop;
+      holdFocus(stop);
       p.play();
     });
   }

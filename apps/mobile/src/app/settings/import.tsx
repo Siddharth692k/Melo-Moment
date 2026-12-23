@@ -1,6 +1,5 @@
 import { radius, space } from '@melo/design';
 import * as DocumentPicker from 'expo-document-picker';
-import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, FlatList, RefreshControl, StyleSheet, View, useWindowDimensions } from 'react-native';
@@ -16,7 +15,7 @@ import { IconButton, PrimaryButton, Text } from '@/components/ui';
 import { formatBytes, formatMemoryDate } from '@/lib/format';
 import { useHand } from '@/lib/hand';
 import { importedText, importMemories } from '@/lib/import-memories';
-import { coverSource } from '@/lib/library';
+import { CoverImage } from '@/components/CoverImage';
 import { refreshLibrary } from '@/lib/library-store';
 import { onePicker } from '@/lib/one-picker';
 import { CAN_SEARCH_PHONE, hasPhoneAccess, openPhoneAccess, searchPhone, type Found, type FoundBackup, type FoundMemory } from '@/lib/phone-files';
@@ -370,12 +369,7 @@ function FoundTile({ found, size, on, isNew, disabled, onPress }: { found: Found
       style={({ pressed }) => ({ width: size, gap: 2, opacity: pressed ? 0.8 : 1 })}
     >
       <View>
-        <Image
-          source={coverSource(m)}
-          style={{ width: size, height: size, borderRadius: radius.photo, backgroundColor: colors.border, opacity: on ? 1 : 0.45 }}
-          contentFit="cover"
-          recyclingKey={m.id}
-        />
+        <CoverImage memory={m} style={{ width: size, height: size, borderRadius: radius.photo, backgroundColor: colors.border, opacity: on ? 1 : 0.45 }} />
         <View style={[styles.tick, on ? { backgroundColor: colors.primary, borderColor: colors.primary } : { backgroundColor: '#0006', borderColor: '#FFFFFF' }]}>
           {on && <Icon name="check" size={16} color={colors.onPrimary} />}
         </View>

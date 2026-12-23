@@ -6,6 +6,7 @@ import { Icon } from '@/components/Icon';
 import { SunMark } from '@/components/SunMark';
 import { IconButton, PrimaryButton, Text } from '@/components/ui';
 import { GUIDE } from '@/lib/guide';
+import { openScreen } from '@/lib/open-screen';
 import { readable } from '@/theme/layout';
 import { useTheme } from '@/theme/theme';
 
@@ -40,7 +41,7 @@ export default function Guide() {
             ))}
           </View>
         ))}
-        <PrimaryButton label="Watch the tour again" icon="play" variant="secondary" onPress={() => router.push('/tour')} />
+        <PrimaryButton label="Watch the tour again" icon="play" variant="secondary" onPress={() => openScreen('/tour')} />
       </ScrollView>
     </View>
   );

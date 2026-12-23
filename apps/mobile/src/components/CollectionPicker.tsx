@@ -8,6 +8,7 @@ import { refreshLibrary, useLibrary } from '@/lib/library-store';
 import { useTheme } from '@/theme/theme';
 import { Icon } from './Icon';
 import { NameDialog } from './NameDialog';
+import { toastFailed } from './Toast';
 import { Text } from './ui';
 
 interface Props {
@@ -29,9 +30,13 @@ export function CollectionPicker({ visible, title, selected, onClose, onPick }: 
 
   async function create(name: string) {
     setNaming(false);
-    const folder = await createCollection(name, collections.map((c) => c.folder));
-    await refreshLibrary();
-    onPick(folder);
+    try {
+      const folder = await createCollection(name, collections.map((c) => c.folder));
+      await refreshLibrary();
+      onPick(folder);
+    } catch (e) {
+      toastFailed('Couldn’t create the collection', e);
+    }
   }
 
   const row = (folder: string, label: string, detail: string, icon: 'folder' | 'photo' | 'lock') => {

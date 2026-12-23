@@ -13,7 +13,7 @@ export function listFor(library: LibraryState, key: ListKey | undefined): Memory
     const folder = key.slice(2);
     const lockId = library.collections.find((c) => c.folder === folder)?.lockId;
     const inside = lockId
-      ? library.unlocked.filter((m) => m.lock?.lockId === lockId)
+      ? library.unlocked.filter((m) => m.lock?.lockId === lockId || (m.folder === folder && m.lock))
       : [...library.memories.filter((m) => m.folder === folder), ...library.unlocked.filter((m) => m.folder === folder && m.lock)];
     const { sort, order } = collectionSort(folder);
     return sortMemories(inside, sort, order);

@@ -184,6 +184,9 @@ export function favoriteMemories(s: LibraryState): Memory[] {
   return s.favorites.map((id) => byId.get(id)).filter((m): m is Memory => !!m);
 }
 
+/** In a lock that isn't open right now. */
+export const isStillLocked = (id: string) => stillLocked(state).some((e) => e.memoryId === id);
+
 export function findMemory(id: string): Memory | undefined {
   return memoryIn(state, id);
 }

@@ -159,6 +159,9 @@ export async function restoreEverything(
   return { ...r, recovered, declined };
 }
 
+/** The memory in a locked file's name (`<memory id>.mvlt`); undefined for the lock's own file. */
+const lockedId = (file: string) => (file.endsWith('.mvlt') ? file.slice(0, -'.mvlt'.length) : undefined);
+
 /** Ids of the memories already on this phone (also those hidden by a reinstall, with photo permission). */
 async function memoriesHere(): Promise<Set<string>> {
   const ids = new Set((await listMemories()).map((m) => m.id));
@@ -192,6 +195,13 @@ export async function restoreBackup(uri: string, onProgress?: (text: string) => 
         .map((d) => d.name),
     );
     const addedLocks = new Set<string>();
+    // Locks with something to bring back: one removed since the backup doesn't lock its memories again.
+    const neededLocks = new Set<string>();
+    for (const e of index.entries) {
+      const [top, lock, file] = e.path.split('/');
+      const locked = top === 'vault' && file ? lockedId(file) : undefined;
+      if (locked && !have.has(locked)) neededLocks.add(lock!);
+    }
     const memoryCount = index.entries.filter((e) => e.path.startsWith('memories/')).length;
     let n = 0;
     for (const e of index.entries) {
@@ -221,9 +231,16 @@ export async function restoreBackup(uri: string, onProgress?: (text: string) => 
       } else if (top === 'collections.json') {
         mergeCollections(bytes);
       } else if (top === 'vault') {
-        if (existingLocks.has(a!)) continue; // that lock is already on this phone
-        writeNew(new Directory(privateDir(), 'vault', a!), b!, bytes);
-        addedLocks.add(a!);
+        const locked = lockedId(b!);
+        if (locked) {
+          // A locked memory missing here comes back under its lock (a lock keeps its key for life).
+          if (have.has(locked) || !(existingLocks.has(a!) || neededLocks.has(a!))) continue;
+          if (writeNew(new Directory(privateDir(), 'vault', a!), b!, bytes)) memories++;
+          have.add(locked);
+        } else if (!existingLocks.has(a!) && neededLocks.has(a!)) {
+          writeNew(new Directory(privateDir(), 'vault', a!), b!, bytes);
+          addedLocks.add(a!);
+        }
       } else if (top === 'sorting.json') {
         mergeSortingBackup(bytes);
       } else if (top === 'collection-songs.json') {
@@ -276,7 +293,7 @@ function mergeSettings(bytes: Uint8Array) {
   } catch {
     return;
   }
-  const keep: (keyof Settings)[] = ['appearance', 'autoLockMinutes', 'rotation', 'driveAuto', 'driveWifiOnly', 'shareTipSeen', 'vibration', 'clickSound', 'galleryMark'];
+  const keep: (keyof Settings)[] = ['appearance', 'autoLockMinutes', 'rotation', 'driveAuto', 'driveWifiOnly', 'shareTipSeen', 'vibration', 'clickSound', 'galleryMark', 'hand', 'slideSeconds', 'updateCheck'];
   const next: Settings = { ...loadSettings() };
   for (const k of keep) if (incoming[k] !== undefined) (next as unknown as Record<string, unknown>)[k] = incoming[k];
   saveSettings(next);
@@ -344,12 +361,14 @@ function mergeFavorites(bytes: Uint8Array) {
 /** Collections: ones missing on this phone are added; existing ones are kept as they are. */
 function mergeCollections(bytes: Uint8Array) {
   const f = new File(privateDir(), 'collections.json');
-  let incoming: { collections?: Record<string, unknown> };
+  let incoming: { collections?: Record<string, { madeHere?: boolean }> };
   try {
-    incoming = JSON.parse(new TextDecoder().decode(bytes)) as { collections?: Record<string, unknown> };
+    incoming = JSON.parse(new TextDecoder().decode(bytes)) as typeof incoming;
   } catch {
     return;
   }
+  // Made in the install the backup came from, not in this one.
+  for (const v of Object.values(incoming.collections ?? {})) delete v.madeHere;
   const current = readJson<{ collections?: Record<string, unknown> }>(f)?.collections ?? {};
   writeJson(f, { version: 1, collections: { ...(incoming.collections ?? {}), ...current } });
 }

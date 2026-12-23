@@ -1,8 +1,9 @@
 import { fabSide, useHand } from '@/lib/hand';
+import { openScreen } from '@/lib/open-screen';
 import { onThisDay } from '@melo/core';
 import { radius, space } from '@melo/design';
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
+
 import { useMemo, useState } from 'react';
 import { FlatList, Platform, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Pressable } from '@/components/Pressable';
@@ -20,7 +21,8 @@ import { recoverWithDialogs } from '@/lib/recover';
 import type { StoredFile } from '@/lib/backend';
 import { markedText, markOlder, useMarkProgress } from '@/lib/mark-older';
 import { loadSettings, saveSettings } from '@/lib/settings';
-import { coverSource, IS_SUPPORTED, copyToCache, needsMarkChange, type Memory } from '@/lib/library';
+import { IS_SUPPORTED, copyToCache, needsMarkChange, type Memory } from '@/lib/library';
+import { CoverImage } from '@/components/CoverImage';
 import { showDialog } from '@/components/Dialog';
 import { toastDone, toastFailed, useToastLift } from '@/components/Toast';
 import { favoriteMemories, refreshLibrary, stillLocked, useLibrary } from '@/lib/library-store';
@@ -68,9 +70,13 @@ export default function Home() {
 
   async function newCollection(name: string) {
     setNaming(false);
-    const folder = await createCollection(name, collections.map((c) => c.folder));
-    await refreshLibrary();
-    router.push({ pathname: '/collection/[folder]', params: { folder } });
+    try {
+      const folder = await createCollection(name, collections.map((c) => c.folder));
+      await refreshLibrary();
+      openScreen({ pathname: '/collection/[folder]', params: { folder } });
+    } catch (e) {
+      toastFailed('Couldn’t create the collection', e);
+    }
   }
 
   const header = (
@@ -79,7 +85,7 @@ export default function Home() {
         <SunMark size={30} tight />
         <Text variant="heading">Melo Moment</Text>
       </View>
-      <IconButton icon="settings" label="Settings" onPress={() => router.push('/settings')} />
+      <IconButton icon="settings" label="Settings" onPress={() => openScreen('/settings')} />
     </View>
   );
 
@@ -101,7 +107,7 @@ export default function Home() {
             </Text>
           )}
           <View style={{ alignSelf: 'stretch', marginTop: space.lg }}>
-            <PrimaryButton label="Add a memory" icon="plus" onPress={() => router.push('/create')} />
+            <PrimaryButton label="Add a memory" icon="plus" onPress={() => openScreen('/create')} />
           </View>
         </View>
       </View>
@@ -153,7 +159,7 @@ export default function Home() {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Add a memory"
-        onPress={() => router.push('/create')}
+        onPress={() => openScreen('/create')}
         style={({ pressed }) => [styles.fab, fabSide(hand), { bottom: insets.bottom + space.xl, opacity: pressed ? 0.85 : 1 }]}
       >
         <View style={[styles.fabInner, { backgroundColor: colors.primary }]}>
@@ -169,7 +175,7 @@ export default function Home() {
           const target = unlocking;
           setUnlocking(null);
           await refreshLibrary();
-          if (target) router.push({ pathname: '/memory/[id]', params: { id: target.memoryId } });
+          if (target) openScreen({ pathname: '/memory/[id]', params: { id: target.memoryId } });
         }}
       />
       {memoryMenu.element}
@@ -194,9 +200,9 @@ interface Cell {
   memoryId?: string;
 }
 
-/** Collections (folders on the phone) that show no memories: likely right after a reinstall. */
+/** Folders from an earlier install that show no memories. An empty collection made here is just empty. */
 function maybeAfterReinstall(collections: Collection[]): boolean {
-  return Platform.OS === 'android' && collections.some((c) => !c.lockId && c.count === 0);
+  return Platform.OS === 'android' && collections.some((c) => !c.lockId && !c.madeHere && c.count === 0);
 }
 
 /** Once, for memories made before the Melo mark: one tap marks them all. */
@@ -306,7 +312,7 @@ function WithoutSound({ photos }: { photos: StoredFile[] }) {
             onPress={async () => {
               try {
                 const photo = await copyToCache(p);
-                router.push({ pathname: '/create', params: { photo, replace: p.uri, replaceName: p.name, folder: p.folder } });
+                openScreen({ pathname: '/create', params: { photo, replace: p.uri, replaceName: p.name, folder: p.folder } });
               } catch (e) {
                 toastFailed('Couldn’t open the photo', e);
               }
@@ -336,11 +342,11 @@ function Collections({ collections, favorites, onNew }: { collections: Collectio
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`Favourites, ${favorites.length} ${favorites.length === 1 ? 'memory' : 'memories'}`}
-            onPress={() => router.push('/favorites')}
+            onPress={() => openScreen('/favorites')}
             style={({ pressed }) => [{ width: CARD, gap: space.xs, opacity: pressed ? 0.8 : 1 }]}
           >
             <View>
-              <Image source={coverSource(favorites[0]!)} style={[styles.cover, { backgroundColor: colors.border }]} contentFit="cover" />
+              <CoverImage memory={favorites[0]!} style={[styles.cover, { backgroundColor: colors.border }]} />
               <View style={[styles.favBadge, { backgroundColor: colors.primary }]}>
                 <Icon name="heartFilled" size={16} color={colors.onPrimary} />
               </View>
@@ -358,7 +364,7 @@ function Collections({ collections, favorites, onNew }: { collections: Collectio
             key={c.folder}
             accessibilityRole="button"
             accessibilityLabel={`${c.name}, ${c.count} ${c.count === 1 ? 'memory' : 'memories'}`}
-            onPress={() => router.push({ pathname: '/collection/[folder]', params: { folder: c.folder } })}
+            onPress={() => openScreen({ pathname: '/collection/[folder]', params: { folder: c.folder } })}
             onLongPress={() => openCollectionMenu(c)}
             accessibilityHint="Long press for more options"
             style={({ pressed }) => [{ width: CARD, gap: space.xs, opacity: pressed ? 0.8 : 1 }]}
@@ -368,7 +374,7 @@ function Collections({ collections, favorites, onNew }: { collections: Collectio
                 <Icon name="lock" size={32} color={colors.accentText} />
               </View>
             ) : c.cover ? (
-              <Image source={coverSource(c.cover)} style={[styles.cover, { backgroundColor: colors.border }]} contentFit="cover" />
+              <CoverImage memory={c.cover} style={[styles.cover, { backgroundColor: colors.border }]} />
             ) : (
               <View style={[styles.cover, styles.coverEmpty, { backgroundColor: colors.surface, borderColor: colors.border }]}>
                 <Icon name="folder" size={32} color={colors.textMuted} />
@@ -414,10 +420,10 @@ function OnThisDay({ groups }: { groups: ReturnType<typeof onThisDay<Memory>> })
             key={m.id}
             accessibilityRole="button"
             accessibilityLabel={`${yearsAgo} ${yearsAgo === 1 ? 'year' : 'years'} ago. Play memory`}
-            onPress={() => router.push({ pathname: '/memory/[id]', params: { id: m.id } })}
+            onPress={() => openScreen({ pathname: '/memory/[id]', params: { id: m.id } })}
             style={{ width: 220, gap: space.xs }}
           >
-            <Image source={coverSource(m)} style={{ width: 220, height: 150, borderRadius: radius.card, backgroundColor: colors.border }} contentFit="cover" />
+            <CoverImage memory={m} style={{ width: 220, height: 150, borderRadius: radius.card, backgroundColor: colors.border }} />
             <Text variant="label" color={colors.accentText}>
               {yearsAgo} {yearsAgo === 1 ? 'year' : 'years'} ago
             </Text>

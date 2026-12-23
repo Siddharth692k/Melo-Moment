@@ -1,6 +1,7 @@
 import { radius, space } from '@melo/design';
 import { SvgXml } from 'react-native-svg';
 import { APP_QR_SVG, APP_URL } from '@/lib/app-qr';
+import { openScreen } from '@/lib/open-screen';
 import { router } from 'expo-router';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { Pressable } from '@/components/Pressable';
@@ -24,7 +25,7 @@ export default function Settings() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const update = useUpdate();
-  const section = (s: 'appearance' | 'sound' | 'slideshow' | 'security' | 'backup' | 'storage' | 'updates') => () => router.push({ pathname: '/settings/[section]', params: { section: s } });
+  const section = (s: 'appearance' | 'sound' | 'slideshow' | 'security' | 'backup' | 'storage' | 'updates') => () => openScreen({ pathname: '/settings/[section]', params: { section: s } });
 
   const main: Row[] = [
     { icon: 'photo', title: 'Appearance', detail: 'Theme, screen rotation', go: section('appearance') },
@@ -34,7 +35,7 @@ export default function Settings() {
           { icon: 'music', title: 'Slideshow', detail: 'How fast a collection with a song moves on', go: section('slideshow') },
           { icon: 'lock', title: 'Privacy and security', detail: 'App lock, fingerprint, auto-lock', go: section('security') },
           { icon: 'share', title: 'Backup', detail: 'Google Drive, backup file', go: section('backup') },
-          { icon: 'folderPlus', title: 'Import memories', detail: 'Memories and backups found on this phone', go: () => router.push('/settings/import') },
+          { icon: 'folderPlus', title: 'Import memories', detail: 'Memories and backups found on this phone', go: () => openScreen('/settings/import') },
           { icon: 'folder', title: 'Storage', detail: 'Space used, clear cache', go: section('storage') },
         ] as Row[])
       : []),
@@ -43,8 +44,8 @@ export default function Settings() {
     ...(CAN_UPDATE
       ? ([{ icon: 'download', title: 'Updates', detail: update ? `${behindText(update)}. Tap to update` : 'Check for a newer version', go: section('updates') }] as Row[])
       : []),
-    { icon: 'play', title: 'How to use', detail: 'Guide and welcome tour', go: () => router.push('/guide') },
-    { icon: 'heart', title: 'Privacy policy', detail: 'What the app keeps, and where', go: () => router.push('/privacy') },
+    { icon: 'play', title: 'How to use', detail: 'Guide and welcome tour', go: () => openScreen('/guide') },
+    { icon: 'heart', title: 'Privacy policy', detail: 'What the app keeps, and where', go: () => openScreen('/privacy') },
   ];
 
   const list = (rows: Row[]) => (

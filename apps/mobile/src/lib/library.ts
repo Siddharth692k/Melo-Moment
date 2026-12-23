@@ -25,6 +25,7 @@ import {
   type Manifest,
   type MemorySummary,
   type TrackCredit,
+  bytesEqual,
 } from '@melo/core';
 import * as Crypto from 'expo-crypto';
 import { Directory, File, Paths } from 'expo-file-system';
@@ -32,6 +33,7 @@ import Constants from 'expo-constants';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { Platform } from 'react-native';
 import { audioExtension } from './audio';
+import { noteDeleted } from './deleted';
 import { backend, filesBackend, mediaStoreBackend, type Backend, type StoredFile } from './backend';
 import { markForGallery } from './gallery-mark';
 import { overwriteSafely } from './safe-write';
@@ -56,6 +58,8 @@ export interface Memory extends MemorySummary {
   trailerStart: number;
   /** Opened from another app (Drive, Files…) and not in the library; its file is a copy in the cache. */
   opened?: boolean;
+  /** Other files in the library with the same memory (copied in a file manager). */
+  copies?: StoredFile[];
   /** Set for an unlocked memory from the vault (its file is a decrypted copy in the private cache). */
   lock?: { lockId: string; item: import('./vault').LockedItem };
 }
@@ -128,7 +132,7 @@ export async function listLibrary(): Promise<{ memories: Memory[]; plain: Stored
   if (!IS_SUPPORTED) return { memories: [], plain: [] };
   const files = await backend.list();
   const read = await Promise.all(files.map(readMemory));
-  const seen = new Set<string>();
+  const seen = new Map<string, number>();
   const out: Memory[] = [];
   const plain: StoredFile[] = [];
   read.forEach((m, i) => {
@@ -136,9 +140,16 @@ export async function listLibrary(): Promise<{ memories: Memory[]; plain: Stored
       if (/\.jpe?g$/i.test(files[i]!.name)) plain.push(files[i]!);
       return;
     }
-    if (seen.has(m.id)) return; // a copied file keeps its id: show it once
-    seen.add(m.id);
-    out.push(m);
+    const at = seen.get(m.id);
+    if (at === undefined) {
+      seen.set(m.id, out.length);
+      out.push(m);
+      return;
+    }
+    // A copied file keeps its id: show it once, the last edited one.
+    const shown = out[at]!;
+    const [keep, copy] = (m.manifest.updatedAt ?? '') > (shown.manifest.updatedAt ?? '') ? [m, shown] : [shown, m];
+    out[at] = { ...keep, copies: [...(shown.copies ?? []), copy.file] };
   });
   const when = (m: Memory) => m.takenAt?.slice(0, 19) ?? m.createdAt;
   return { memories: out.sort((a, b) => when(b).localeCompare(when(a))), plain };
@@ -516,8 +527,19 @@ export function clearPlaybackCache(memory: Memory): void {
 }
 
 export async function deleteMemory(memory: Memory): Promise<void> {
+  // A copy made in a file manager is the same memory: left behind, it would take this one's place.
+  const same: StoredFile[] = [];
+  for (const c of memory.copies ?? []) if (await sameFile(c, memory.file).catch(() => false)) same.push(c);
   await backend.remove(memory.file);
+  noteDeleted(memory.id);
+  for (const c of same) await backend.remove(c).catch((e) => console.warn('Could not remove a copy', e));
   clearPlaybackCache(memory);
+}
+
+async function sameFile(a: StoredFile, b: StoredFile): Promise<boolean> {
+  const size = await backend.size(a);
+  if (size !== (await backend.size(b))) return false;
+  return bytesEqual(await backend.readRange(a, 0, size), await backend.readRange(b, 0, size));
 }
 
 // ---- One-time move to the public folder (Android) --------------------------

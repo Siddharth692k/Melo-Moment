@@ -1,5 +1,6 @@
 import { space } from "@melo/design";
 import { router, useLocalSearchParams } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { MemoryEditor, type EditorInitial } from "@/components/MemoryEditor";
@@ -13,7 +14,15 @@ import {
   updateMemory,
   type Memory,
 } from "@/lib/library";
-import { isUnlocked, moveLockedItem, replaceLockedItem } from "@/lib/vault";
+import {
+  isUnlocked,
+  listVault,
+  lockForCollection,
+  lockMemory,
+  moveLockedItem,
+  replaceLockedItem,
+} from "@/lib/vault";
+import { showDialog } from "@/components/Dialog";
 import { UnlockSheet } from "@/components/LockSheets";
 import {
   findMemory,
@@ -81,9 +90,23 @@ async function initialFrom(m: Memory): Promise<EditorInitial> {
   };
 }
 
+/** Asks before a save takes a memory out of its locked collection. */
+function confirmLeavingLock(folder: string): Promise<boolean> {
+  return new Promise((resolve) =>
+    showDialog(
+      "Move out of the locked collection?",
+      `It goes back to your gallery in “${folder || "Unsorted"}”, without a lock.`,
+      [
+        { text: "Cancel", style: "cancel", onPress: () => resolve(false) },
+        { text: "Move", onPress: () => resolve(true) },
+      ],
+    ),
+  );
+}
+
 export default function EditMemory() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const library = useLibrary();
   const ready = library !== null;
   // A memory that locked again while editing isn't missing: the editor stays, and saving asks to unlock.
@@ -93,12 +116,15 @@ export default function EditMemory() {
     !stillLocked(library).some((e) => e.memoryId === id);
   const [asking, setAsking] = useState<{
     lockId: string;
+    title: string;
+    /** Shown in the editor when the user closes the sheet without unlocking. */
+    refused: string;
     resolve(): void;
     reject(e: Error): void;
   } | null>(null);
-  const askToUnlock = (lockId: string) =>
+  const askToUnlock = (lockId: string, title: string, refused: string) =>
     new Promise<void>((resolve, reject) =>
-      setAsking({ lockId, resolve, reject }),
+      setAsking({ lockId, title, refused, resolve, reject }),
     );
   const [loaded, setLoaded] = useState<
     { memory: Memory; initial: EditorInitial } | { error: string } | null
@@ -155,6 +181,8 @@ export default function EditMemory() {
 
   return (
     <>
+      {/* The player underneath uses white clock and battery icons; here they follow the theme. */}
+      <StatusBar style={scheme === "dark" ? "light" : "dark"} />
       <MemoryEditor
         editing
         initial={state.initial}
@@ -163,7 +191,11 @@ export default function EditMemory() {
           let current = findMemory(id) ?? state.memory;
           if (current.lock && !isUnlocked(current.lock.lockId)) {
             // It locked again while you were editing (you left the app): unlock, then save.
-            await askToUnlock(current.lock.lockId);
+            await askToUnlock(
+              current.lock.lockId,
+              "Unlock to save your changes",
+              "This memory locked again when you left the app. Unlock it to save your changes.",
+            );
             await refreshLibrary();
             current = findMemory(id) ?? current;
             // Its decrypted copies were removed when it locked; the editor's audio and
@@ -171,6 +203,26 @@ export default function EditMemory() {
             for (const t of current.manifest.tracks)
               await extractTrack(current, t.id);
             await extractForEditing(current);
+          }
+          const locks = listVault();
+          const moved = result.folder !== current.folder;
+          // Saving into a locked collection puts the memory in its lock, never in the gallery.
+          const target = moved
+            ? lockForCollection(locks, result.folder)
+            : undefined;
+          if (target && !isUnlocked(target.lockId)) {
+            await askToUnlock(
+              target.lockId,
+              `Unlock “${result.folder}” to save`,
+              `“${result.folder}” is locked. Unlock it to save the memory there, or choose another collection.`,
+            );
+          }
+          const from = current.lock && locks.find((l) => l.lockId === current.lock!.lockId);
+          if (moved && !target && from?.target.type === "collection") {
+            // Leaving a locked collection for a normal one takes the lock off: confirm it first.
+            const stays = "Your changes aren’t saved yet. To keep this memory locked, choose its locked collection again.";
+            if (!(await confirmLeavingLock(result.folder))) throw new Error(stays);
+            await askToUnlock(from.lockId, "Confirm to remove its lock", stays);
           }
           if (current.lock) {
             // A locked memory is saved back into its lock, never into the gallery.
@@ -182,6 +234,13 @@ export default function EditMemory() {
             await replaceLockedItem(current.lock.item, bytes);
             if (result.folder !== current.folder)
               await moveLockedItem(current.lock.item, result.folder);
+          } else if (target) {
+            const saved = await updateMemory(current, {
+              ...result,
+              folder: current.folder,
+            });
+            await lockMemory(saved, target.lockId, result.folder);
+            clearPlaybackCache(saved);
           } else {
             await updateMemory(current, result);
           }
@@ -191,12 +250,10 @@ export default function EditMemory() {
       <UnlockSheet
         visible={asking !== null}
         lockId={asking?.lockId ?? null}
-        title="Unlock to save your changes"
+        title={asking?.title ?? ""}
         onClose={() => {
           asking?.reject(
-            new Error(
-              "This memory locked again when you left the app. Unlock it to save your changes.",
-            ),
+            new Error(asking.refused),
           );
           setAsking(null);
         }}

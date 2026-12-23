@@ -195,8 +195,17 @@ export const mediaStoreBackend: Backend = {
   overwrite: (f, bytes) => mediaStore().overwrite(f.uri, bytes),
 
   async move(f, folder) {
-    await mediaStore().move(f.uri, relativePathOf(folder));
-    return { ...f, folder };
+    // Android can refuse the move when that folder has a file with the same name: rename first.
+    const files = await this.list();
+    const taken = files.filter((x) => x.uri !== f.uri && x.folder === folder).map((x) => x.name);
+    let name = f.name;
+    const store = mediaStore();
+    if (store.rename && uniqueFileName(name, taken) !== name) {
+      name = uniqueFileName(name, [...taken, ...files.filter((x) => x.folder === f.folder).map((x) => x.name)]);
+      await store.rename(f.uri, name);
+    }
+    await store.move(f.uri, relativePathOf(folder));
+    return { ...f, name, folder };
   },
 
   async remove(f) {

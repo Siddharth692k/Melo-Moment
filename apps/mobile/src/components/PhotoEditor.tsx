@@ -340,7 +340,7 @@ function EditorBody({
 
   return (
     <View style={[styles.fill, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
-      <View style={styles.header}>
+      <View style={[styles.header, composing && { opacity: 0 }]}>
         <BarButton label="Cancel" onPress={cancel} />
         <Text variant="title" style={styles.white}>
           Edit photo

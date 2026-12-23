@@ -23,6 +23,7 @@ import { refreshLibrary } from './library-store';
 import { loadSettings } from './settings';
 import { privateDir } from './storage-paths';
 import { findOrphans } from './recover';
+import { deletedIds, forgetDeleted } from './deleted';
 import { listVault } from './vault';
 
 const ROOT = 'Melo Moment';
@@ -191,15 +192,25 @@ export async function backUpNow(): Promise<void> {
     // Memories deleted on this phone go to Drive's trash. So do memories locked since the
     // last backup: their open copy must not stay in Drive (they're in the encrypted private
     // file now).
+    // One that merely isn't listed (unreadable just now, or the phone listed nothing) stays.
     const here = new Set(memories.map((m) => m.id));
+    const locked = new Set(listVault().flatMap((l) => l.items.map((i) => i.memoryId)));
+    const deleted = deletedIds();
+    const names = new Set((await backend.list()).map((f) => f.name));
+    const gone = Object.entries(index.memories).filter(([id]) => !here.has(id) && !locked.has(id) && !deleted.has(id));
+    // Deleted outside the app (gallery, file manager): a few at a time is normal, most of the library isn't.
+    const lostMost = here.size === 0 || (gone.length > 3 && gone.length > here.size);
     for (const [id, sent] of Object.entries(index.memories)) {
       if (here.has(id)) continue;
+      const known = locked.has(id) || deleted.has(id);
+      if (!known && (lostMost || names.has(sent.signature.split('|')[0]!))) continue;
       set({ progress: 'Tidying up…' });
       await trashFile(sent.fileId);
       delete index.memories[id];
       saveIndex(index);
     }
     saveIndex(index);
+    forgetDeleted(deleted); // in the trash now, or back in the library
 
     // Locked memories, recordings, favourites, collections: one private file.
     set({ progress: 'Backing up locked memories and recordings…' });
@@ -330,7 +341,9 @@ export async function restoreFromDrive(): Promise<DriveRestoreResult> {
       set({ progress: 'Restoring locked memories and recordings…' });
       const tmp = await downloadFile(privateFile.id, new File(Paths.cache, `drive-${PRIVATE_FILE}`));
       try {
-        ({ locks, recordings } = await restoreBackup(tmp.uri));
+        const r = await restoreBackup(tmp.uri);
+        ({ locks, recordings } = r);
+        added += r.memories; // locked ones that were missing
         index.privateId = privateFile.id;
         saveIndex(index);
       } finally {

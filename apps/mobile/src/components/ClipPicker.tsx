@@ -237,7 +237,7 @@ export function ClipPicker(props: PartProps) {
 }
 
 function Chip({ label, on, color, onPress }: { label: string; on: boolean; color: string; onPress(): void }) {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
@@ -245,7 +245,7 @@ function Chip({ label, on, color, onPress }: { label: string; on: boolean; color
       onPress={onPress}
       style={[styles.chip, { backgroundColor: on ? color : colors.background, borderColor: on ? color : colors.border }]}
     >
-      <Text variant="caption" color={on ? '#FFFFFF' : colors.text}>
+      <Text variant="caption" color={on ? (scheme === 'dark' ? colors.background : '#FFFFFF') : colors.text}>
         {label}
       </Text>
     </Pressable>

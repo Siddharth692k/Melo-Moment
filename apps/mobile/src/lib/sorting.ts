@@ -88,6 +88,14 @@ export function renameCollectionSort(from: string, to: string): void {
   save({ ...s, collections: { ...rest, [to]: c } });
 }
 
+/** Forgets a deleted collection's choices, so a new one with the same name starts fresh. */
+export function removeCollectionSort(folder: string): void {
+  const s = load();
+  if (!s.collections?.[folder]) return;
+  const { [folder]: _old, ...rest } = s.collections;
+  save({ ...s, collections: rest });
+}
+
 /** What a memory is called: its title, else the first line of its story; "" when it has neither. */
 export function memoryName(m: Memory): string {
   return m.manifest.title?.trim() || (m.caption.trim().split('\n')[0] ?? '').trim();

@@ -40,6 +40,9 @@ export default function PlayCollection() {
   const [song] = useState(() => getCollectionSong(folder));
   const memories = library ? listFor(library, `c:${folder}`) : [];
   const count = memories.length;
+  const empty = count === 0;
+  const lockId = library?.collections.find((c) => c.folder === folder)?.lockId;
+  const closed = !!lockId && !library?.openLocks.includes(lockId);
   // Memories advance on a running step (it wraps round the collection); photos by index.
   const [startIndex] = useState(() => Math.max(0, memories.findIndex((m) => m.id === start)));
   const [step, setStep] = useState(0);
@@ -85,7 +88,8 @@ export default function PlayCollection() {
   useEffect(() => {
     if (!song || !status.isLoaded) return;
     const pause = () => setPaused(true);
-    if (paused) {
+    // Nothing to show (a locked collection closed again): no song over an empty screen.
+    if (paused || empty) {
       player.pause();
       releaseFocus(pause);
     } else {
@@ -93,13 +97,13 @@ export default function PlayCollection() {
       player.play();
     }
     return () => releaseFocus(pause);
-  }, [song, status.isLoaded, paused, player]);
+  }, [song, status.isLoaded, paused, empty, player]);
   useEffect(() => {
-    if (status.didJustFinish && !paused) {
+    if (status.didJustFinish && !paused && !empty) {
       player.seekTo(0);
       player.play();
     }
-  }, [status.didJustFinish, paused, player]);
+  }, [status.didJustFinish, paused, empty, player]);
 
   // Swiping: sideways for photos, up and down for memories. Each photo has a fixed place on
   // its strip (photo k at k widths, memory page n at n heights); only the strips move. A
@@ -199,7 +203,8 @@ export default function PlayCollection() {
     const timer = setTimeout(() => {
       if (photoAt < shots.length - 1) {
         dragX.set(withTiming(-W, { duration: 450 }, (done) => done && finishPhoto(1)));
-      } else if (count > 1) {
+      } else if (count > 1 || shots.length > 1) {
+        // A collection of one memory starts again from its first photo.
         dragY.set(withTiming(-H, { duration: 500 }, (done) => done && finishMemory(1)));
       }
     }, slideMs);
@@ -215,7 +220,11 @@ export default function PlayCollection() {
       <View style={[styles.fill, styles.center, { padding: space.xxl, gap: space.md }]}>
         <StatusBar style="light" />
         <Text style={{ color: '#fff', textAlign: 'center' }}>
-          {!song ? 'Choose a song for this collection first.' : 'This collection has no memories to play.'}
+          {!song
+            ? 'Choose a song for this collection first.'
+            : closed
+              ? 'This collection locked again when you left the app. Close this and unlock it to play.'
+              : 'This collection has no memories to play.'}
         </Text>
         <IconButton icon="close" label="Close" onPress={() => router.back()} color="#fff" background="#ffffff26" />
       </View>
@@ -233,7 +242,7 @@ export default function PlayCollection() {
               move the one coming in becomes the current one: nothing is rebuilt or reloaded. */}
           <Animated.View style={[StyleSheet.absoluteFill, vStyle]}>
             {[step - 1, step, step + 1].map((s) => {
-              const m = s === step ? memory : count > 1 ? at(s) : undefined;
+              const m = s === step ? memory : count > 1 || shots.length > 1 ? at(s) : undefined;
               if (!m || (s !== step && !calm && s !== from.step)) return null;
               const current = s === step;
               const pics = current ? shots : [firstPhoto(m)];

@@ -1,6 +1,7 @@
 import { radius, space } from '@melo/design';
 import {
   RecordingPresets,
+  getRecordingPermissionsAsync,
   requestRecordingPermissionsAsync,
   setAudioModeAsync,
   useAudioPlayer,
@@ -8,14 +9,15 @@ import {
   useAudioRecorder,
   useAudioRecorderState,
 } from 'expo-audio';
-import { useEffect, useRef, useState } from 'react';
-import { Linking, Modal, Platform, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { AppState, Linking, Modal, Platform, StyleSheet, View } from 'react-native';
 import { Pressable } from '@/components/Pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { holdFocus, releaseFocus } from '@/lib/audio-focus';
 import { formatDuration } from '@/lib/format';
 import { addRecording, type Recording } from '@/lib/recordings';
 import { useTheme } from '@/theme/theme';
+import { showDialog } from './Dialog';
 import { Icon } from './Icon';
 import { IconButton, PrimaryButton, Text } from './ui';
 
@@ -41,14 +43,16 @@ interface Props {
 
 /** Full-screen sheet: record a voice note, listen back, keep it or try again. */
 export function Recorder(props: Props) {
+  // The recorder decides what Back does: a recording is never thrown away without asking.
+  const back = useRef<(() => void) | null>(null);
   return (
-    <Modal visible={props.visible} animationType="slide" onRequestClose={props.onClose} presentationStyle="pageSheet">
-      {props.visible && <RecorderBody {...props} />}
+    <Modal visible={props.visible} animationType="slide" onRequestClose={() => (back.current ? back.current() : props.onClose())} presentationStyle="pageSheet">
+      {props.visible && <RecorderBody {...props} back={back} />}
     </Modal>
   );
 }
 
-function RecorderBody({ onClose, onDone }: Props) {
+function RecorderBody({ onClose, onDone, back }: Props & { back: RefObject<(() => void) | null> }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const recorder = useAudioRecorder({ ...RecordingPresets.HIGH_QUALITY, isMeteringEnabled: true });
@@ -60,6 +64,15 @@ function RecorderBody({ onClose, onDone }: Props) {
   const allLevels = useRef<number[]>([]);
   const preview = useAudioPlayer(take?.uri ?? null, { updateInterval: 80 });
   const previewStatus = useAudioPlayerStatus(preview);
+
+  const pausePreview = useCallback(() => {
+    try {
+      preview.pause();
+    } catch {
+      // already freed
+    }
+  }, [preview]);
+  useEffect(() => () => releaseFocus(pausePreview), [pausePreview]);
 
   // Ask for the microphone and switch the audio session to recording.
   useEffect(() => {
@@ -80,6 +93,21 @@ function RecorderBody({ onClose, onDone }: Props) {
       setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
     };
   }, []);
+
+  // Turned on in the phone's settings meanwhile: carry on without reopening this sheet.
+  const denied = permission === 'denied';
+  useEffect(() => {
+    if (!denied) return;
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s !== 'active') return;
+      void getRecordingPermissionsAsync().then(async (p) => {
+        if (!p.granted) return;
+        await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+        setPermission('granted');
+      });
+    });
+    return () => sub.remove();
+  }, [denied]);
 
   // Sample the loudness for the level bars while recording.
   const recording = state.isRecording;
@@ -110,9 +138,31 @@ function RecorderBody({ onClose, onDone }: Props) {
     allLevels.current = [];
     // Pauses music from other apps too, so only your voice is recorded.
     holdFocus(nothing);
-    await recorder.prepareToRecordAsync();
-    recorder.record();
+    try {
+      await recorder.prepareToRecordAsync();
+      recorder.record();
+    } catch (e) {
+      releaseFocus(nothing);
+      showDialog('Couldn’t start recording', 'Another app may be using the microphone. Close it and try again.');
+      console.warn('Could not start recording', e);
+    }
   }
+
+  /** Back or the cross: asks first when there is a recording to lose. */
+  function close() {
+    if (!recording && !take) return onClose();
+    preview.pause();
+    showDialog('Discard this recording?', recording ? 'It’s still recording. Closing now throws it away.' : 'It isn’t saved yet.', [
+      { text: recording ? 'Keep recording' : 'Keep it', style: 'cancel' },
+      { text: 'Discard', style: 'destructive', onPress: onClose },
+    ]);
+  }
+  useEffect(() => {
+    back.current = close;
+    return () => {
+      back.current = null;
+    };
+  });
 
   async function stop() {
     const ms = state.durationMillis;
@@ -128,9 +178,13 @@ function RecorderBody({ onClose, onDone }: Props) {
   }
 
   function togglePreview() {
-    if (previewStatus.playing) preview.pause();
+    if (previewStatus.playing) {
+      preview.pause();
+      releaseFocus(pausePreview);
+    }
     else {
       if (previewStatus.didJustFinish || previewStatus.currentTime >= previewStatus.duration - 0.1) preview.seekTo(0);
+      holdFocus(pausePreview);
       preview.play();
     }
   }
@@ -142,7 +196,7 @@ function RecorderBody({ onClose, onDone }: Props) {
   return (
     <View style={[styles.fill, { backgroundColor: colors.background, paddingBottom: insets.bottom + space.xl }]}>
       <View style={[styles.header, { paddingTop: Platform.OS === 'android' ? insets.top + space.sm : space.sm }]}>
-        <IconButton icon="close" label="Close without keeping" onPress={onClose} />
+        <IconButton icon="close" label="Close without keeping" onPress={close} />
         <Text variant="title">Voice note</Text>
         <View style={{ width: 48 }} />
       </View>

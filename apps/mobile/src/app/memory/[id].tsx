@@ -1,5 +1,5 @@
 import { motion, radius, space } from '@melo/design';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, StyleSheet, View, useWindowDimensions } from 'react-native';
@@ -26,6 +26,8 @@ import { SunMark } from '@/components/SunMark';
 import { ZoomableImage } from '@/components/ZoomableImage';
 import { IconButton, PrimaryButton, Text } from '@/components/ui';
 import { formatDuration, formatMemoryDate } from '@/lib/format';
+import { openScreen } from '@/lib/open-screen';
+import { noteDeleted } from '@/lib/deleted';
 import { creditLine } from '@/lib/free-music';
 import { deleteMemory, extractPhoto, extractTrack, moveMemory, photoIds, saveOpenedMemory, type Memory } from '@/lib/library';
 import { findMemory, forgetOpened, memoryIn, refreshLibrary, stillLocked, toggleFavorite, useLibrary } from '@/lib/library-store';
@@ -140,7 +142,10 @@ export default function PlayerScreen() {
   /** Up: the next memory in the list; down: the previous one. */
   function goToMemory(by: 1 | -1) {
     const next = by > 0 ? nextMemory : prevMemory;
-    if (next) router.setParams({ id: next.id, from: id });
+    if (!next) return;
+    // Every memory opens at its first photo, also one you were on before: that is what slides in.
+    setSlidePick({ id: next.id, index: 0 });
+    router.setParams({ id: next.id, from: id });
   }
 
   const pages = [prevMemory, memory, nextMemory];
@@ -292,16 +297,17 @@ function Player({
   const playing = mix.state.playing;
 
   // Start playing as soon as the audio is ready: once per version of the memory, so it
-  // plays again after coming back from editing it.
+  // plays again after coming back from editing it. Not while another screen covers it.
+  const focused = useIsFocused();
   const started = useRef<string | null>(null);
   useEffect(() => {
-    if (mix.state.ready && started.current !== contentKey) {
+    if (focused && mix.state.ready && started.current !== contentKey) {
       started.current = contentKey;
       // A memory keeps playing: when its sound ends, it starts again.
       mix.player?.setLoop(true);
       mix.player?.play();
     }
-  }, [mix.state.ready, mix.player, contentKey]);
+  }, [focused, mix.state.ready, mix.player, contentKey]);
 
   // The sun turns like a record while playing.
   const turn = useSharedValue(0);
@@ -329,12 +335,13 @@ function Player({
   if (!memory && lockedEntry) {
     return (
       <View style={[styles.fill, styles.missing, { backgroundColor: c.background }]}>
+        <StatusBar style="light" />
         <Icon name="lock" size={48} color={c.primary} />
         <Text color={c.text} variant="title">
           This memory is locked
         </Text>
         <Text color={c.textMuted} style={{ textAlign: 'center' }}>
-          It locked again when you left the app.
+          Unlock it to see it. Memories lock again when you leave the app.
         </Text>
         <View style={{ alignSelf: 'stretch', paddingHorizontal: space.xl }}>
           <PrimaryButton label="Unlock" icon="unlock" onPress={() => setReopening(true)} />
@@ -497,8 +504,10 @@ function Player({
           const run = async () => {
             mix.player?.pause();
             try {
-              if (locked) deleteLockedItem(locked.item);
-              else await deleteMemory(memory!);
+              if (locked) {
+                deleteLockedItem(locked.item);
+                noteDeleted(locked.item.memoryId);
+              } else await deleteMemory(memory!);
               await refreshLibrary();
               router.back();
               toastDone('Memory deleted');
@@ -545,7 +554,7 @@ function Player({
                     label="Edit memory"
                     onPress={() => {
                       mix.player?.pause();
-                      router.push({ pathname: '/edit/[id]', params: { id: memory.id } });
+                      openScreen({ pathname: '/edit/[id]', params: { id: memory.id } });
                     }}
                     color="#fff"
                     background="#0006"
@@ -562,7 +571,7 @@ function Player({
                     label="Edit memory"
                     onPress={() => {
                       mix.player?.pause();
-                      router.push({ pathname: '/edit/[id]', params: { id: memory.id } });
+                      openScreen({ pathname: '/edit/[id]', params: { id: memory.id } });
                     }}
                     color="#fff"
                     background="#0006"

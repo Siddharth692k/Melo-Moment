@@ -1,12 +1,12 @@
 import { radius, space } from '@melo/design';
-import { Image } from 'expo-image';
-import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { Pressable } from '@/components/Pressable';
 import { formatMemoryDate } from '@/lib/format';
-import { coverSource, photoIds, type Memory } from '@/lib/library';
+import { openScreen } from '@/lib/open-screen';
+import { photoIds, type Memory } from '@/lib/library';
 import { memoryName } from '@/lib/sorting';
 import { useTheme } from '@/theme/theme';
+import { CoverImage } from './CoverImage';
 import { Icon } from './Icon';
 import { SunMark } from './SunMark';
 import { Text } from './ui';
@@ -44,18 +44,12 @@ export function MemoryTile({
       accessibilityRole="button"
       accessibilityLabel={`${title}${dated ? `, ${date}` : ''}${photoCount > 1 ? `, ${photoCount} photos` : ''}${favorite ? ', favourite' : ''}. Play memory`}
       accessibilityHint={onLongPress ? 'Long press for more options' : undefined}
-      onPress={onPress ?? (() => router.push({ pathname: '/memory/[id]', params: list ? { id: memory.id, list } : { id: memory.id } }))}
+      onPress={onPress ?? (() => openScreen({ pathname: '/memory/[id]', params: list ? { id: memory.id, list } : { id: memory.id } }))}
       onLongPress={onLongPress}
       style={({ pressed }) => [{ width: size, gap: space.xs, opacity: pressed ? 0.8 : 1 }]}
     >
       <View>
-        <Image
-          source={coverSource(memory)}
-          style={{ width: size, height: size, borderRadius: radius.photo, backgroundColor: colors.border }}
-          contentFit="cover"
-          transition={150}
-          recyclingKey={memory.id}
-        />
+        <CoverImage memory={memory} style={{ width: size, height: size, borderRadius: radius.photo, backgroundColor: colors.border }} transition={150} />
         <View style={styles.badge}>
           <SunMark size={14} tight color="#FFFFFF" />
         </View>

@@ -17,11 +17,15 @@ export interface Collection {
   cover: Memory | null;
   /** Set when the whole collection is locked. */
   lockId?: string;
+  /** Made in this install. A folder without it may hold memories from before a reinstall. */
+  madeHere?: boolean;
 }
 
 interface SavedCollection {
   createdAt: string;
   coverId?: string;
+  /** Not kept by a backup (see Collection.madeHere). */
+  madeHere?: boolean;
 }
 
 interface CollectionsFile {
@@ -75,13 +79,14 @@ export async function buildCollections(
       const locked = lockedCollections.find((l) => l.folder === folder);
       if (locked) {
         // Never show a locked collection's photos on its card.
-        return { folder, name: folder, count: locked.count, cover: null, lockId: locked.lockId };
+        return { folder, name: folder, count: locked.count + lockedMemoryFolders.filter((f) => f === folder).length, cover: null, lockId: locked.lockId };
       }
       return {
         folder,
         name: folder,
         count: inside.length + lockedMemoryFolders.filter((f) => f === folder).length,
         cover: inside.find((m) => m.id === coverId) ?? inside[0] ?? null,
+        madeHere: saved[folder]?.madeHere,
       };
     })
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
@@ -92,7 +97,7 @@ export async function createCollection(name: string, existing: string[]): Promis
   const folder = uniqueFolderName(name, existing);
   await backend.createFolder(folder);
   const data = load();
-  data.collections[folder] = { createdAt: new Date().toISOString() };
+  data.collections[folder] = { createdAt: new Date().toISOString(), madeHere: true };
   save(data);
   return folder;
 }
@@ -127,7 +132,7 @@ export async function deleteCollection(folder: string, memories: Memory[], mode:
 export function rememberCollection(folder: string): void {
   const data = load();
   if (!data.collections[folder]) {
-    data.collections[folder] = { createdAt: new Date().toISOString() };
+    data.collections[folder] = { createdAt: new Date().toISOString(), madeHere: true };
     save(data);
   }
 }

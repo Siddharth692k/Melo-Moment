@@ -8,7 +8,8 @@ import { StyleSheet, View } from 'react-native';
 import { Loading } from '@/components/Loading';
 import { PrimaryButton, Text } from '@/components/ui';
 import { IS_SUPPORTED, readMemory } from '@/lib/library';
-import { addOpened, findMemory, refreshLibrary } from '@/lib/library-store';
+import { addOpened, findMemory, isStillLocked, refreshLibrary } from '@/lib/library-store';
+import { pausePlaying } from '@/lib/audio-focus';
 import { FOUND_TITLE, foundMessage, RestoreCancelled, restoredText, restoreEverything } from '@/lib/backup';
 import { showDialog } from '@/components/Dialog';
 import { useTheme } from '@/theme/theme';
@@ -110,6 +111,8 @@ export default function Open() {
   }
 
   useEffect(() => {
+    // A memory left open underneath goes quiet at once, also when this file has no sound.
+    pausePlaying();
     let cancelled = false;
     (async () => {
       if (!IS_SUPPORTED) throw new Error('Opening files works in the Android app.');
@@ -138,8 +141,9 @@ export default function Open() {
         go({ pathname: '/create', params: { photo: copy.uri } });
         return;
       }
-      if (findMemory(memory.id) && !findMemory(memory.id)?.opened) {
-        // Already in the library (or unlocked): open that one.
+      if (isStillLocked(memory.id) || (findMemory(memory.id) && !findMemory(memory.id)?.opened)) {
+        // Already in the library: open that one. If it's locked, its screen asks to unlock it
+        // (shown as a new memory, saving it would put an open copy in the gallery).
         go({ pathname: '/memory/[id]', params: { id: memory.id } });
         return;
       }

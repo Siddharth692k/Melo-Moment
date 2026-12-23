@@ -58,13 +58,15 @@ export function DialogHost() {
     close();
     b.onPress?.();
   };
+  // Back means cancel; a message with only an OK closes too.
+  const back = cancel ?? (actions.length === 1 ? actions[0] : undefined);
   // A list of choices (sorting, a memory's menu) reads as rows; a question as pill buttons.
   const list = actions.length > 3 || actions.some((b) => b.text.startsWith('✓ '));
   // The main pill: the risky one when there is one, otherwise the first choice.
   const main = actions.find((b) => b.style === 'destructive') ?? actions[0];
 
   return (
-    <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={() => (cancel ? press(cancel) : undefined)}>
+    <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={() => back && press(back)}>
       <View style={styles.backdrop}>
         <Pressable
           feedback={false}

@@ -1,5 +1,4 @@
 import { radius, space } from '@melo/design';
-import { Image } from 'expo-image';
 import { useState } from 'react';
 import { FlatList, Modal, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,7 +7,8 @@ import { Icon } from './Icon';
 import { memoryTitle } from './MemoryTile';
 import { Pressable } from './Pressable';
 import { IconButton, PrimaryButton, Text } from './ui';
-import { coverSource, type Memory } from '@/lib/library';
+import type { Memory } from '@/lib/library';
+import { CoverImage } from './CoverImage';
 import { SORTS, type SortKey } from '@/lib/sorting';
 import { useTheme } from '@/theme/theme';
 
@@ -89,7 +89,7 @@ function ArrangeBody({ memories, onCancel, onDone }: { memories: Memory[]; onCan
         contentContainerStyle={{ paddingHorizontal: space.lg, gap: space.sm, paddingBottom: space.lg }}
         renderItem={({ item, index }) => (
           <View style={[styles.row, { backgroundColor: colors.surface }]}>
-            <Image source={coverSource(item)} style={styles.thumb} contentFit="cover" recyclingKey={item.id} />
+            <CoverImage memory={item} style={styles.thumb} />
             <Text numberOfLines={2} style={{ flex: 1 }}>
               {memoryTitle(item)}
             </Text>
