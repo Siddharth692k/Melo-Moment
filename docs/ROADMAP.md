@@ -2,7 +2,7 @@
 
 > **Deferred by the owner (21 Dec 2026), do later:** W3 (LinkedIn post), P1 (QR sharing between nearby phones), P2 (sync across platforms), L1–L3 (shared collections and links).
 
-Collected from user feedback, 17 December 2026. Latest release: **v0.8.2** (22 Dec 2026).
+Collected from user feedback, 17 December 2026. Latest release: **v0.8.3** (23 Dec 2026).
 
 Legend: **Free** = no running cost. **Paid** = needs a server, storage or accounts.
 

@@ -1,16 +1,26 @@
 {
-  "version": "0.8.2",
-  "versionCode": 12,
-  "date": "2026-12-22",
-  "url": "https://github.com/Siddharth692k/Melo-Moment/releases/download/v0.8.2/MeloMoment_22122026_v0.8.2.apk",
-  "size": 27674937,
-  "sha256": "34dd0d5d53889f685cba1199d1b0f804e3be9bbf1e2093a17369695f5b22fb3b",
+  "version": "0.8.3",
+  "versionCode": 13,
+  "date": "2026-12-23",
+  "url": "https://github.com/Siddharth692k/Melo-Moment/releases/download/v0.8.3/MeloMoment_23122026_v0.8.3.apk",
+  "size": 27690381,
+  "sha256": "788b2dfe4309789c307bc4373c788bffd75b3f0bfef325f4cd06a44db1ef438c",
   "notes": [
-    "Only one song plays at a time when you choose a song",
-    "Swiping a message down now always closes it",
-    "Looks for new versions every 6 hours at most"
+    "Opening a shared memory no longer plays two songs at once",
+    "Memories moved into a locked collection while editing are now locked",
+    "Safer backups, app lock and deleting, and many small fixes"
   ],
   "earlier": [
+    {
+      "version": "0.8.2",
+      "versionCode": 12,
+      "date": "2026-12-22",
+      "notes": [
+        "Only one song plays at a time when you choose a song",
+        "Swiping a message down now always closes it",
+        "Looks for new versions every 6 hours at most"
+      ]
+    },
     {
       "version": "0.8.1",
       "versionCode": 11,
