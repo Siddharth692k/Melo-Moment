@@ -1,4 +1,5 @@
 import { radius, space } from '@melo/design';
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import { Pressable } from '@/components/Pressable';
@@ -6,7 +7,7 @@ import { PrimaryButton, Text } from '@/components/ui';
 import { APP_URL } from '@/lib/app-qr';
 import { formatDay } from '@/lib/format';
 import { loadSettings, saveSettings } from '@/lib/settings';
-import { APP_VERSION, behindText, missed, refreshUpdates, startUpdate, updateNote, useLastCheck, useRefreshing, useUpdate, useUpdateProgress } from '@/lib/updates';
+import { APP_VERSION, askGoBack, behindText, missed, refreshUpdates, startUpdate, updateNote, useLastCheck, useRefreshing, useUpdate, useUpdateProgress, useWayBack, useWentBack } from '@/lib/updates';
 import { useTheme } from '@/theme/theme';
 import { Group, ToggleRow } from './Sections';
 
@@ -16,7 +17,10 @@ const FEW = 3;
 /** Settings › Updates: how far behind this phone is, what it missed, and the update itself. */
 export function UpdatesPage() {
   const { colors } = useTheme();
+  const router = useRouter();
   const release = useUpdate();
+  const back = useWayBack();
+  const wentBack = useWentBack();
   const lastCheck = useLastCheck();
   const downloading = useUpdateProgress() !== null;
   const checking = useRefreshing();
@@ -28,8 +32,8 @@ export function UpdatesPage() {
   return (
     <>
       <View style={card}>
-        <Text variant="title">{release ? behindText(release) : lastCheck ? 'You’re up to date' : `Melo Moment ${APP_VERSION}`}</Text>
-        <Text muted>{release ? `You have ${APP_VERSION}. The newest is ${release.version}.` : lastCheck ? `Melo Moment ${APP_VERSION} is the newest version.` : 'The version on this phone.'}</Text>
+        <Text variant="title">{release ? behindText(release) : wentBack ? `You went back to ${APP_VERSION}` : lastCheck ? 'You’re up to date' : `Melo Moment ${APP_VERSION}`}</Text>
+        <Text muted>{release ? `You have ${APP_VERSION}. The newest is ${release.version}.` : wentBack ? 'The next version is offered here as soon as it’s out.' : lastCheck ? `Melo Moment ${APP_VERSION} is the newest version.` : 'The version on this phone.'}</Text>
         {lastCheck > 0 && (
           <Text variant="caption" muted>
             {`Last checked ${formatDay(new Date(lastCheck))}`}
@@ -97,6 +101,18 @@ export function UpdatesPage() {
           What’s new in every version, on the website
         </Text>
       </Pressable>
+
+      {back && (
+        <View style={{ gap: space.sm }}>
+          <Text variant="label" muted style={{ paddingHorizontal: space.xs }}>
+            Trouble with this version?
+          </Text>
+          <PrimaryButton label={`Go back to ${back.version}`} variant="secondary" loader="update" busy={downloading} onPress={() => askGoBack(back, () => router.push('/settings/backup'))} />
+          <Text variant="caption" muted style={{ paddingHorizontal: space.xs }}>
+            {updateNote(back)}
+          </Text>
+        </View>
+      )}
     </>
   );
 }

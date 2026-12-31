@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { missedReleases, parseRelease } from '../src';
+import { missedReleases, parseRelease, wayBack } from '../src';
 
 const good = {
   version: '0.8.0',
@@ -41,13 +41,37 @@ describe('version.json', () => {
       { version: '0.7.0', versionCode: 9, notes: ['twice'] },
     ];
     const r = parseRelease({ ...good, earlier })!;
-    expect(missedReleases(r, 10)).toEqual([]);
-    expect(missedReleases(r, 9).map((x) => x.version)).toEqual(['0.8.0']);
-    expect(missedReleases(r, 1).map((x) => x.version)).toEqual(['0.8.0', '0.7.0', '0.6.2']);
+    expect(missedReleases(r, '0.8.0')).toEqual([]);
+    expect(missedReleases(r, '0.7.0').map((x) => x.version)).toEqual(['0.8.0']);
+    expect(missedReleases(r, '0.1.0').map((x) => x.version)).toEqual(['0.8.0', '0.7.0', '0.6.2']);
   });
 
   it('still updates when the list of earlier versions is broken', () => {
     expect(parseRelease({ ...good, earlier: [{ version: 5 }] })?.earlier).toEqual([]);
+  });
+
+  const previous = { version: '0.7.0', versionCode: 11, url: good.url.replace('MeloMoment_v0.8.0', 'MeloMoment_back_to_v0.7.0'), size: 5, sha256: 'cd'.repeat(32), abis: ['arm64-v8a'] };
+
+  it('offers the version before only on the newest one, and only where it runs', () => {
+    const r = parseRelease({ ...good, previous })!;
+    expect(wayBack(r, 10, ['arm64-v8a', 'armeabi-v7a'])).toEqual(previous);
+    expect(wayBack(r, 9, ['arm64-v8a'])).toBeNull();
+    expect(wayBack(r, 11, ['arm64-v8a'])).toBeNull();
+    expect(wayBack(r, 10, ['armeabi-v7a'])).toBeNull();
+    expect(wayBack(parseRelease(good)!, 10, ['arm64-v8a'])).toBeNull();
+  });
+
+  it('a wrong way back is left out, and the update still works', () => {
+    for (const bad of [{ ...previous, versionCode: 10 }, { ...previous, version: '0.8.0' }, { ...previous, url: 'https://example.com/a.apk' }, { ...previous, abis: [] }, 'x']) {
+      const r = parseRelease({ ...good, previous: bad });
+      expect(r?.version).toBe('0.8.0');
+      expect(r?.previous).toBeUndefined();
+    }
+  });
+
+  it('counts what a phone that went back missed', () => {
+    const next = parseRelease({ ...good, version: '0.9.0', versionCode: 12, earlier: [{ version: '0.8.0', versionCode: 10 }, { version: '0.7.0', versionCode: 9 }] })!;
+    expect(missedReleases(next, '0.7.0').map((x) => x.version)).toEqual(['0.9.0', '0.8.0']);
   });
 
   it('the website’s own file is valid', () => {
@@ -56,6 +80,6 @@ describe('version.json', () => {
     const r = parseRelease(raw);
     expect(r).not.toBeNull();
     expect(r!.earlier).toHaveLength(raw.earlier.length);
-    expect(missedReleases(r!, 0)).toHaveLength(raw.earlier.length + 1);
+    expect(missedReleases(r!, '0.0.0')).toHaveLength(raw.earlier.length + 1);
   });
 });

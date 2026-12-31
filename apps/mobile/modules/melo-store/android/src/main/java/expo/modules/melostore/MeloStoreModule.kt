@@ -616,6 +616,9 @@ class MeloStoreModule : Module() {
       Unit
     }.runOnQueue(expo.modules.kotlin.functions.Queues.MAIN)
 
+    /** The processor types this phone's Android runs apps for. */
+    Function("abis") { Build.SUPPORTED_ABIS.toList() }
+
     Function("canInstallApks") {
       val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
       Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls()

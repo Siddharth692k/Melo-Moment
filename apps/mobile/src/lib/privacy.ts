@@ -1,7 +1,7 @@
 // The privacy policy, shown in Settings › Privacy policy. The website has the same text
 // (website/privacy.html): change both together, and the date.
 
-export const PRIVACY_UPDATED = '26 December 2026';
+export const PRIVACY_UPDATED = '31 December 2026';
 export const PRIVACY_URL = 'https://melo-moment.pages.dev/privacy';
 
 export interface PrivacySection {
@@ -36,7 +36,7 @@ export const PRIVACY: PrivacySection[] = [
       'Audio files: to list the songs and recordings on your phone so you can pick one. Nothing is uploaded.',
       'Fingerprint or face: only if you turn on fingerprint unlock. Android checks it; the app never sees your fingerprint, only whether the check passed.',
       'Internet: only for Google Drive backup, if you turn it on, for searching and downloading Free music when you use it, for finding or suggesting a place’s name when you add a location, and for checking for and downloading new versions of the app.',
-      'Install apps: only if you tap Update. Android asks you once to allow Melo Moment to install apps, then shows its own installer each time. The app installs only its own new versions, and you can turn this off at any time in Android’s settings.',
+      'Install apps: only if you tap Update or Go back. Android asks you once to allow Melo Moment to install apps, then shows its own installer each time. The app installs only its own versions, and you can turn this off at any time in Android’s settings.',
       'Vibration: for the small vibration on taps, which you can turn off in Settings › Sound and vibration.',
       'Location: only when you tap “Use my location” while adding a place to a memory, to find the place’s name. Never in the background.',
     ],
@@ -69,7 +69,7 @@ export const PRIVACY: PrivacySection[] = [
   {
     title: 'App updates',
     paragraphs: [
-      'While you use the app, at most every 6 hours, it reads a small file on the Melo Moment website to see whether there is a newer version. If you tap Update, the new version is downloaded from the project’s GitHub releases page and checked before Android installs it.',
+      'While you use the app, at most every 6 hours, it reads a small file on the Melo Moment website to see whether there is a newer version. If you tap Update or Go back, that version is downloaded from the project’s GitHub releases page and checked before Android installs it.',
       'Nothing about you, your phone or your memories is sent. Like any website, Cloudflare (which hosts the Melo Moment website) and GitHub can see your phone’s internet address when it connects. You can turn this check off in Settings › Updates.',
     ],
   },

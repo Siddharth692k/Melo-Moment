@@ -10,6 +10,16 @@
     "Short videos play in the collection slideshow",
     "Fixes a collection song that could be lost, and saving of edited photos"
   ],
+  "previous": {
+    "version": "0.9.0",
+    "versionCode": 16,
+    "url": "https://github.com/Siddharth692k/Melo-Moment/releases/download/v0.9.1/MeloMoment_back_to_v0.9.0.apk",
+    "size": 28382775,
+    "sha256": "1623149a0d99b29dccab61346aca289f3d2b565ac588756b38f32360ecd63291",
+    "abis": [
+      "arm64-v8a"
+    ]
+  },
   "earlier": [
     {
       "version": "0.9.0",

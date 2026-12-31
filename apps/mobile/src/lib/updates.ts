@@ -4,7 +4,7 @@
 // Android's own installer, which also refuses anything not signed with the same key.
 // Nothing about the phone or its user is sent.
 
-import { missedReleases, parseRelease, type AppRelease, type EarlierRelease } from '@melo/core';
+import { compareVersions, missedReleases, parseRelease, wayBack, type AppDownload, type AppRelease, type EarlierRelease, type PreviousRelease } from '@melo/core';
 import Constants from 'expo-constants';
 import { Directory, File, Paths } from 'expo-file-system';
 import { useSyncExternalStore } from 'react';
@@ -16,7 +16,8 @@ import { formatBytes } from './format';
 import { loadSettings } from './settings';
 import { privateDir } from './storage-paths';
 
-const FEED = 'https://melo-moment.pages.dev/version.json';
+/** While developing, another file can stand in (EXPO_PUBLIC_UPDATE_FEED). */
+const FEED = (__DEV__ && process.env.EXPO_PUBLIC_UPDATE_FEED) || 'https://melo-moment.pages.dev/version.json';
 const HOUR = 60 * 60_000;
 const CHECK_EVERY = 6 * HOUR;
 /** After "Later", the same version isn't offered again for this long. */
@@ -35,6 +36,7 @@ export const CAN_UPDATE = Platform.OS === 'android' && !!MeloStore?.installApk &
 interface Saved {
   /** ms since 1970; 0 = never */
   checkedAt: number;
+  /** The newest version, also when it's the one on this phone. */
   release: AppRelease | null;
   /** "Later" was tapped for this version, until then. */
   later: { versionCode: number; until: number } | null;
@@ -54,7 +56,7 @@ function load(): Saved {
       const raw = JSON.parse(f.textSync()) as Partial<Saved>;
       saved = {
         checkedAt: typeof raw.checkedAt === 'number' ? raw.checkedAt : 0,
-        release: isNewer(parseRelease(raw.release)),
+        release: parseRelease(raw.release),
         later: raw.later && typeof raw.later.until === 'number' ? raw.later : null,
       };
     }
@@ -62,7 +64,7 @@ function load(): Saved {
     // unreadable: as if never checked
   }
   // Updated since: the downloaded file isn't needed any more.
-  if (!saved.release) clearDownload();
+  if (!isNewer(saved.release)) clearDownload();
   return saved;
 }
 
@@ -95,16 +97,29 @@ const setPercent = (p: number | null) => {
   emit();
 };
 
-const getRelease = () => load().release;
+const getRelease = () => isNewer(load().release);
 /** The newer version, if one was found. */
 export const useUpdate = () => useSyncExternalStore(subscribe, getRelease, () => null);
+const ABIS = CAN_UPDATE ? (MeloStore?.abis?.() ?? []) : [];
+const getWayBack = () => {
+  const { release } = load();
+  return release && CURRENT !== null ? wayBack(release, CURRENT, ABIS) : null;
+};
+/** The version before this one, when this phone can go back to it. */
+export const useWayBack = () => useSyncExternalStore(subscribe, getWayBack, () => null);
+const getWentBack = () => {
+  const { release } = load();
+  return !!release && !isNewer(release) && compareVersions(release.version, APP_VERSION) > 0;
+};
+/** Whether this phone went back to an older version, and waits for the next one. */
+export const useWentBack = () => useSyncExternalStore(subscribe, getWentBack, () => false);
 const getPercent = () => percent;
 const getCheckedAt = () => load().checkedAt;
 /** When the website last answered (ms since 1970; 0 = never). */
 export const useLastCheck = () => useSyncExternalStore(subscribe, getCheckedAt, () => 0);
 
 /** The versions this phone doesn't have yet, newest first. */
-export const missed = (r: AppRelease): EarlierRelease[] => missedReleases(r, CURRENT ?? 0);
+export const missed = (r: AppRelease): EarlierRelease[] => missedReleases(r, APP_VERSION);
 
 /** "1 version behind" */
 export function behindText(r: AppRelease): string {
@@ -141,8 +156,8 @@ async function readFeed(): Promise<AppRelease | null> {
   }
   const release = parseRelease(raw);
   if (!release) throw new Error('The website’s answer couldn’t be read. Try again later.');
-  save({ checkedAt: Date.now(), release: isNewer(release) });
-  return load().release;
+  save({ checkedAt: Date.now(), release });
+  return getRelease();
 }
 
 let refreshing = false;
@@ -157,7 +172,7 @@ export async function refreshUpdates(): Promise<void> {
   emit();
   try {
     const r = await checkForUpdate();
-    toastDone(r ? `Version ${r.version} is here` : 'You have the newest version');
+    toastDone(r ? `Version ${r.version} is here` : getWentBack() ? 'No newer version yet' : 'You have the newest version');
   } catch (e) {
     toastFailed('Couldn’t check for updates', e);
   } finally {
@@ -176,7 +191,8 @@ export async function offerUpdate(stillFree: () => boolean): Promise<void> {
   if (!CAN_UPDATE || !settings.updateCheck || !settings.tourSeen || offering || percent !== null) return;
   const since = Date.now() - load().checkedAt;
   if (since < 0 || since > CHECK_EVERY) await checkForUpdate().catch(() => null); // offline: next time
-  const { release, later } = load();
+  const { later } = load();
+  const release = getRelease();
   if (!release || offering || percent !== null || !stillFree()) return;
   if (later && later.versionCode === release.versionCode && Date.now() < later.until) return;
   askUpdate(release);
@@ -207,8 +223,25 @@ function askUpdate(r: AppRelease) {
   ]);
 }
 
+/** Asks before going back to the version before this one. */
+export function askGoBack(p: PreviousRelease, openBackup: () => void) {
+  showDialog(
+    `Go back to Melo Moment ${p.version}?`,
+    [
+      'Your memories stay on this phone. Whatever is new in this version goes away.',
+      `You keep ${p.version} until the next version comes out.`,
+      'To be safe, make a backup first.',
+    ].join('\n\n'),
+    [
+      { text: `Go back to ${p.version}`, onPress: () => void startUpdate(p) },
+      { text: 'Make a backup first', onPress: openBackup },
+      { text: 'Cancel', style: 'cancel' },
+    ],
+  );
+}
+
 /** Size, and what to expect the first time. */
-export function updateNote(r: AppRelease): string {
+export function updateNote(r: AppDownload): string {
   const first = MeloStore?.canInstallApks?.() === false ? ' This first time, Android asks you to allow Melo Moment to install apps.' : '';
   return `${formatBytes(r.size)} to download. Your memories stay as they are.${first}`;
 }
@@ -226,15 +259,15 @@ function clearDownload() {
   }
 }
 
-const isIntact = async (f: File, r: AppRelease) => f.exists && f.size === r.size && (await f.digest('SHA-256')).toLowerCase() === r.sha256;
+const isIntact = async (f: File, r: AppDownload) => f.exists && f.size === r.size && (await f.digest('SHA-256')).toLowerCase() === r.sha256;
 
 /** Downloads (or reuses the finished download), checks the file, and opens Android's installer. */
-export async function startUpdate(r: AppRelease): Promise<void> {
+export async function startUpdate(r: AppDownload): Promise<void> {
   if (percent !== null) return;
   setPercent(0);
   const stop = new AbortController();
   abort = stop;
-  const file = new File(downloadDir(), `MeloMoment-${r.version}.apk`);
+  const file = new File(downloadDir(), `MeloMoment-${r.version}-${r.versionCode}.apk`);
   try {
     if (!(await isIntact(file, r))) {
       clearDownload();
@@ -257,7 +290,7 @@ export async function startUpdate(r: AppRelease): Promise<void> {
   } catch (e) {
     clearDownload();
     setPercent(null);
-    if (!stop.signal.aborted) toastFailed('Couldn’t update', e);
+    if (!stop.signal.aborted) toastFailed(r.version === load().release?.version ? 'Couldn’t update' : 'Couldn’t go back', e);
     return;
   } finally {
     abort = null;
@@ -265,7 +298,7 @@ export async function startUpdate(r: AppRelease): Promise<void> {
   setPercent(null);
   // Android doesn't let an app in the background open another screen.
   if (AppState.currentState === 'active') return install(file);
-  showDialog('The update is ready', 'It’s downloaded and checked.', [
+  showDialog(`Melo Moment ${r.version} is ready`, 'It’s downloaded and checked.', [
     { text: 'Install', onPress: () => install(file) },
     { text: 'Later', style: 'cancel' },
   ]);

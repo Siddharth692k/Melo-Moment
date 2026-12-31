@@ -107,6 +107,8 @@ interface MeloStoreNative {
   findMeloFiles?(): Promise<MeloFile[]>;
   /** Whether the user already allowed this app to install apps (Android 8+; true before that). */
   canInstallApks?(): boolean;
+  /** The processor types this phone's Android runs apps for, e.g. "arm64-v8a". */
+  abis?(): string[];
   /** Hands a downloaded APK to Android's installer, which asks the user. */
   installApk?(contentUri: string, mime: string): Promise<void>;
   /** Native PBKDF2-HMAC-SHA256 (much faster than JavaScript). */

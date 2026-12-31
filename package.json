@@ -10,6 +10,7 @@
     "test": "npm run test --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "build:apk": "node scripts/build-android.mjs apk",
+    "build:back": "node scripts/build-android.mjs back",
     "build:play": "node scripts/build-android.mjs aab"
   }
 }

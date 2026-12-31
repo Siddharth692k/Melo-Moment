@@ -107,6 +107,7 @@ export const GUIDE: GuideStep[] = [
       'A short message at the bottom says when something worked or didn’t. Tap its cross, or swipe it left, right or down, to close it sooner.',
       'Slideshow: how many seconds each photo shows when you play a collection with its own song. Short videos play to their end first.',
       'Updates: when there’s a new version, a pop-up on the home screen offers it. Tap Update, then Install. Your memories stay. Settings › Updates checks any time (tap Refresh or pull down), and shows how many versions behind you are and what each one added.',
+      'Trouble with a new version? Settings › Updates › Go back returns to the version before it. Your memories stay, and the next version is offered when it’s out.',
       'How to use: this guide, whenever you need it.',
     ],
   },

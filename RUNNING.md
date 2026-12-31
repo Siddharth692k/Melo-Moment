@@ -171,12 +171,12 @@ Two commands, from the repository root, in a normal PowerShell window:
 
 Add `-- --clean` (e.g. `npm run build:apk -- --clean`) to regenerate the Android project from scratch first. Do that after changing `app.json` plugins or permissions. The first release build takes 5–25 minutes.
 
-**APK size.** The APK is built for **64-bit ARM phones** (practically every phone from recent years) with code shrinking and compressed native libraries, which keeps it small. Other options:
+**APK size.** The APK runs on every **ARM phone**, 64-bit and 32-bit (some recent phones, such as the Galaxy A13, have a 32-bit Android and refuse a 64-bit-only app), with code shrinking and compressed native libraries, which keeps it small. Other options:
 
 | Option | For |
 |---|---|
-| `npm run build:apk -- --abi armeabi-v7a` | Old 32-bit phones |
-| `npm run build:apk -- --universal` | Every device, including emulators (about 3× larger) |
+| `npm run build:apk -- --abi arm64-v8a` | Only 64-bit phones, for a quicker test build |
+| `npm run build:apk -- --universal` | Every device, including emulators (larger) |
 
 The Play bundle always contains every processor type; Google Play sends each phone only its own.
 
@@ -242,8 +242,13 @@ Users download Melo Moment from <https://github.com/Siddharth692k/Melo-Moment/re
 (the website's Download button points there). Only publish APKs signed with the release key
 (`keys/melo-release.jks`), so each version installs over the last one.
 
-1. Bump `android.versionCode` (and `version` if it's a new version) in `apps/mobile/app.json`.
-2. `npm run build:apk` (asks for the key password), then copy the newest APK in `dist/` to
+1. Bump `android.versionCode` by **2** (the number in between belongs to the go-back copy, step 2) (and `version` if it's a new version) in `apps/mobile/app.json`.
+2. `npm run build:apk dist\MeloMoment_DDMMYYYY_vA.B.C.apk`, with the APK of the release
+   **before** this one (asks for the key password). Besides the new APK it makes
+   `dist/MeloMoment_back_to_vA.B.C.apk`: the same old app with a versionCode one above the new
+   one, for Settings › Updates › Go back. (Android won't install a lower versionCode over a
+   higher one.) Upload both to the GitHub release. Before that, check on a phone that the old
+   version still opens what the new one saved; if it doesn't, leave the go-back copy out. Then copy the newest APK in `dist/` to
    `dist/release/MeloMoment_DDMMYYYY.apk`.
 3. Check the signature: `apksigner verify --print-certs <apk>` must show `CN=Melo Moment`
    (certificate SHA-256 `35dca4f4…59d4320`).
@@ -256,7 +261,7 @@ Users download Melo Moment from <https://github.com/Siddharth692k/Melo-Moment/re
    (version and download link) and the size. Then write the file the app's update pop-up reads,
    with the exact APK from step 4 and 1 to 6 short lines about what's new:
    ```powershell
-   node scripts/make-version-json.mjs dist\MeloMoment_DDMMYYYY_vX.Y.Z.apk "First new thing" "Second new thing"
+   node scripts/make-version-json.mjs dist\MeloMoment_DDMMYYYY_vX.Y.Z.apk "First new thing" "Second new thing" --back dist\MeloMoment_back_to_vA.B.C.apk
    ```
    Deploy the website last (§6b): phones offer the update as soon as `version.json` is live.
 

@@ -7,8 +7,8 @@ description: Build an installable Android APK of Melo Moment (sideload onto phon
 
 Produces `dist/MeloMoment_DDMMYYYY_vNN.apk` (build date, then that day's build number v01, v02…; other processor types add `_<abi>`), a release build with the JavaScript bundled in, so it runs without the development server.
 
-By default the APK is for **64-bit ARM phones** only, with R8 shrinking and compressed native libraries (`expo-build-properties` in `app.json`). Pick another target when needed:
-- `npm run build:apk -- --abi armeabi-v7a`: old 32-bit phones (`-armv7.apk`)
+By default the APK is for every **ARM phone** (64-bit and 32-bit), with R8 shrinking and compressed native libraries (`expo-build-properties` in `app.json`). Pick another target when needed:
+- `npm run build:apk -- --abi arm64-v8a`: 64-bit phones only, quicker for a test (`_arm64.apk`)
 - `npm run build:apk -- --universal`: every device, including x86 emulators (`-universal.apk`, about 3× larger)
 
 Ask which one if the user mentions an emulator or a very old phone.
