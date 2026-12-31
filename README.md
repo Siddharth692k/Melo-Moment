@@ -39,7 +39,7 @@ Add the song that belongs to a moment, or record a voice, and every time you ope
 - **A song for a whole collection:** play every memory in a collection as a slideshow under one song, at the speed you choose
 - Give your memories a title and a story, sort them (date taken, added, edited or title) and arrange collections by hand
 - Choose the part of a song on its waveform (any length, or start from 15s, 30s, 60s or the full song), and trim a voice note the same way
-- **Updates inside the app:** a pop-up when there's a new version, and what each version added
+- **Updates inside the app:** a pop-up when there's a new version, what each version added, and a way back to the version before
 - A QR code in Settings so a friend can get the app
 - **Short videos:** up to 15 seconds each, next to your photos, with their own sound or over your song
 - **Edit your photos:** crop to any shape, rotate and flip; ten filters with brightness, contrast, warmth and more; text in six fonts with text and box colours, and emoji you can move, pinch and turn
@@ -56,7 +56,7 @@ Add the song that belongs to a moment, or record a voice, and every time you ope
 - Google Drive backup, and a single backup file you can keep anywhere
 - Finds the memories and backups saved on your phone, ready to import
 - Vibration and a tap sound on taps, each with its own level (or off)
-- On this day, favourites, light and dark mode, phones and tablets
+- On this day, favourites, light and true black dark mode, an optional Glass style, phones and tablets
 
 ## Install
 

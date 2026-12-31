@@ -1,26 +1,37 @@
 {
-  "version": "0.9.1",
-  "versionCode": 15,
+  "version": "0.10.0",
+  "versionCode": 17,
   "date": "2026-12-31",
-  "url": "https://github.com/Siddharth692k/Melo-Moment/releases/download/v0.9.1/MeloMoment_31122026_v0.9.1.apk",
-  "size": 28294936,
-  "sha256": "6ba42b275084edbbf6c2ce1989f44ff6075e3bb6d30def3daf1d2658a2e02401",
+  "url": "https://github.com/Siddharth692k/Melo-Moment/releases/download/v0.10.0/MeloMoment_31122026_v0.10.0.apk",
+  "size": 39821868,
+  "sha256": "ba3fe654072a36d6870d93e6675a8b885eae77b530eedebaac6a484d0f27bff5",
   "notes": [
-    "Short videos move when you share a memory as a video",
-    "Short videos play in the collection slideshow",
-    "Fixes a collection song that could be lost, and saving of edited photos"
+    "A new Glass style: see-through buttons you can turn on in Settings › Appearance",
+    "Dark mode is now true black",
+    "Go back to the version before, in Settings › Updates",
+    "Works on phones with 32-bit Android too"
   ],
   "previous": {
-    "version": "0.9.0",
-    "versionCode": 16,
-    "url": "https://github.com/Siddharth692k/Melo-Moment/releases/download/v0.9.1/MeloMoment_back_to_v0.9.0.apk",
-    "size": 28382775,
-    "sha256": "1623149a0d99b29dccab61346aca289f3d2b565ac588756b38f32360ecd63291",
+    "version": "0.9.1",
+    "versionCode": 18,
+    "url": "https://github.com/Siddharth692k/Melo-Moment/releases/download/v0.10.0/MeloMoment_back_to_v0.9.1.apk",
+    "size": 28386871,
+    "sha256": "60add5a6fc7fbc946d3803b494391806e719705718b002e00557cdf2e45c3f47",
     "abis": [
       "arm64-v8a"
     ]
   },
   "earlier": [
+    {
+      "version": "0.9.1",
+      "versionCode": 15,
+      "date": "2026-12-31",
+      "notes": [
+        "Short videos move when you share a memory as a video",
+        "Short videos play in the collection slideshow",
+        "Fixes a collection song that could be lost, and saving of edited photos"
+      ]
+    },
     {
       "version": "0.9.0",
       "versionCode": 14,

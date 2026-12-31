@@ -2,7 +2,7 @@
 
 > **Deferred by the owner (21 Dec 2026), do later:** W3 (LinkedIn post), P1 (QR sharing between nearby phones), P2 (sync across platforms), L1–L3 (shared collections and links).
 
-Collected from user feedback, 17 December 2026. Latest release: **v0.9.1** (31 Dec 2026).
+Collected from user feedback, 17 December 2026. Latest release: **v0.10.0** (31 Dec 2026).
 
 Legend: **Free** = no running cost. **Paid** = needs a server, storage or accounts.
 
@@ -48,6 +48,10 @@ Legend: **Free** = no running cost. **Paid** = needs a server, storage or accoun
 | F18 | Slideshow speed | **Built 22 Dec 2026, confirmed on the phone:** Settings › Slideshow, 2 to 15 seconds per photo when a collection plays with its song. |
 | F19 | Scan again in lists | **Built 22 Dec 2026, confirmed on the phone:** Import memories and Choose audio list again when the user comes back to the app, with Scan, or by pulling down; new items come first, marked New. |
 | F20 | Moving loading icons | **Built 22 Dec 2026, confirmed on the phone (in v0.8.1):** sound bars, record, photo, magnifier, pin, lock and arrow instead of spinning circles, still when animations are off. `components/Loader.tsx` (icon), `Loading.tsx` (icon and words). With it: Refresh in Settings › Updates, and click feedback on text links (`Text` in `ui.tsx`). |
+| F21 | Glass style | **Built 31 Dec 2026, confirmed on the phone (v0.10.0):** Settings › Appearance › Style, Classic by default. `components/Glass.tsx`, `Screen.tsx`, and `GlassBackdrop.kt` / `GlassView.kt` in `modules/melo-store`; bends what's behind it on Android 13 or newer. |
+| F22 | True black dark mode | **Built 31 Dec 2026, confirmed on the phone (v0.10.0):** dark tokens in `packages/design`. |
+| F23 | Go back to the version before | **Built 31 Dec 2026, confirmed on the phone (v0.10.0):** Settings › Updates. The last release is published again with a higher `versionCode` (`npm run build:apk <released APK>`), so every release raises `versionCode` by 2. One step back only. |
+| F24 | Phones with 32-bit Android | **Built 31 Dec 2026 (v0.10.0):** one APK with arm64 and 32-bit code. The 32-bit part started on a 64-bit phone; not yet tried on a real 32-bit phone (Galaxy A13). |
 | D1 | Android developer verification | Global rollout starts January 2027, spreading over several months. Unregistered apps need Android's advanced flow. Free limited account: up to 20 devices. The owner has to register. |
 
 ## Website and outreach: now, free

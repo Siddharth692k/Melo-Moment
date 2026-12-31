@@ -11,3 +11,13 @@
 .app .gb { position: absolute; left: 36.9cqw; bottom: 2.4cqw; width: 26.2cqw; height: 1cqw; border-radius: 1cqw; background: #1b1420; opacity: .75; }
 .app .w { color: #fff; }
 .app .gb.w { background: #fff; }
+/* The Glass style: see-through buttons and panels, with light on their edge */
+.app .gl { --rim: rgba(255, 255, 255, .9); --low: rgba(255, 255, 255, .5); background: rgba(255, 255, 255, .6); -webkit-backdrop-filter: blur(1.2cqw) saturate(1.5); backdrop-filter: blur(1.2cqw) saturate(1.5); box-shadow: 0 .7cqw 2.2cqw rgba(0, 0, 0, .15); }
+.app .gl::after, .app .bd::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset .25cqw .3cqw .35cqw -.1cqw var(--rim), inset -.25cqw -.3cqw .35cqw -.1cqw var(--low), inset 0 0 .1cqw .1cqw var(--low); }
+.app .gl.gd { --rim: rgba(255, 255, 255, .38); --low: rgba(255, 255, 255, .16); background: rgba(23, 21, 26, .66); }
+.app .gl.gm { --rim: rgba(255, 255, 255, .45); --low: rgba(255, 255, 255, .2); background: rgba(12, 9, 15, .46); }
+.app .gl.gp, .app .gl.gq { -webkit-backdrop-filter: blur(3.4cqw) saturate(1.5); backdrop-filter: blur(3.4cqw) saturate(1.5); box-shadow: 0 1.2cqw 4cqw rgba(0, 0, 0, .24); }
+.app .gl.gp { background: rgba(255, 255, 255, .84); }
+.app .gl.gq { --rim: rgba(255, 255, 255, .3); --low: rgba(255, 255, 255, .12); background: rgba(24, 22, 27, .86); }
+.app .bd { --rim: rgba(255, 255, 255, .6); --low: rgba(255, 255, 255, .25); box-shadow: 0 .3cqw 1cqw rgba(0, 0, 0, .13); }
+.app .bd.gd { --rim: rgba(255, 255, 255, .32); --low: rgba(255, 255, 255, .16); }
