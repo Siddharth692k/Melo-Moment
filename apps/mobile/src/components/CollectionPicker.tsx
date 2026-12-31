@@ -5,6 +5,7 @@ import { Pressable } from '@/components/Pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { createCollection } from '@/lib/collections';
 import { refreshLibrary, useLibrary } from '@/lib/library-store';
+import { useFullHeight } from '@/theme/layout';
 import { useTheme } from '@/theme/theme';
 import { Icon } from './Icon';
 import { NameDialog } from './NameDialog';
@@ -23,6 +24,7 @@ interface Props {
 /** Bottom sheet listing Unsorted, every collection, and "New collection". */
 export function CollectionPicker({ visible, title, selected, onClose, onPick }: Props) {
   const { colors } = useTheme();
+  const full = useFullHeight();
   const insets = useSafeAreaInsets();
   const library = useLibrary();
   const [naming, setNaming] = useState(false);
@@ -64,37 +66,39 @@ export function CollectionPicker({ visible, title, selected, onClose, onPick }: 
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable feedback={false} style={styles.backdrop} onPress={onClose} accessibilityLabel="Close" />
-      <View style={[styles.sheet, { backgroundColor: colors.surface, paddingBottom: insets.bottom + space.lg }]} accessibilityViewIsModal>
-        <View style={[styles.handle, { backgroundColor: colors.border }]} />
-        <Text variant="title" style={{ paddingHorizontal: space.xl }}>
-          {title}
-        </Text>
-        <ScrollView style={{ maxHeight: 420 }} contentContainerStyle={{ paddingHorizontal: space.md }}>
-          {row('', 'Unsorted', 'Not in a collection', 'photo')}
-          {collections.map((c) =>
-            row(
-              c.folder,
-              c.name,
-              c.lockId
-                ? library?.openLocks.includes(c.lockId)
-                  ? 'Locked · unlocked for now'
-                  : 'Locked · unlock it first'
-                : `${c.count} ${c.count === 1 ? 'memory' : 'memories'}`,
-              c.lockId ? 'lock' : 'folder',
-            ),
-          )}
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => setNaming(true)}
-            style={({ pressed }) => [styles.row, { opacity: pressed ? 0.7 : 1 }]}
-          >
-            <Icon name="folderPlus" size={22} color={colors.accentText} />
-            <Text variant="label" color={colors.accentText}>
-              New collection
-            </Text>
-          </Pressable>
-        </ScrollView>
+      <View style={[styles.window, full]}>
+        <Pressable feedback={false} style={styles.backdrop} onPress={onClose} accessibilityLabel="Close" />
+        <View style={[styles.sheet, { backgroundColor: colors.surface, paddingBottom: insets.bottom + space.lg }]} accessibilityViewIsModal>
+          <View style={[styles.handle, { backgroundColor: colors.border }]} />
+          <Text variant="title" style={{ paddingHorizontal: space.xl }}>
+            {title}
+          </Text>
+          <ScrollView style={{ maxHeight: 420 }} contentContainerStyle={{ paddingHorizontal: space.md }}>
+            {row('', 'Unsorted', 'Not in a collection', 'photo')}
+            {collections.map((c) =>
+              row(
+                c.folder,
+                c.name,
+                c.lockId
+                  ? library?.openLocks.includes(c.lockId)
+                    ? 'Locked · unlocked for now'
+                    : 'Locked · unlock it first'
+                  : `${c.count} ${c.count === 1 ? 'memory' : 'memories'}`,
+                c.lockId ? 'lock' : 'folder',
+              ),
+            )}
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setNaming(true)}
+              style={({ pressed }) => [styles.row, { opacity: pressed ? 0.7 : 1 }]}
+            >
+              <Icon name="folderPlus" size={22} color={colors.accentText} />
+              <Text variant="label" color={colors.accentText}>
+                New collection
+              </Text>
+            </Pressable>
+          </ScrollView>
+        </View>
       </View>
       <NameDialog
         visible={naming}
@@ -109,6 +113,7 @@ export function CollectionPicker({ visible, title, selected, onClose, onPick }: 
 }
 
 const styles = StyleSheet.create({
+  window: { flex: 1 },
   backdrop: { flex: 1, backgroundColor: '#0006' },
   sheet: { borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, paddingTop: space.sm, gap: space.md },
   handle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, marginBottom: space.sm },

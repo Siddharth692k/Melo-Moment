@@ -32,6 +32,8 @@ export const GUIDE: GuideStep[] = [
     how: [
       'Tap the + button on the home screen.',
       'Choose photos. Pick several to make a slideshow, and move them earlier or later.',
+      'Short videos work too, up to 15 seconds each and 4 in a memory. For a longer video, drag along the strip to choose the part you like, then tap Use this part.',
+      'A video brings its own sound. When you add a song, that sound goes off; tap Add the video’s sound to hear both.',
       'Tap Cover to choose what your home screen and gallery show: any of the photos, or another picture that isn’t in the slideshow.',
       'Add a song that is saved on your phone (MP3, M4A, WAV), and drag the handles to pick the part you want.',
       'If you just saved a song or recording to your phone, it appears at the top of the list, marked New, when you come back. You can also tap Scan.',
@@ -46,6 +48,7 @@ export const GUIDE: GuideStep[] = [
     how: [
       'Tap any memory to open it. The sound starts by itself.',
       'Swipe left or right to see the other photos. The sound keeps playing.',
+      'A short video moves while the sound plays, and starts again when it ends. A small camera on a memory’s picture shows it has a video.',
       'Pinch or double-tap to zoom. Tap the photo to hide or show the controls.',
       'Drag or tap the bar under the song to jump to any point.',
       'Tap the heart to add it to Favourites, or the pencil to change it.',
@@ -83,6 +86,7 @@ export const GUIDE: GuideStep[] = [
       'Open a memory and tap the share button.',
       'Drive, email, Files, or WhatsApp as a Document keep the song inside the photo.',
       'Sending it as a normal photo (WhatsApp photo, Instagram) removes the song.',
+      'Short videos stay inside the Melo photo too. Friends need the newest Melo Moment to see them move; in older versions, your gallery and videos made with Share as, they are still photos.',
       'Someone with Melo Moment can open the file and hear it: in Files or Drive, choose Open with › Melo Moment.',
       'To add memories you were sent, tap the file in your chat to open it, or go to Settings › Import memories: it finds the memories saved on this phone, and you choose which to add.',
     ],

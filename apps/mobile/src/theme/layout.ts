@@ -1,6 +1,7 @@
 // Sizes that adapt to phones, tablets and landscape.
 
 import type { ViewStyle } from 'react-native';
+import { useSafeAreaFrame } from 'react-native-safe-area-context';
 
 /** Text, forms and sheets never get wider than this (comfortable to read on a tablet). */
 export const READABLE_WIDTH = 680;
@@ -21,4 +22,13 @@ export function centredInset(width: number): number {
 /** A phone (portrait-only); tablets and foldables open up can rotate. */
 export function isPhoneSize(width: number, height: number): boolean {
   return Math.min(width, height) < 600;
+}
+
+/**
+ * For what a pop-up window shows: at least as tall as the app's own window. While a video moves
+ * behind it, React Native can keep an earlier, shorter size for the pop-up, which left a strip
+ * at the bottom uncovered.
+ */
+export function useFullHeight(): ViewStyle {
+  return { minHeight: useSafeAreaFrame().height };
 }

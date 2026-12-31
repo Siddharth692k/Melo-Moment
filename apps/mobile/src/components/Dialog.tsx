@@ -2,6 +2,7 @@ import { radius, space } from '@melo/design';
 import { useSyncExternalStore } from 'react';
 import { Modal, StyleSheet, View } from 'react-native';
 import { Pressable } from '@/components/Pressable';
+import { useFullHeight } from '@/theme/layout';
 import { useTheme } from '@/theme/theme';
 import { Text } from './ui';
 
@@ -50,6 +51,7 @@ const snapshot = () => current;
 export function DialogHost() {
   const req = useSyncExternalStore(subscribe, snapshot, snapshot);
   const { colors } = useTheme();
+  const full = useFullHeight();
   if (!req) return null;
 
   const cancel = req.buttons.find((b) => b.style === 'cancel');
@@ -67,7 +69,7 @@ export function DialogHost() {
 
   return (
     <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={() => back && press(back)}>
-      <View style={styles.backdrop}>
+      <View style={[styles.backdrop, full]}>
         <Pressable
           feedback={false}
           style={StyleSheet.absoluteFill}

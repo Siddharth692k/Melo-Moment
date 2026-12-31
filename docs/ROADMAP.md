@@ -35,7 +35,7 @@ Legend: **Free** = no running cost. **Paid** = needs a server, storage or accoun
 | F10 | ✅ Done (20 Dec 2026). Left-hand / right-hand / both-hands layout setting: moves the main buttons (+, play, editor actions) to the chosen side | M |
 | F11 | ✅ Done (21 Dec 2026). Guided creation in 3 steps (Photos → Sound → Details); the whole photo stays in view, same place and size, on every step. Editing a saved memory keeps one screen. Mock-up: `docs/mockups/guided-creation.html` | L |
 | F12 | ✅ Done (21 Dec 2026). A QR code to get the app: on the website (wide screens) and in Settings | S |
-| F13 | Videos in a memory, with a switch to mute the video's own sound. **Plan below, waiting for approval** | L |
+| F13 | Short videos in a memory (up to 15 s), with their own sound on or off. **Built, being tested; see below** | L |
 
 ## Proposed 22 Dec 2026, waiting for approval
 
@@ -58,21 +58,24 @@ Legend: **Free** = no running cost. **Paid** = needs a server, storage or accoun
 | W2 | ✅ Done (21 Dec 2026). Click sounds on the website (the app's synthesized clap, Web Audio), with an off switch. |
 | W3 | A LinkedIn post about the app. Draft text and image prepared here; the owner posts it. |
 
-## F13: videos in a memory (plan)
+## F13: short videos in a memory
 
-Store the video inside the same Melo file, after the cover JPEG (a frame from the video), as a manifest field older versions ignore, so they still show the cover with the song. Play it with expo-video from a cached copy, as audio is played today.
+A video isn't a separate kind of memory: it is a photo that can move. Each slide can have one short video (at most 15 s, 4 per memory). The slide's photo is the video's first frame, so covers, thumbnails, the gallery and older versions keep working.
 
-Edge cases to handle:
+How it works:
 
-- **Size.** Memories are read, encrypted and backed up whole, in memory. A long 4K video would crash the app, so: limit the length (60 s suggested), shrink to 1080p on the phone before saving, and move reading, locking and backups to the native side in pieces.
-- **Sound.** Video sound on or off per memory; when on, it mixes with the song and voice (the song gets quieter, as for voice). No mute switch for a video without sound. The collection song always mutes it.
-- **Length.** Choose the part of the video (the same waveform-style picker). The song part loops or stops with the video: decide which.
-- **Swiping.** Only the memory in view plays; neighbours show the cover frame, so swiping stays smooth.
-- **Mixed slides.** A video among photos plays to its end before the next slide, in the player and the collection slideshow (not the 5 s photo timer).
-- **Editing.** Crop, filters and text are for photos; for a video only trim, cover frame and the mute switch (crop and rotate later).
-- **Phone videos:** portrait and landscape (rotation flag), HDR and 10-bit, 120/240 fps slow motion, HEVC on older phones, no sound track, videos still in Google Photos' cloud, Motion Photos, unreadable files: say what's wrong, never crash.
-- **Sharing.** Video (MP4) export must combine the clip with the song and voice; Melo photo files get bigger (fine for WhatsApp Documents).
-- **Other:** tile badge for videos, "Open with Melo Moment" for videos, storage full while saving, locked memories, backups and restore, FORMAT.md, the website.
+- **File.** The videos (MP4, H.264, at most 1080p, 6 Mbps, no sound) follow the photos in the trailer, listed in the manifest's `clips` (slide, position, length, `check`). The format version stays the same. Versions up to 0.8.3 drop the video's bytes but keep the entry when they re-save a memory, so the bytes are checked (first and last 64 KB) before playing; a missing or damaged video leaves its photo.
+- **Making it.** `ClipMaker.kt` (Media3 Transformer) cuts, shrinks, turns HDR into normal colours and lowers high frame rates, and saves the sound to a file of its own.
+- **Sound.** The video's sound is an ordinary track (role voice, `ofClip` = the slide), so the song gets quieter under it, and Share as video and older versions play it. When it isn't used it isn't saved.
+- **Playing.** `ClipView` plays only the video in view, silent, while the memory's sound plays, and keeps in step with its own sound.
+- **Editing.** Crop, filters and text turn it into a photo (asks first).
+
+Not yet:
+
+- Motion Photos: the moving part is dropped, as before.
+- Videos in Share as video and in the collection slideshow (still photos there).
+- A camera in the app that takes a photo with a few seconds of video; needs a small test on the phone first.
+- After these: sharing by link without accounts (see L3).
 
 ## Possible, with conditions
 
@@ -99,4 +102,4 @@ How to avoid becoming "another Instagram": keep sharing small, private and invit
 4. F5, F6, F7
 5. F8, F9, F10
 6. F11 ✅, W2 ✅
-7. F13 (videos), once its plan is approved
+7. F13 (short videos), being built

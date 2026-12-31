@@ -5,11 +5,14 @@ import { Modal, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ClipView } from './ClipView';
 import { IconButton } from './ui';
 import { ZoomableImage } from './ZoomableImage';
 
 interface Props {
   uris: string[];
+  /** Each photo's short video, if it has one. */
+  videos?: (string | undefined)[];
   index: number;
   onIndex(i: number): void;
   visible: boolean;
@@ -29,7 +32,7 @@ export function PhotoViewer(props: Props) {
   );
 }
 
-function ViewerBody({ uris, index, onIndex, onClose }: Props) {
+function ViewerBody({ uris, videos, index, onIndex, onClose }: Props) {
   const insets = useSafeAreaInsets();
   const width = useWindowDimensions().width;
   const [chrome, setChrome] = useState(true);
@@ -63,7 +66,9 @@ function ViewerBody({ uris, index, onIndex, onClose }: Props) {
                       onSwipe: uris.length > 1 ? (d: 1 | -1) => onIndex(Math.min(uris.length - 1, Math.max(0, index + d))) : undefined,
                     }
                   : {})}
-              />
+              >
+                {live && videos?.[k] ? <ClipView key={videos[k]} uri={videos[k]} with="alone" /> : null}
+              </ZoomableImage>
             </View>
           );
         })}

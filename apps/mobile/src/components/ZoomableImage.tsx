@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import type { ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions } from 'react-native';
 import {
   GestureDetector,
@@ -21,6 +22,8 @@ interface Props {
   /** Changes when the picture behind the same uri changes (an edited memory keeps its file). */
   cacheKey?: string;
   accessibilityLabel: string;
+  /** Shown over the photo, moving and zooming with it (its short video). */
+  children?: ReactNode;
   /** Single tap (after ruling out a double tap): show or hide the controls. */
   onTap?(): void;
   /** A sideways swipe while not zoomed: +1 = next photo, -1 = previous. */
@@ -68,6 +71,7 @@ export function ZoomableImage({
   uri,
   cacheKey,
   accessibilityLabel,
+  children,
   onTap,
   onSwipe,
   onSwipeVertical,
@@ -258,6 +262,7 @@ export function ZoomableImage({
           accessibilityLabel={accessibilityLabel}
           accessibilityHint="Pinch or double-tap to zoom"
         />
+        {children}
       </Animated.View>
     </GestureDetector>
   );

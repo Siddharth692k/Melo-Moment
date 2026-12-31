@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
+import { ClipView } from './ClipView';
 import { Pressable } from './Pressable';
 
 /** A flick this fast (points per second) is enough to move on. */
@@ -16,12 +17,18 @@ const FLICK = 600;
  */
 export function PhotoStrip({
   uris,
+  videos,
+  still = false,
   index,
   onIndex,
   onPress,
   radius,
 }: {
   uris: string[];
+  /** Each photo's short video, if it has one: the one in view plays. */
+  videos?: (string | undefined)[];
+  /** No video plays now (one is being prepared, which needs the phone's video chip). */
+  still?: boolean;
   index: number;
   onIndex(i: number): void;
   onPress(): void;
@@ -33,6 +40,7 @@ export function PhotoStrip({
   /** Where this drag began, so catching a strip that is still moving doesn't make it jump. */
   const from = useSharedValue(0);
   const count = uris.length;
+  const what = (k: number) => (videos?.[k] ? 'Video' : 'Photo');
 
   // A tap on a small photo, moving or removing one, or a new screen width.
   useEffect(() => {
@@ -82,7 +90,7 @@ export function PhotoStrip({
       <View collapsable={false} style={[styles.window, { borderRadius: radius }]} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
         <Pressable
           accessibilityRole="imagebutton"
-          accessibilityLabel={count > 1 ? `Photo ${index + 1} of ${count}. View full screen; swipe for the others` : 'Chosen photo. View full screen'}
+          accessibilityLabel={count > 1 ? `${what(index)} ${index + 1} of ${count}. View full screen; swipe for the others` : `Chosen ${what(index).toLowerCase()}. View full screen`}
           onPress={onPress}
           style={StyleSheet.absoluteFill}
         >
@@ -92,6 +100,7 @@ export function PhotoStrip({
                 Math.abs(k - index) <= 1 ? (
                   <View key={`${uri}-${k}`} style={[StyleSheet.absoluteFill, { transform: [{ translateX: k * width }] }]}>
                     <Image source={{ uri }} style={StyleSheet.absoluteFill} contentFit="contain" />
+                    {k === index && !still && videos?.[k] ? <ClipView key={videos[k]} uri={videos[k]} with="alone" /> : null}
                   </View>
                 ) : null,
               )}

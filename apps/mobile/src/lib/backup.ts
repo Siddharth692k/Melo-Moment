@@ -17,17 +17,18 @@ import { mergeSortingBackup } from './sorting';
 import { mergeCollectionSongsBackup } from './collection-song';
 import { privateDir } from './storage-paths';
 import { listVault } from './vault';
+import { inPieces, PIECE, readPart, writeAll } from './big-files';
 
 interface Item {
   entry: BackupEntry;
-  read(): Promise<Uint8Array>;
+  read(offset: number, length: number): Promise<Uint8Array>;
 }
 
 /** Everything a backup holds. Memories are left out for the Drive backup (Drive keeps them as photos). */
 async function collect(withMemories: boolean): Promise<Item[]> {
   const out: Item[] = [];
   const addFile = (path: string, file: File) => {
-    if (isSafeBackupPath(path)) out.push({ entry: { path, length: file.size }, read: async () => file.bytesSync() });
+    if (isSafeBackupPath(path)) out.push({ entry: { path, length: file.size }, read: (at, n) => readPart(file, at, n) });
   };
   if (withMemories) {
     for (const m of await listMemories()) {
@@ -35,7 +36,7 @@ async function collect(withMemories: boolean): Promise<Item[]> {
       if (!isSafeBackupPath(path)) continue;
       const store = storeFor(m.file);
       const size = await store.size(m.file);
-      out.push({ entry: { path, length: size }, read: () => store.readRange(m.file, 0, size) });
+      out.push({ entry: { path, length: size }, read: (at, n) => store.readRange(m.file, at, n) });
     }
   }
   // Favourites, collection details (covers, empty collections), settings, sort choices and
@@ -93,9 +94,12 @@ export async function writeBackupFile(out: File, options: { memories: boolean } 
   try {
     h.writeBytesSync(encodeBackupHeader(items.map((i) => i.entry)));
     for (const i of items) {
-      const bytes = await i.read();
-      if (bytes.length !== i.entry.length) throw new Error(`${i.entry.path} changed while backing up. Try again.`);
-      h.writeBytesSync(bytes);
+      for (let at = 0; at < i.entry.length; at += PIECE) {
+        const n = Math.min(PIECE, i.entry.length - at);
+        const bytes = await i.read(at, n);
+        if (bytes.length !== n) throw new Error(`${i.entry.path} changed while backing up. Try again.`);
+        h.writeBytesSync(bytes);
+      }
     }
   } finally {
     h.close();
@@ -108,7 +112,8 @@ export async function exportBackup(): Promise<void> {
   const dir = new Directory(Paths.cache, 'share');
   if (dir.exists) dir.delete();
   dir.create({ intermediates: true, idempotent: true });
-  const day = new Date().toISOString().slice(0, 10);
+  const now = new Date();
+  const day = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, "0")).join("-"); // the phone’s date, not UTC
   const out = new File(dir, `Melo Moment backup ${day}.melobackup`);
   await writeBackupFile(out);
   await Sharing.shareAsync(out.uri, { mimeType: 'application/octet-stream', dialogTitle: 'Save your backup' });
@@ -205,7 +210,7 @@ export async function restoreBackup(uri: string, onProgress?: (text: string) => 
     const memoryCount = index.entries.filter((e) => e.path.startsWith('memories/')).length;
     let n = 0;
     for (const e of index.entries) {
-      const bytes = h.readBytesSync(e.length);
+      const bytes = await inPieces(e.length, (_, n) => h.readBytesSync(n));
       if (bytes.length !== e.length) throw new Error('This backup file is incomplete.');
       const memory = backupMemoryPath(e.path);
       if (memory) {
@@ -303,8 +308,7 @@ function writeNew(dir: Directory, name: string, bytes: Uint8Array): boolean {
   if (!dir.exists) dir.create({ intermediates: true, idempotent: true });
   const f = new File(dir, name);
   if (f.exists) return false;
-  f.create();
-  f.writeSync(bytes);
+  writeAll(f, bytes);
   return true;
 }
 

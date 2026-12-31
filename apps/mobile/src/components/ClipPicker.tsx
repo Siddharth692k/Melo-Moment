@@ -1,4 +1,5 @@
 import { radius, space } from '@melo/design';
+import { Image } from 'expo-image';
 import { Canvas, Path, Skia } from '@shopify/react-native-skia';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View, type AccessibilityActionEvent } from 'react-native';
@@ -24,7 +25,7 @@ const waveforms = new Map<string, number[]>();
 export function useWaveform(uri: string): number[] | null {
   const [peaks, setPeaks] = useState<{ uri: string; p: number[] } | null>(() => (waveforms.has(uri) ? { uri, p: waveforms.get(uri)! } : null));
   useEffect(() => {
-    if (waveforms.has(uri) || !MeloStore?.waveform) return;
+    if (!uri || waveforms.has(uri) || !MeloStore?.waveform) return;
     let live = true;
     MeloStore.waveform(uri, SLICES)
       .then((p) => {
@@ -54,15 +55,19 @@ type PartProps = {
   onChange(startMs: number, endMs: number): void;
   /** After a change settles: play the new part. */
   onSettled(): void;
+  /** The longest part allowed (any length without it). */
+  maxMs?: number;
+  /** Pictures along a video, shown instead of a waveform. */
+  frames?: string[];
 };
 
 /**
  * The whole recording's waveform with a highlighted window over the part that plays.
  * Drag an edge to trim that end, or the middle to move the window; it plays when you let go.
  */
-function PartStrip({ uri, durationMs, startMs, endMs, color, onChange, onSettled, label }: PartProps & { label: string }) {
+function PartStrip({ uri, durationMs, startMs, endMs, color, onChange, onSettled, maxMs, frames, label }: PartProps & { label: string }) {
   const { colors } = useTheme();
-  const peaks = useWaveform(uri);
+  const peaks = useWaveform(frames ? '' : uri);
   const [width, setWidth] = useState(0);
   const [live, setLive] = useState<{ start: number; end: number } | null>(null);
   // Only read in gesture callbacks: what this drag moves, and where it began.
@@ -72,6 +77,7 @@ function PartStrip({ uri, durationMs, startMs, endMs, color, onChange, onSettled
 
   const total = Math.max(1, durationMs);
   const minGap = Math.min(1000, total);
+  const maxGap = Math.max(minGap, maxMs ?? total);
   const inner = Math.max(0, width - EDGE * 2);
   const toX = (ms: number) => EDGE + (ms / total) * inner;
   const toMs = (dx: number) => (inner > 0 ? (dx / inner) * total : 0);
@@ -115,8 +121,8 @@ function PartStrip({ uri, durationMs, startMs, endMs, color, onChange, onSettled
     const d = toMs(x - g.x);
     let ns = g.start;
     let ne = g.end;
-    if (g.mode === 'start') ns = Math.max(0, Math.min(snap(g.start + d), g.end - minGap));
-    else if (g.mode === 'end') ne = Math.min(total, Math.max(snap(g.end + d), g.start + minGap));
+    if (g.mode === 'start') ns = Math.max(0, g.end - maxGap, Math.min(snap(g.start + d), g.end - minGap));
+    else if (g.mode === 'end') ne = Math.min(total, g.start + maxGap, Math.max(snap(g.end + d), g.start + minGap));
     else {
       const len = g.end - g.start;
       ns = Math.max(0, Math.min(snap(g.start + d), total - len));
@@ -161,8 +167,8 @@ function PartStrip({ uri, durationMs, startMs, endMs, color, onChange, onSettled
     accessibilityActions: [{ name: 'increment' }, { name: 'decrement' }],
     onAccessibilityAction: (ev: AccessibilityActionEvent) => {
       const d = ev.nativeEvent.actionName === 'increment' ? bigStep : -bigStep;
-      if (h === 'start') onChange(Math.max(0, Math.min(startMs + d, endMs - minGap)), endMs);
-      else onChange(startMs, Math.min(total, Math.max(endMs + d, startMs + minGap)));
+      if (h === 'start') onChange(Math.max(0, endMs - maxGap, Math.min(startMs + d, endMs - minGap)), endMs);
+      else onChange(startMs, Math.min(total, startMs + maxGap, Math.max(endMs + d, startMs + minGap)));
     },
   });
 
@@ -170,7 +176,17 @@ function PartStrip({ uri, durationMs, startMs, endMs, color, onChange, onSettled
     <View style={{ gap: space.sm }}>
       <GestureDetector gesture={pan}>
         <View onLayout={(ev) => setWidth(ev.nativeEvent.layout.width)} style={styles.strip}>
-          {paths && width > 0 && (
+          {frames && (
+            <View pointerEvents="none" style={[styles.frames, { backgroundColor: colors.border }]}>
+              {frames.map((f) => (
+                <Image key={f} source={{ uri: f }} style={styles.frame} contentFit="cover" />
+              ))}
+              {/* What stays out of the memory is dimmed. */}
+              <View style={[styles.dim, { left: 0, width: Math.max(0, xs - EDGE) }]} />
+              <View style={[styles.dim, { left: Math.max(0, xe - EDGE), right: 0 }]} />
+            </View>
+          )}
+          {!frames && paths && width > 0 && (
             <Canvas style={{ width, height: HEIGHT }} pointerEvents="none">
               <Path path={paths.cut} color={colors.textMuted} opacity={0.35} />
               <Path path={paths.kept} color={color} />
@@ -197,9 +213,14 @@ function PartStrip({ uri, durationMs, startMs, endMs, color, onChange, onSettled
   );
 }
 
-/** Choosing the part of a voice note: drag the edges freely, no set lengths. */
-export function VoiceClipPicker(props: PartProps) {
-  return <PartStrip {...props} label="Voice note part" />;
+/** Choosing the part of a voice note or a video's sound: drag the edges freely, no set lengths. */
+export function VoiceClipPicker({ label = 'Voice note part', ...props }: PartProps & { label?: string }) {
+  return <PartStrip {...props} label={label} />;
+}
+
+/** Choosing the part of a video: its pictures along the strip, up to maxMs long. */
+export function VideoPartPicker(props: PartProps & { frames: string[]; maxMs: number }) {
+  return <PartStrip {...props} label="Video part" />;
 }
 
 /**
@@ -256,6 +277,9 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   chip: { paddingHorizontal: space.md, paddingVertical: 6, borderRadius: 999, borderWidth: StyleSheet.hairlineWidth },
   strip: { height: HEIGHT, justifyContent: 'center', overflow: 'hidden' },
+  frames: { position: 'absolute', left: EDGE, right: EDGE, top: 0, bottom: 0, flexDirection: 'row', overflow: 'hidden' },
+  frame: { flex: 1 },
+  dim: { position: 'absolute', top: 0, bottom: 0, backgroundColor: '#0009' },
   window: { position: 'absolute', top: 0, bottom: 0, borderWidth: 2, borderRadius: radius.card / 2 },
   edge: { position: 'absolute', top: 0, bottom: 0, width: EDGE, alignItems: 'center', justifyContent: 'center', borderRadius: radius.card / 2 },
   grip: { width: 2, height: 18, borderRadius: 1, backgroundColor: '#FFFFFFCC' },

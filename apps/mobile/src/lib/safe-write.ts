@@ -4,7 +4,8 @@
 
 import { readMelo } from '@melo/core';
 import * as Crypto from 'expo-crypto';
-import { Directory, File } from 'expo-file-system';
+import { Directory, File, FileMode } from 'expo-file-system';
+import { PIECE } from './big-files';
 import { backend, type StoredFile } from './backend';
 import { privateDir } from './storage-paths';
 
@@ -14,25 +15,33 @@ function rescueDir(): Directory {
   return d;
 }
 
-function put(name: string, data: Uint8Array | string): File {
+/** Copies a library file into the rescue folder, piece by piece. */
+async function keep(file: StoredFile, name: string): Promise<File> {
   const f = new File(rescueDir(), name);
   f.create();
-  f.writeSync(data);
+  const size = await backend.size(file);
+  const h = f.open(FileMode.ReadWrite);
+  try {
+    for (let at = 0; at < size; at += PIECE) h.writeBytesSync(await backend.readRange(file, at, Math.min(PIECE, size - at)));
+  } finally {
+    h.close();
+  }
   return f;
 }
 
 /** Replaces a library file's contents; the old contents come back if that fails. */
 export async function overwriteSafely(file: StoredFile, bytes: Uint8Array): Promise<void> {
   if (!readMelo(bytes)) throw new Error('The changed memory could not be checked, so nothing was changed.');
-  const before = await backend.readRange(file, 0, await backend.size(file));
   const id = Crypto.randomUUID();
-  const kept = put(`${id}.jpg`, before);
+  const kept = await keep(file, `${id}.jpg`);
   // Written last: its presence means the copy above is complete.
-  const note = put(`${id}.json`, JSON.stringify({ uri: file.uri, name: file.name, folder: file.folder }));
+  const note = new File(rescueDir(), `${id}.json`);
+  note.create();
+  note.writeSync(JSON.stringify({ uri: file.uri, name: file.name, folder: file.folder }));
   try {
     await backend.overwrite(file, bytes);
   } catch (e) {
-    await backend.overwrite(file, before); // if this fails too, the copy stays for the next start
+    await backend.overwriteFrom(file, kept.uri); // if this fails too, the copy stays for the next start
     note.delete();
     kept.delete();
     throw e;
@@ -57,9 +66,8 @@ export async function finishInterruptedWrites(): Promise<void> {
           there = await backend.size(file).then(() => true, () => false);
         }
         if (!whole) {
-          const before = kept.bytesSync();
-          if (there) await backend.overwrite(file, before);
-          else await backend.create(file.folder, file.name, before);
+          if (there) await backend.overwriteFrom(file, kept.uri);
+          else await backend.createFrom(file.folder, file.name, kept.uri);
         }
         kept.delete();
       }

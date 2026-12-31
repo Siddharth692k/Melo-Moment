@@ -45,6 +45,8 @@ const trackObject = z.object({
     gain: z.number().min(0).max(1),
     fadeInMs: ms,
     fadeOutMs: ms,
+    /** The sound of a slide's own video (which slide, from 0): that video then keeps in step with this track. */
+    ofClip: z.number().int().nonnegative().optional().catch(undefined),
   });
 
 export const trackSchema = trackObject
@@ -70,6 +72,27 @@ const photoObject = z.object({
   length: z.number().int().positive(),
 });
 export const photoSchema = photoObject.passthrough();
+
+/**
+ * A short silent video that belongs to one slide: the slide is its first frame, so every other
+ * app (and older versions of this one) still shows a normal photo. The video's own sound, when
+ * it is used, is an ordinary track.
+ */
+const clipObject = z.object({
+  /** Which slide it belongs to, from 0. */
+  slide: z.number().int().nonnegative(),
+  mime: z.literal('video/mp4'),
+  /** Byte offset of the video, relative to the start of the Melo trailer. */
+  offset: z.number().int().nonnegative(),
+  length: z.number().int().positive(),
+  durationMs: z.number().int().positive(),
+  /**
+   * clipCheck() of the video. Older versions keep this entry but not the video's bytes when they
+   * re-save a memory, so the bytes found there must be checked before playing.
+   */
+  check: z.number().int().nonnegative(),
+});
+const clipSchema = clipObject.passthrough();
 
 export const collectionRefSchema = z.object({
   id: z.string().min(1),
@@ -105,6 +128,8 @@ const manifestObject = z.object({
      * apart from the original; the slides are clean. Without this field the JPEG is the cover and the first slide.
      */
     cover: z.object({ from: z.string().min(1).optional(), mark: z.union([z.boolean(), z.number()]).optional() }).passthrough().optional(),
+    /** Short videos of slides. One that is missing or damaged is ignored: the slide stays a photo. */
+    clips: z.array(clipObject).optional(),
     app: z
       .object({
         name: z.string(),
@@ -115,7 +140,7 @@ const manifestObject = z.object({
   });
 
 export const manifestSchema = manifestObject
-  .extend({ tracks: z.array(trackSchema), photos: z.array(photoSchema).default([]) })
+  .extend({ tracks: z.array(trackSchema), photos: z.array(photoSchema).default([]), clips: z.array(clipSchema).optional().catch(undefined) })
   .passthrough();
 
 export type TrackRole = z.infer<typeof trackRoleSchema>;
@@ -127,17 +152,25 @@ export type TrackCredit = NonNullable<Track['credit']>;
 export type CollectionRef = z.infer<typeof collectionRefSchema>;
 export type MemoryLocation = NonNullable<Manifest['location']>;
 export type ExtraPhoto = z.infer<typeof photoObject>;
+export type SlideClip = z.infer<typeof clipObject>;
 export type Manifest = z.infer<typeof manifestObject>;
 
 /** A track as the editor describes it, before byte positions are known. */
 export type TrackDraft = Omit<Track, 'offset' | 'length'>;
 
 /** A manifest as the editor describes it; the writer fills in byte positions and duration. */
-export type ManifestDraft = Omit<Manifest, 'tracks' | 'photos' | 'durationMs' | 'format' | 'version'> & {
+export type ManifestDraft = Omit<Manifest, 'tracks' | 'photos' | 'clips' | 'durationMs' | 'format' | 'version'> & {
   tracks: TrackDraft[];
   /** Extra photos after the cover, in slide order. */
   photos?: { id: string; mime: 'image/jpeg' }[];
 };
+
+/** A slide's short video, before it is placed in the file. */
+export interface ClipInput {
+  slide: number;
+  durationMs: number;
+  data: Uint8Array;
+}
 
 export class ManifestError extends Error {
   override name = 'ManifestError';

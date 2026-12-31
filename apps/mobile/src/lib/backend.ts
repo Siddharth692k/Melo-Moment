@@ -4,7 +4,9 @@
 // A collection is a folder; "" means the top level (Unsorted).
 
 import { LIBRARY_FOLDER, normalizeRelPath } from '@melo/core';
-import { Directory, File, FileMode, Paths } from 'expo-file-system';
+import * as Crypto from 'expo-crypto';
+import { Directory, File, Paths } from 'expo-file-system';
+import { inPieces, PIECE, readAll, readPart, writeAll } from './big-files';
 import { Platform } from 'react-native';
 import { MeloStore } from '../../modules/melo-store';
 
@@ -24,7 +26,11 @@ export interface Backend {
   size(f: StoredFile): Promise<number>;
   readRange(f: StoredFile, offset: number, length: number): Promise<Uint8Array>;
   create(folder: string, name: string, bytes: Uint8Array): Promise<StoredFile>;
+  /** Like create, from a file:// (nothing is loaded into memory). */
+  createFrom(folder: string, name: string, uri: string): Promise<StoredFile>;
   overwrite(f: StoredFile, bytes: Uint8Array): Promise<void>;
+  /** Like overwrite, from a file://. */
+  overwriteFrom(f: StoredFile, uri: string): Promise<void>;
   move(f: StoredFile, folder: string): Promise<StoredFile>;
   remove(f: StoredFile): Promise<void>;
   /** Folders that exist on disk, including empty ones where the platform keeps them. */
@@ -90,26 +96,31 @@ export const filesBackend: Backend = {
   },
 
   async readRange(f, offset, length) {
-    const h = new File(f.uri).open(FileMode.ReadOnly);
-    try {
-      h.offset = offset;
-      return h.readBytesSync(length);
-    } finally {
-      h.close();
-    }
+    return readPart(new File(f.uri), offset, length);
   },
 
   async create(folder, name, bytes) {
     const dir = folderDir(folder);
     const finalName = uniqueFileName(name, dir.list().map((e) => e.name));
     const file = new File(dir, finalName);
-    file.create();
-    file.writeSync(bytes); // write() is asynchronous; writeSync() finishes first
+    writeAll(file, bytes);
+    return { uri: file.uri, name: finalName, folder };
+  },
+
+  async createFrom(folder, name, uri) {
+    const dir = folderDir(folder);
+    const finalName = uniqueFileName(name, dir.list().map((e) => e.name));
+    const file = new File(dir, finalName);
+    new File(uri).copySync(file);
     return { uri: file.uri, name: finalName, folder };
   },
 
   async overwrite(f, bytes) {
-    new File(f.uri).writeSync(bytes);
+    writeAll(new File(f.uri), bytes);
+  },
+
+  async overwriteFrom(f, uri) {
+    writeAll(new File(f.uri), await readAll(new File(uri)));
   },
 
   async move(f, folder) {
@@ -167,6 +178,17 @@ export function mediaStore() {
   return MeloStore;
 }
 
+/** Hands big data to Android as a private file, which it copies without loading it. */
+async function viaFile<T>(bytes: Uint8Array, give: (uri: string) => Promise<T>): Promise<T> {
+  const tmp = new File(Paths.cache, `big-${Crypto.randomUUID()}.tmp`);
+  try {
+    writeAll(tmp, bytes);
+    return await give(tmp.uri);
+  } finally {
+    if (tmp.exists) tmp.delete();
+  }
+}
+
 export const mediaStoreBackend: Backend = {
   kind: 'mediastore',
   location: 'Pictures › Melo Moment (also in your gallery)',
@@ -185,14 +207,24 @@ export const mediaStoreBackend: Backend = {
   },
 
   size: (f) => mediaStore().size(f.uri),
-  readRange: (f, offset, length) => mediaStore().readRange(f.uri, offset, length),
+  readRange: (f, offset, length) => inPieces(length, (at, n) => mediaStore().readRange(f.uri, offset + at, n)),
 
   async create(folder, name, bytes) {
+    if (bytes.length > PIECE) return viaFile(bytes, (uri) => this.createFrom(folder, name, uri));
     const r = await mediaStore().create(relativePathOf(folder), name, bytes);
     return { uri: r.uri, name: r.name, folder };
   },
 
-  overwrite: (f, bytes) => mediaStore().overwrite(f.uri, bytes),
+  async createFrom(folder, name, uri) {
+    const r = await mediaStore().createFromFile(relativePathOf(folder), name, uri);
+    return { uri: r.uri, name: r.name, folder };
+  },
+
+  overwrite: (f, bytes) =>
+    bytes.length > PIECE
+      ? viaFile(bytes, (uri) => mediaStore().overwriteFromFile(f.uri, uri))
+      : mediaStore().overwrite(f.uri, bytes),
+  overwriteFrom: (f, uri) => mediaStore().overwriteFromFile(f.uri, uri),
 
   async move(f, folder) {
     // Android can refuse the move when that folder has a file with the same name: rename first.

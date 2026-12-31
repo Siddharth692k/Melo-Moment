@@ -40,13 +40,33 @@ export interface MeloFile {
   kind: 'memory' | 'backup';
 }
 
+/** A short video made for a memory (all file:// in the cache). */
+export interface MadeClip {
+  /** MP4 without sound. */
+  video: string;
+  /** Its first frame, JPEG. */
+  photo: string;
+  /** Its sound (M4A), or null when the video has none. */
+  sound: string | null;
+  soundMs: number;
+  durationMs: number;
+  size: number;
+  width: number;
+  height: number;
+  /** When it was filmed, as the file says it: "20261226T101530.000Z". */
+  date: string | null;
+}
+
 interface MeloStoreNative {
   isSupported: boolean;
   list(rootRelativePath: string): Promise<MediaStoreEntry[]>;
   size(uri: string): Promise<number>;
   readRange(uri: string, offset: number, length: number): Promise<Uint8Array>;
   create(relativePath: string, name: string, bytes: Uint8Array): Promise<{ uri: string; name: string; relativePath: string }>;
+  /** Like create, copied from a file://. */
+  createFromFile(relativePath: string, name: string, from: string): Promise<{ uri: string; name: string; relativePath: string }>;
   overwrite(uri: string, bytes: Uint8Array): Promise<void>;
+  overwriteFromFile(uri: string, from: string): Promise<void>;
   move(uri: string, relativePath: string): Promise<void>;
   remove(uri: string): Promise<boolean>;
   /** Best effort; false if Android doesn't allow it. */
@@ -68,6 +88,10 @@ interface MeloStoreNative {
   /** Places matching typed words, from the phone's address lookup (names only). */
   searchPlaces?(query: string, max: number): Promise<PhoneAddress[]>;
   exportVideo?(spec: string): Promise<string>;
+  /** Cuts and shrinks a part of a video for a memory (see ClipMaker.kt). */
+  makeClip?(uri: string, startMs: number, endMs: number): Promise<MadeClip>;
+  /** Small pictures along a video, for choosing a part. */
+  videoFrames?(uri: string, count: number, height: number): Promise<string[]>;
   /** Stops the video being made (exportVideo then rejects with "cancelled"). */
   cancelVideo?(): void;
   addListener?(event: 'onVideoProgress', listener: (e: { progress: number }) => void): { remove(): void };

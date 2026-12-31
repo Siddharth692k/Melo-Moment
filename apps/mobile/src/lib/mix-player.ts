@@ -10,6 +10,8 @@ import { useEffect, useMemo, useSyncExternalStore } from 'react';
 
 export interface MixTrack extends TimelineTrack {
   uri: string;
+  /** The sound of this slide's own video. */
+  ofClip?: number;
 }
 
 export interface MixState {
@@ -170,6 +172,11 @@ export class MixPlayer {
   };
 
   getState = (): MixState => this.state;
+
+  /** The track that is the sound of a slide's video, if there is one. */
+  trackOfClip(slide: number | undefined): MixTrack | undefined {
+    return slide === undefined ? undefined : this.tracks.find((t) => t.ofClip === slide);
+  }
 
   /** The track that drives the clock: the song if there is one, else the first track. */
   private master(): MixTrack | undefined {

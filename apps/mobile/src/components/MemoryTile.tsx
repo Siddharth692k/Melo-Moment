@@ -37,12 +37,13 @@ export function MemoryTile({
   const date = formatMemoryDate(memory);
   const title = memoryTitle(memory);
   const photoCount = photoIds(memory).length;
+  const videoCount = memory.manifest.clips?.length ?? 0;
   // Without a title or story the date is the title; it isn't repeated below.
   const dated = title !== date;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${title}${dated ? `, ${date}` : ''}${photoCount > 1 ? `, ${photoCount} photos` : ''}${favorite ? ', favourite' : ''}. Play memory`}
+      accessibilityLabel={`${title}${dated ? `, ${date}` : ''}${photoCount > 1 ? `, ${photoCount} photos` : ''}${videoCount > 0 ? ', with video' : ''}${favorite ? ', favourite' : ''}. Play memory`}
       accessibilityHint={onLongPress ? 'Long press for more options' : undefined}
       onPress={onPress ?? (() => openScreen({ pathname: '/memory/[id]', params: list ? { id: memory.id, list } : { id: memory.id } }))}
       onLongPress={onLongPress}
@@ -58,11 +59,14 @@ export function MemoryTile({
             <Icon name="unlock" size={15} color="#FFFFFF" />
           </View>
         )}
-        {photoCount > 1 && (
-          <View style={[styles.badge, styles.count]} accessibilityLabel={`${photoCount} photos`}>
-            <Text variant="caption" style={{ color: '#FFFFFF', fontSize: 12, lineHeight: 16 }}>
-              {photoCount}
-            </Text>
+        {(photoCount > 1 || videoCount > 0) && (
+          <View style={[styles.badge, styles.count]}>
+            {videoCount > 0 && <Icon name="video" size={14} color="#FFFFFF" />}
+            {photoCount > 1 && (
+              <Text variant="caption" style={{ color: '#FFFFFF', fontSize: 12, lineHeight: 16 }}>
+                {photoCount}
+              </Text>
+            )}
           </View>
         )}
         {favorite && (
@@ -95,5 +99,5 @@ const styles = StyleSheet.create({
   },
   heart: { left: undefined, right: space.sm },
   lockBadge: { bottom: undefined, top: space.sm },
-  count: { left: undefined, bottom: undefined, top: space.sm, right: space.sm, width: undefined, minWidth: 26, paddingHorizontal: 7 },
+  count: { left: undefined, bottom: undefined, top: space.sm, right: space.sm, width: undefined, minWidth: 26, paddingHorizontal: 6, flexDirection: 'row', gap: 3 },
 });

@@ -13,6 +13,7 @@ import { pausePlaying } from '@/lib/audio-focus';
 import { FOUND_TITLE, foundMessage, RestoreCancelled, restoredText, restoreEverything } from '@/lib/backup';
 import { showDialog } from '@/components/Dialog';
 import { useTheme } from '@/theme/theme';
+import { inPieces, readAll, writeAll } from '@/lib/big-files';
 import { MeloStore } from '../../modules/melo-store';
 
 // A photo or a backup file opened with Melo Moment from another app (via +native-intent).
@@ -23,9 +24,10 @@ async function readIncoming(uri: string): Promise<Uint8Array> {
   if (uri.startsWith('content://')) {
     if (!MeloStore) throw new Error('Opening files from other apps isn’t supported on this device yet.');
     const size = await MeloStore.size(uri);
-    return MeloStore.readRange(uri, 0, size);
+    const store = MeloStore;
+    return inPieces(size, (at, n) => store.readRange(uri, at, n));
   }
-  return new File(uri).bytes();
+  return readAll(new File(uri));
 }
 
 /** Size and a byte range of the incoming file, without reading all of it. */
@@ -129,8 +131,7 @@ export default function Open() {
       if (!isJpeg(bytes)) throw new Error('Melo Moment opens its memories (JPEG photos) and its backup files. This file is neither.');
 
       const copy = new File(openedDir(), `${Date.now()}.jpg`);
-      copy.create();
-      copy.writeSync(bytes);
+      writeAll(copy, bytes);
 
       await refreshLibrary();
       const memory = await readMemory({ uri: copy.uri, name: copy.name, folder: '' });

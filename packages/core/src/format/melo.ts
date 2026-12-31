@@ -1,8 +1,8 @@
 // The Melo photo format: a normal JPEG followed by a "Melo trailer".
 // See docs/FORMAT.md for the full specification.
 //
-//   [ JPEG … FF D9 ][ audio tracks ][ manifest JSON ][ footer, 32 bytes ]
-//                    └──────────────── Melo trailer ───────────────────┘
+//   [ JPEG … FF D9 ][ audio tracks ][ photos ][ clips ][ manifest JSON ][ footer, 32 bytes ]
+//                    └──────────────────────── Melo trailer ─────────────────────────────┘
 
 import {
   asciiBytes,
@@ -24,7 +24,9 @@ import {
   parseManifest,
   type Manifest,
   type ManifestDraft,
+  type ClipInput,
   type ExtraPhoto,
+  type SlideClip,
   type Track,
 } from '../manifest/schema';
 import { mixDurationMs } from '../timeline/timeline';
@@ -67,6 +69,47 @@ export function isMeloPhoto(bytes: Uint8Array): boolean {
   return readFooter(bytes) !== null;
 }
 
+/** How much of each end of a clip its check covers. */
+export const CLIP_CHECK_BYTES = 65536;
+
+/** An MP4 starts with an "ftyp" box. */
+function isMp4(head: Uint8Array): boolean {
+  return head.length >= 8 && head[4] === 0x66 && head[5] === 0x74 && head[6] === 0x79 && head[7] === 0x70;
+}
+
+/**
+ * Recognises a clip by its first and last 64 KB (a whole video would be slow to check on a
+ * phone). `head` and `tail` are the same bytes for a clip shorter than that.
+ */
+export function clipCheck(head: Uint8Array, tail: Uint8Array): number {
+  return crc32(concatBytes([head, tail]));
+}
+
+const clipCheckOf = (d: Uint8Array) => clipCheck(d.subarray(0, CLIP_CHECK_BYTES), d.subarray(Math.max(0, d.length - CLIP_CHECK_BYTES)));
+
+/** True when these are the ends of the clip the manifest describes. */
+export function isClip(clip: SlideClip, head: Uint8Array, tail: Uint8Array): boolean {
+  return isMp4(head) && clipCheck(head, tail) === clip.check;
+}
+
+/** How many slides a memory shows. */
+export function slideCountOf(m: Pick<Manifest, 'cover' | 'photos'>): number {
+  return m.photos.length + (hasSeparateCover(m) ? 0 : 1);
+}
+
+/**
+ * The clips that can be in the file: inside the part before the manifest, one per slide. It
+ * reads no video bytes; isClip() says whether the bytes there are really the clip.
+ */
+export function possibleClips(m: Manifest, regionLength: number): SlideClip[] {
+  const seen = new Set<number>();
+  return (m.clips ?? []).filter((c) => {
+    if (c.slide >= slideCountOf(m) || c.offset + c.length > regionLength || seen.has(c.slide)) return false;
+    seen.add(c.slide);
+    return true;
+  });
+}
+
 export interface MeloPhoto {
   /** The JPEG image bytes only (up to and including FF D9). */
   image: Uint8Array;
@@ -75,6 +118,8 @@ export interface MeloPhoto {
   trackData(id: string): Uint8Array;
   /** JPEG bytes of an extra photo by id (slides after the cover). */
   photoData(id: string): Uint8Array;
+  /** The short videos that are really in the file (manifest.clips lists the same ones). */
+  clips: ClipInput[];
 }
 
 /** Reads a Melo photo. Returns null if the file is a plain JPEG without a Melo trailer. */
@@ -117,9 +162,14 @@ export function readMelo(bytes: Uint8Array): MeloPhoto | null {
     }
   }
   const image = bytes.subarray(0, trailerStart);
+  const clipData = (c: SlideClip) => bytes.subarray(trailerStart + c.offset, trailerStart + c.offset + c.length);
+  const kept = possibleClips(manifest, audioRegionLength).filter((c) => isMp4(clipData(c)) && clipCheckOf(clipData(c)) === c.check);
+  if (kept.length) manifest.clips = kept;
+  else delete manifest.clips;
   return {
     image,
     manifest,
+    clips: kept.map((c) => ({ slide: c.slide, durationMs: c.durationMs, data: clipData(c) })),
     trackData(id: string) {
       const t = manifest.tracks.find((x) => x.id === id);
       if (!t) throw new MeloFormatError(`No track with id ${id}`);
@@ -141,6 +191,8 @@ export interface WriteMeloInput {
   audio: Readonly<Record<string, Uint8Array>>;
   /** JPEG bytes for every extra photo in manifest.photos, keyed by photo id. */
   photos?: Readonly<Record<string, Uint8Array>>;
+  /** Short videos of slides (MP4). Without this the memory has none, whatever the manifest says. */
+  clips?: readonly ClipInput[];
 }
 
 /**
@@ -181,6 +233,14 @@ export function writeMelo(input: WriteMeloInput): { bytes: Uint8Array; manifest:
     offset += data.length;
   }
 
+  const clips: SlideClip[] = [];
+  for (const { slide, durationMs, data } of input.clips ?? []) {
+    if (!isMp4(data)) throw new MeloFormatError('This video isn’t an MP4.');
+    clips.push({ slide, mime: 'video/mp4', offset, length: data.length, durationMs: Math.round(durationMs), check: clipCheckOf(data) });
+    blobs.push(data);
+    offset += data.length;
+  }
+
   const manifest = parseManifest({
     ...input.manifest,
     format: 'melo-moment',
@@ -188,7 +248,11 @@ export function writeMelo(input: WriteMeloInput): { bytes: Uint8Array; manifest:
     durationMs: mixDurationMs(tracks),
     tracks,
     photos,
+    clips: clips.length ? clips : undefined,
   });
+  if (clips.length && possibleClips(manifest, offset).length !== clips.length) {
+    throw new MeloFormatError('A video belongs to a photo this memory doesn’t have.');
+  }
   const manifestBytes = utf8Encode(JSON.stringify(manifest));
 
   const trailerLength = offset + manifestBytes.length + FOOTER_SIZE;
@@ -236,12 +300,13 @@ export function coverChoiceOf(melo: MeloPhoto): CoverChoice {
 export function setCover(bytes: Uint8Array, choice: CoverChoice, { updatedAt, marked }: { updatedAt?: string; marked?: Uint8Array | null } = {}): { bytes: Uint8Array; manifest: Manifest } {
   const melo = readMelo(bytes);
   if (!melo) throw new MeloFormatError('This photo has no audio yet.');
-  const { format: _f, version: _v, durationMs: _d, tracks, photos: _p, cover: _c, ...rest } = melo.manifest;
+  const { format: _f, version: _v, durationMs: _d, tracks, photos: _p, cover: _c, clips: _cl, ...rest } = melo.manifest;
   const layout = coverLayout(slidesOf(melo), choice, marked);
   return writeMelo({
     image: layout.image,
     audio: Object.fromEntries(tracks.map((t) => [t.id, melo.trackData(t.id)])),
     photos: layout.photos,
+    clips: melo.clips, // they belong to slides, which don't change
     manifest: { ...rest, ...layout.manifest, ...(updatedAt ? { updatedAt } : {}), tracks: tracks.map(({ offset: _o, length: _l, ...t }) => t) },
   });
 }
@@ -276,12 +341,12 @@ export function stripMelo(bytes: Uint8Array): Uint8Array {
 
 /**
  * Re-saves a Melo photo with a changed manifest (caption, trim, collection…) while
- * keeping the same audio. Tracks can be removed but not added here.
+ * keeping the same audio and videos. Tracks can be removed but not added here; photos stay as they are.
  */
 export function updateMelo(bytes: Uint8Array, change: (m: ManifestDraft) => ManifestDraft): { bytes: Uint8Array; manifest: Manifest } {
   const photo = readMelo(bytes);
   if (!photo) throw new MeloFormatError('This photo has no audio yet.');
-  const { format: _f, version: _v, durationMs: _d, tracks, photos, ...rest } = photo.manifest;
+  const { format: _f, version: _v, durationMs: _d, tracks, photos, clips: _cl, ...rest } = photo.manifest;
   const draft: ManifestDraft = {
     ...rest,
     tracks: tracks.map(({ offset: _o, length: _l, ...t }) => t),
@@ -292,5 +357,5 @@ export function updateMelo(bytes: Uint8Array, change: (m: ManifestDraft) => Mani
   for (const t of next.tracks) audio[t.id] = photo.trackData(t.id);
   const images: Record<string, Uint8Array> = {};
   for (const p of next.photos ?? []) images[p.id] = photo.photoData(p.id);
-  return writeMelo({ image: photo.image, manifest: next, audio, photos: images });
+  return writeMelo({ image: photo.image, manifest: next, audio, photos: images, clips: photo.clips });
 }

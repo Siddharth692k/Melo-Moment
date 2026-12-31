@@ -1,5 +1,6 @@
 import type { LockKind } from '@melo/core';
 import { fonts, radius, space, type as typeScale } from '@melo/design';
+import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Modal, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Pressable } from '@/components/Pressable';
@@ -23,7 +24,7 @@ import {
   unlockWithCode,
   type LockTarget,
 } from '@/lib/vault';
-import { readable } from '@/theme/layout';
+import { readable, useFullHeight } from '@/theme/layout';
 import { useTheme } from '@/theme/theme';
 import { Icon } from './Icon';
 import { Loading } from './Loading';
@@ -39,12 +40,15 @@ const KINDS: { kind: LockKind; label: string; detail: string }[] = [
 ];
 
 function Sheet({ visible, onClose, title, children }: { visible: boolean; onClose(): void; title: string; children: React.ReactNode }) {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
+  const full = useFullHeight();
   const insets = useSafeAreaInsets();
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose} statusBarTranslucent>
+      {/* The player behind it has a light status bar, unreadable here. */}
+      <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
       {/* Modals render outside the app's root view, so they need their own gesture root (pattern drawing). */}
-      <GestureHandlerRootView style={{ flex: 1 }}>
+      <GestureHandlerRootView style={[{ flex: 1 }, full]}>
         <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: colors.background }}>
           <View style={[styles.header, { paddingTop: insets.top + space.sm }]}>
             <IconButton icon="close" label="Close" onPress={onClose} />

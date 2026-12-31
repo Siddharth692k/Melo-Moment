@@ -7,6 +7,9 @@ import {
   createWebCryptoAdapter,
   decryptItem,
   encryptItem,
+  encryptItemParts,
+  decryptItemParts,
+  concatBytes,
   generateRecoveryCode,
   normalizeRecoveryCode,
   normalizeSecret,
@@ -120,6 +123,49 @@ describe('locks and vault items', () => {
 
     const otherKey = crypto.randomBytes(32);
     await expect(decryptItem(crypto, otherKey, file)).rejects.toThrow(/different lock/);
+  });
+
+  describe('in parts', () => {
+    const crypto = fast();
+    const key = crypto.randomBytes(32);
+    const PART = 1000;
+    const from = (b: Uint8Array) => ({ size: b.length, read: async (at: number, n: number) => b.slice(at, at + n) });
+    const lock = async (memory: Uint8Array) => {
+      const out: Uint8Array[] = [];
+      await encryptItemParts(crypto, key, { lockId: 'L1', memoryId: 'm1', kind: 'memory' }, from(memory), (p) => void out.push(p), PART);
+      return concatBytes(out);
+    };
+    const open = async (file: Uint8Array, k = key) => {
+      const out: Uint8Array[] = [];
+      await decryptItemParts(crypto, k, from(file), (p) => void out.push(p));
+      return concatBytes(out);
+    };
+    const bytes = (n: number) => new Uint8Array(n).map((_, i) => (i * 7) & 0xff);
+
+    it.each([0, 1, 999, 1000, 1001, 3000, 3500])('gives back a memory of %i bytes', async (n) => {
+      const file = await lock(bytes(n));
+      expect(readItemHeader(file).header.size).toBe(n);
+      expect(bytesEqual(await open(file), bytes(n))).toBe(true);
+      expect(bytesEqual((await decryptItem(crypto, key, file)).plaintext, bytes(n))).toBe(true);
+    });
+
+    it('still opens memories locked in one piece', async () => {
+      const file = await encryptItem(crypto, key, { lockId: 'L1', memoryId: 'm1', kind: 'memory' }, bytes(3500));
+      expect(bytesEqual(await open(file), bytes(3500))).toBe(true);
+    });
+
+    it('notices changed, swapped and missing parts, and another key', async () => {
+      const file = await lock(bytes(3500));
+      const start = file.length - 3500 - 4 * 16;
+      const part = (i: number) => file.slice(start + i * (PART + 16), Math.min(file.length, start + (i + 1) * (PART + 16)));
+      const changed = file.slice();
+      changed[start + 1500]! ^= 1;
+      await expect(open(changed)).rejects.toThrow(/damaged or was changed/);
+      const swapped = concatBytes([file.slice(0, start), part(1), part(0), part(2), part(3)]);
+      await expect(open(swapped)).rejects.toThrow(/damaged or was changed/);
+      await expect(open(file.slice(0, start + 3 * (PART + 16)))).rejects.toThrow(/damaged or was changed/);
+      await expect(open(file, crypto.randomBytes(32))).rejects.toThrow(/different lock/);
+    });
   });
 });
 

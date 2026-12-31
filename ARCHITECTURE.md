@@ -167,6 +167,8 @@ The footer sits at a **fixed position at the end** of the file, so the app can r
 - Unknown manifest fields must be kept when re-saving, so newer app versions stay compatible with older files.
 
 ### 3.4 File name and extension
+- **Short videos.** A slide can have a short silent video (MP4, up to 15 s) whose first frame is the slide's photo. The videos follow the photos and are listed in `clips` (`slide`, `mime`, `offset`, `length`, `durationMs`, `check`). `check` is the CRC-32 of the first and last 64 KB: older versions keep the entry but not the bytes when they re-save a memory, so readers must verify it (and the `ftyp` header) and otherwise show the photo. The video's own sound, when used, is a normal voice track with `ofClip` set to the slide.
+- **Big files go in pieces.** Because of those videos, everything that reads or writes whole memories (saving, editing, locking, backup, restore, sharing) works in 4 MB pieces (`src/lib/big-files.ts`). Video players read at most 12 MB ahead (`SMALL_BUFFER` in `src/lib/clips.ts`), and only one plays at a time.
 - **Saved as `.jpg`** (e.g. `MeloMoment_20261211_103000.jpg`). Melo photos show up in the gallery and in every image viewer, and Melo Moment appears in the system's "Open with" list for JPEGs.
 - When Melo Moment opens any JPEG, it checks for the footer:
   - Melo photo → opens the player
@@ -280,6 +282,7 @@ pattern / PIN / password ──Argon2id──▶ secret key ─┐
 device hardware key (Keystore/Keychain/DPAPI) ─────┘
 ```
 - Each locked memory is encrypted with its own random **file key** (AES-256-GCM). The photo, audio, caption and thumbnail are all encrypted.
+  - The data is encrypted in **parts of 4 MB** (version 2 of the lock file), each with its own nonce and tag, and each tied to its place, so parts can't be swapped or left out. A memory with videos can be over 50 MB, more than Android lets an app hold in memory at once. Files locked by older versions (one piece) still open.
 - Each lock (a collection or a single memory) has a random **lock key** that protects its file keys.
 - The lock key is protected by **both** the user's secret (stretched with Argon2id, or PBKDF2-SHA256 with 600,000 rounds where Argon2 isn't available) **and** a key stored in the device's secure hardware (Android Keystore, iOS Keychain/Secure Enclave, Windows DPAPI).
   - This matters because a 4-digit PIN or a pattern only has a few thousand combinations. If someone copies the vault files to a PC, they can't try every PIN there, because the hardware key never leaves the phone.

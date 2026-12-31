@@ -38,11 +38,21 @@ async function initialFrom(m: Memory): Promise<EditorInitial> {
   const music = m.manifest.tracks.find((t) => t.role === "music");
   const voice = m.manifest.tracks.find((t) => t.role === "voice");
   const media = await extractForEditing(m);
+  const voiceUri = voice ? await extractTrack(m, voice.id) : null;
   const photos = media.photos.map((uri, i) => ({
     uri,
     width: 0,
     height: 0,
     name: `Photo ${i + 1}`,
+    ...(media.videos[i]
+      ? {
+          video: {
+            ...media.videos[i],
+            // Its sound is there only when the memory uses it; kept here so it can be turned off and on.
+            ...(voice?.ofClip === i ? { sound: { uri: voiceUri!, durationMs: voice.sourceDurationMs } } : {}),
+          },
+        }
+      : {}),
   }));
   return {
     photo: photos[0]!,
@@ -76,7 +86,7 @@ async function initialFrom(m: Memory): Promise<EditorInitial> {
           recording: {
             // Not a saved recording: the voice note that lives inside this memory.
             id: `memory-${m.id}-${voice.id}`,
-            uri: await extractTrack(m, voice.id),
+            uri: voiceUri!,
             title: voice.title ?? "Voice note",
             durationMs: voice.sourceDurationMs,
             createdAt: m.createdAt,
@@ -85,6 +95,7 @@ async function initialFrom(m: Memory): Promise<EditorInitial> {
           trimStartMs: voice.trimStartMs,
           trimEndMs: voice.trimEndMs,
           startAtMs: voice.startAtMs,
+          ...(voice.ofClip !== undefined && media.videos[voice.ofClip] ? { ofVideo: media.videos[voice.ofClip]!.uri } : {}),
         }
       : null,
   };

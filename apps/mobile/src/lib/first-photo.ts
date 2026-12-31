@@ -1,6 +1,6 @@
 import { hasSeparateCover } from '@melo/core';
 import { useEffect, useState } from 'react';
-import { extractPhoto, photoIds, versionOf, type Memory } from './library';
+import { coverNeedsCopy, coverUri, extractPhoto, photoIds, versionOf, type Memory } from './library';
 
 /** The picture cache key for what a player shows first: the tile's key while it is the file itself. */
 export function firstPhotoKey(m: Memory, uri: string | undefined): string | undefined {
@@ -18,7 +18,7 @@ const coverIsFirst = (m: Memory) => !hasSeparateCover(m.manifest) || m.manifest.
  */
 export function useFirstPhotos(memories: (Memory | undefined)[]): (m: Memory) => string {
   const [ready, setReady] = useState<Record<string, string>>({});
-  const separate = memories.filter((m): m is Memory => !!m && hasSeparateCover(m.manifest));
+  const separate = memories.filter((m): m is Memory => !!m && (hasSeparateCover(m.manifest) || coverNeedsCopy(m)));
   const key = separate.map(versionOf).join('|');
   useEffect(() => {
     let live = true;
@@ -33,5 +33,5 @@ export function useFirstPhotos(memories: (Memory | undefined)[]): (m: Memory) =>
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
-  return (m) => (hasSeparateCover(m.manifest) ? (ready[versionOf(m)] ?? (coverIsFirst(m) ? m.uri : '')) : m.uri);
+  return (m) => (hasSeparateCover(m.manifest) ? (ready[versionOf(m)] ?? (coverIsFirst(m) ? coverUri(m) : '')) : (ready[versionOf(m)] ?? coverUri(m)));
 }

@@ -1,5 +1,6 @@
 import { radius, space } from '@melo/design';
 import { Modal, StyleSheet, View } from 'react-native';
+import { useFullHeight } from '@/theme/layout';
 import { useTheme } from '@/theme/theme';
 import { Pressable } from './Pressable';
 import { Text } from './ui';
@@ -7,9 +8,10 @@ import { Text } from './ui';
 /** A window for something that takes a moment and can be cancelled: a video, an update. */
 export function ProgressWindow({ title, percent, waiting, onCancel }: { title: string; percent: number; /** Shown until there's a percentage. */ waiting: string; onCancel(): void }) {
   const { colors } = useTheme();
+  const full = useFullHeight();
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onCancel}>
-      <View style={styles.backdrop}>
+      <View style={[styles.backdrop, full]}>
         <View style={[styles.card, { backgroundColor: colors.surfaceRaised }]} accessibilityViewIsModal>
           <Text variant="title">{title}</Text>
           <Text muted>{percent > 0 ? `${percent}%` : waiting}</Text>

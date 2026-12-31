@@ -3,15 +3,18 @@
 // manifest, so the folders are the source of truth and the list is rebuilt by scanning.
 
 import {
+  CLIP_CHECK_BYTES,
   FOOTER_SIZE,
   MARK_STYLE,
   coverChoiceOf,
   coverLayout,
   crc32,
   hasSeparateCover,
+  isClip,
   isJpeg,
   meloFileName,
   parseManifest,
+  possibleClips,
   readDateTaken,
   updateMelo,
   readFooter,
@@ -21,6 +24,7 @@ import {
   utf8Decode,
   uuidV4,
   writeMelo,
+  type ClipInput,
   type CoverChoice,
   type Manifest,
   type MemorySummary,
@@ -34,6 +38,7 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { Platform } from 'react-native';
 import { audioExtension } from './audio';
 import { noteDeleted } from './deleted';
+import { PIECE, readAll, writeAll } from './big-files';
 import { backend, filesBackend, mediaStoreBackend, type Backend, type StoredFile } from './backend';
 import { markForGallery } from './gallery-mark';
 import { overwriteSafely } from './safe-write';
@@ -90,6 +95,8 @@ export async function readMemory(file: StoredFile): Promise<Memory | null> {
     const manifestBytes = await store.readRange(file, size - FOOTER_SIZE - footer.manifestLength, footer.manifestLength);
     if (crc32(manifestBytes) !== footer.crc32) return null;
     const manifest = parseManifest(JSON.parse(utf8Decode(manifestBytes)));
+    // Videos that can't be in the file any more (an older version re-saved it) aren't offered.
+    manifest.clips = possibleClips(manifest, footer.trailerLength - footer.manifestLength - FOOTER_SIZE);
     return {
       id: manifest.id,
       file,
@@ -114,8 +121,7 @@ export async function copyToCache(f: StoredFile): Promise<string> {
   const store = storeFor(f);
   const bytes = await store.readRange(f, 0, await store.size(f));
   const out = new File(Paths.cache, `plain-${Date.now()}.jpg`);
-  out.create();
-  out.writeSync(bytes);
+  writeAll(out, bytes);
   return out.uri;
 }
 
@@ -157,6 +163,16 @@ export async function listLibrary(): Promise<{ memories: Memory[]; plain: Stored
 
 // ---- Creating --------------------------------------------------------------
 
+/** A slide's short video, as a file. */
+export interface VideoFile {
+  uri: string;
+  durationMs: number;
+}
+
+/** Most short videos one memory can hold, and the longest each can be. */
+export const MAX_VIDEOS = 4;
+export const MAX_VIDEO_MS = 15_000;
+
 /** One track as the editor describes it: an audio file plus where and how it plays. */
 export interface NewTrack {
   uri: string;
@@ -174,11 +190,13 @@ export interface NewTrack {
   gain: number;
   fadeInMs: number;
   fadeOutMs: number;
+  /** The sound of a slide's video (which slide, from 0). */
+  ofClip?: number;
 }
 
 export interface NewMemoryInput {
   /** takenAt: the original's date when the photo was edited (undefined = read it from the photo). */
-  photo: { uri: string; mimeType?: string | null; takenAt?: string | null };
+  photo: { uri: string; mimeType?: string | null; takenAt?: string | null; video?: VideoFile };
   /** A song, a voice note, or both. */
   tracks: NewTrack[];
   caption: string;
@@ -189,7 +207,7 @@ export interface NewMemoryInput {
   /** Collection folder, "" for Unsorted. */
   folder: string;
   /** More photos after the first, shown as slides. */
-  morePhotos?: { uri: string }[];
+  morePhotos?: { uri: string; video?: VideoFile }[];
   /** The cover; the first photo when missing. A picture of its own isn't one of the photos. */
   cover?: CoverInput;
 }
@@ -203,7 +221,12 @@ export const MAX_PHOTOS = 20;
 async function readPhotos(input: NewMemoryInput, keptTakenAt?: string | null, markedCover?: string) {
   const all = [input.photo, ...(input.morePhotos ?? [])];
   if (all.length > MAX_PHOTOS) throw new Error(`A memory can hold up to ${MAX_PHOTOS} photos.`);
+  if (all.filter((p) => p.video).length > MAX_VIDEOS) throw new Error(`A memory can hold up to ${MAX_VIDEOS} videos.`);
   const slides = await Promise.all(all.map((p) => photoAsJpeg(p.uri)));
+  const clips: ClipInput[] = [];
+  for (const [slide, { video }] of all.entries()) {
+    if (video) clips.push({ slide, durationMs: video.durationMs, data: await readAll(new File(video.uri)) });
+  }
   const takenAt =
     keptTakenAt !== undefined ? keptTakenAt : input.photo.takenAt !== undefined ? input.photo.takenAt : readDateTaken(slides[0]!);
   const choice = await readCover(input.cover);
@@ -212,7 +235,7 @@ async function readPhotos(input: NewMemoryInput, keptTakenAt?: string | null, ma
     choice.type === 'picture' && input.cover?.type === 'picture' && input.cover.uri === markedCover
       ? choice.image
       : await markCover(slides, choice, takenAt);
-  return { takenAt, ...coverLayout(slides, choice, marked) };
+  return { takenAt, clips, ...coverLayout(slides, choice, marked) };
 }
 
 /** The chosen cover with the Melo mark, or null when the mark is off (Settings › Appearance). */
@@ -229,11 +252,11 @@ async function readCover(cover: CoverInput | undefined): Promise<CoverChoice> {
 
 /** Returns JPEG bytes for the picked photo. Other formats (PNG, HEIC, WebP) are converted. */
 async function photoAsJpeg(uri: string): Promise<Uint8Array> {
-  const original = await new File(uri).bytes();
+  const original = await readAll(new File(uri));
   if (isJpeg(original)) return original;
   const rendered = await ImageManipulator.manipulate(uri).renderAsync();
   const saved = await rendered.saveAsync({ format: SaveFormat.JPEG, compress: 0.92 });
-  return new File(saved.uri).bytes();
+  return readAll(new File(saved.uri));
 }
 
 /** Builds a new Melo photo (JPEG + audio + manifest) without saving it anywhere. */
@@ -249,6 +272,7 @@ export async function buildNewMemory(input: NewMemoryInput): Promise<{ bytes: Ui
     image: pics.image,
     audio,
     photos: pics.photos,
+    clips: pics.clips,
     manifest: {
       id,
       createdAt: now.toISOString(),
@@ -283,7 +307,7 @@ async function readTracks(input: NewTrack[]) {
   const tracks = await Promise.all(
     input.map(async ({ uri, ...t }, i) => {
       const id = `t${i + 1}`;
-      audio[id] = await new File(uri).bytes();
+      audio[id] = await readAll(new File(uri));
       return { id, ...t };
     }),
   );
@@ -305,12 +329,13 @@ export async function buildUpdatedMemory(memory: Memory, input: EditMemoryInput)
     memory.manifest.cover?.mark ? photoCacheFor(memory, 'cover').uri : undefined,
   );
   const { audio, tracks } = await readTracks(input.tracks);
-  const { format: _f, version: _v, durationMs: _d, tracks: _t, photos: _p, ...kept } = memory.manifest;
+  const { format: _f, version: _v, durationMs: _d, tracks: _t, photos: _p, clips: _c, ...kept } = memory.manifest;
 
   const { bytes } = writeMelo({
     image: pics.image,
     audio,
     photos: pics.photos,
+    clips: pics.clips,
     manifest: {
       ...kept,
       caption: input.caption.trim(),
@@ -344,7 +369,7 @@ export async function updateMemory(memory: Memory, input: EditMemoryInput): Prom
 
 /** Copies a memory opened from another app into the library (Unsorted). */
 export async function saveOpenedMemory(m: Memory): Promise<void> {
-  const bytes = await new File(m.uri).bytes();
+  const bytes = await readAll(new File(m.uri));
   await backend.create('', meloFileName(new Date(m.createdAt)), bytes);
 }
 
@@ -438,8 +463,7 @@ export async function extractTrack(memory: Memory, trackId: string): Promise<str
   if (out.exists && out.size === track.length) return out.uri;
   const data = await storeFor(memory.file).readRange(memory.file, memory.trailerStart + track.offset, track.length);
   if (out.exists) out.delete();
-  out.create();
-  out.writeSync(data);
+  writeAll(out, data);
   return out.uri;
 }
 
@@ -456,9 +480,24 @@ export function versionedSource(uri: string, version: string): { uri: string; ca
   return { uri: Platform.OS === 'android' ? `${uri}?v=${encodeURIComponent(version)}` : uri, cacheKey: version };
 }
 
-/** The cover for showing in lists, always the current one. */
-export function coverSource(m: Memory): { uri: string; cacheKey: string } {
-  return versionedSource(m.uri, versionOf(m));
+/**
+ * Android loads a whole file to show its picture. Most memories are small enough for that; one
+ * with videos isn't, so its cover is shown from a copy of just the photo.
+ */
+export const coverNeedsCopy = (m: Memory) => !!m.manifest.clips?.length;
+
+/** Where the cover can be shown from right now; "" when its copy isn't made yet (extractCover). */
+export function coverUri(m: Memory): string {
+  if (!coverNeedsCopy(m)) return m.uri;
+  const copy = photoCacheFor(m, 'cover');
+  return copy.exists ? copy.uri : '';
+}
+
+/** The cover for showing in lists, always the current one. Null while its copy is being made. */
+export function coverSource(m: Memory): { uri: string; cacheKey?: string } | null {
+  if (!coverNeedsCopy(m)) return versionedSource(m.uri, versionOf(m));
+  const uri = coverUri(m);
+  return uri ? { uri } : null;
 }
 
 /** Changes whenever the memory's file does. */
@@ -475,16 +514,65 @@ export function photoIds(memory: Memory): string[] {
  * an extra photo is copied out of the file into the cache (only that byte range is read).
  */
 export async function extractPhoto(memory: Memory, photoId: string): Promise<string> {
-  if (photoId === 'cover') return memory.uri;
+  if (photoId === 'cover') return coverNeedsCopy(memory) ? extractCover(memory) : memory.uri;
   const p = memory.manifest.photos.find((x) => x.id === photoId);
   if (!p) throw new Error('This memory has no such photo.');
   const out = photoCacheFor(memory, p.id);
   if (out.exists && out.size === p.length) return out.uri;
   const data = await storeFor(memory.file).readRange(memory.file, memory.trailerStart + p.offset, p.length);
   if (out.exists) out.delete();
-  out.create();
-  out.writeSync(data);
+  writeAll(out, data);
   return out.uri;
+}
+
+/** Videos copied out for playing are big: only about this much of them is kept, newest first. */
+const KEEP_VIDEOS = 80 * 1024 * 1024;
+
+function dropOldVideoCopies(dir: Directory, room: number): void {
+  let kept = room;
+  const videos = dir.list().filter((f): f is File => f instanceof File && /\.(mp4|part)$/.test(f.name));
+  for (const f of videos.sort((a, b) => (b.modificationTime ?? 0) - (a.modificationTime ?? 0))) {
+    kept += f.size;
+    // Those of the memory on screen are always the newest.
+    if (kept > KEEP_VIDEOS && Date.now() - (f.modificationTime ?? 0) > 60_000) f.delete();
+  }
+}
+
+/**
+ * Copies a slide's short video out of the file into the cache, in pieces. Null when the slide
+ * has none, or when it is damaged or gone: the slide is then just its photo.
+ */
+export async function extractClip(memory: Memory, slide: number): Promise<VideoFile | null> {
+  const clip = memory.manifest.clips?.find((c) => c.slide === slide);
+  if (!clip) return null;
+  const out = new File(mediaDirFor(memory), `${memory.id}-${versionTag(memory)}-v${slide}.mp4`);
+  if (out.exists && out.size === clip.length) return { uri: out.uri, durationMs: clip.durationMs };
+  try {
+    const store = storeFor(memory.file);
+    const at = memory.trailerStart + clip.offset;
+    const end = Math.min(clip.length, CLIP_CHECK_BYTES);
+    const head = await store.readRange(memory.file, at, end);
+    const tail = await store.readRange(memory.file, at + clip.length - end, end);
+    if (!isClip(clip, head, tail)) return null;
+    dropOldVideoCopies(mediaDirFor(memory), clip.length);
+    // Under another name until it is whole, so a half-copied video is never played.
+    const part = new File(mediaDirFor(memory), `${memory.id}-${versionTag(memory)}-v${slide}-${Crypto.randomUUID()}.part`);
+    part.create();
+    const h = part.open();
+    try {
+      for (let done = 0; done < clip.length; done += PIECE) {
+        h.writeBytesSync(await store.readRange(memory.file, at + done, Math.min(PIECE, clip.length - done)));
+      }
+    } finally {
+      h.close();
+    }
+    if (out.exists) out.delete();
+    part.moveSync(out);
+    return { uri: out.uri, durationMs: clip.durationMs };
+  } catch (e) {
+    console.warn('Could not open a video', e);
+    return null;
+  }
 }
 
 /**
@@ -497,19 +585,19 @@ export async function extractCover(memory: Memory): Promise<string> {
   if (out.exists && out.size === memory.trailerStart) return out.uri;
   const data = await storeFor(memory.file).readRange(memory.file, 0, memory.trailerStart);
   if (out.exists) out.delete();
-  out.create();
-  out.writeSync(data);
+  writeAll(out, data);
   return out.uri;
 }
 
 /** All photos in slide order, and the cover, as copies for the editor and the cover sheet. */
-export async function extractForEditing(memory: Memory): Promise<{ photos: string[]; cover: string; coverAt: number }> {
+export async function extractForEditing(memory: Memory): Promise<{ photos: string[]; videos: (VideoFile | null)[]; cover: string; coverAt: number }> {
   const ids = photoIds(memory);
   const cover = await extractCover(memory);
   const photos = await Promise.all(ids.map((id) => (id === 'cover' ? cover : extractPhoto(memory, id))));
+  const videos = await Promise.all(ids.map((_, i) => extractClip(memory, i)));
   // Which photo is the cover; -1 for a picture of its own.
   const coverAt = ids[0] === 'cover' ? 0 : ids.indexOf(memory.manifest.cover?.from ?? '');
-  return { photos, cover, coverAt };
+  return { photos, videos, cover, coverAt };
 }
 
 /** Removes every copy made for playing this memory (all versions). */
@@ -554,7 +642,7 @@ export async function migrateToPublicLibrary(): Promise<number> {
   const old = await filesBackend.list();
   let moved = 0;
   for (const f of old) {
-    const bytes = await new File(f.uri).bytes();
+    const bytes = await readAll(new File(f.uri));
     if (!readMelo(bytes)) continue; // not a Melo photo: leave it alone
     const created = await backend.create(f.folder, f.name, bytes);
     if ((await backend.size(created)) !== bytes.length) throw new Error(`Copy of ${f.name} is incomplete.`);

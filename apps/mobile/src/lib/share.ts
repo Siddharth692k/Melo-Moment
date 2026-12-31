@@ -7,6 +7,7 @@
 
 import { Directory, File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
+import { writeAll } from './big-files';
 import { storeFor, type Memory } from './library';
 
 function shareDir(): Directory {
@@ -36,8 +37,7 @@ export async function shareMemory(m: Memory): Promise<void> {
   // A .melo name, not .jpg: Android reports any .jpg as a photo, and chat apps then send it as
   // one, recompressed and stripped of its sound. Melo Moment knows a memory by its contents.
   const out = new File(shareDir(), shareFileName(m).replace(/\.jpg$/i, '.melo'));
-  out.create();
-  out.writeSync(bytes);
+  writeAll(out, bytes);
   // Shared as a plain file, not an image: chat apps (WhatsApp, Telegram…) then send it as a
   // document, untouched. As an image they recompress it and drop the song, voice, caption and
   // place stored after the picture. It keeps its .jpg name, so galleries still show the photo,

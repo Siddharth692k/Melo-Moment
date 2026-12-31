@@ -13,8 +13,8 @@
 import {
   bytesEqual,
   createLock,
-  decryptItem,
-  encryptItem,
+  decryptItemParts,
+  encryptItemParts,
   normalizeRecoveryCode,
   normalizeSecret,
   parseLockFile,
@@ -29,15 +29,16 @@ import {
   WrongSecretError,
   type LockFile,
   type LockKind,
+  type PartSource,
 } from '@melo/core';
 import * as Crypto from 'expo-crypto';
-import { Directory, File, Paths } from 'expo-file-system';
+import { Directory, File, FileMode, Paths } from 'expo-file-system';
 import { backend, type StoredFile } from './backend';
 import { phoneCrypto } from './crypto-adapter';
-import { readMemory, storeFor, type Memory } from './library';
+import { clearPlaybackCache, readMemory, storeFor, type Memory } from './library';
 import { noteActivity } from './activity';
 import { forgetLockKey, lockKeyWithBiometrics, rememberLockKey } from './biometrics';
-import { privateDir } from './storage-paths';
+import { playbackCacheDir, privateDir } from './storage-paths';
 
 export type LockTarget = LockFile['target'];
 export type SecretInput = string | number[];
@@ -198,16 +199,69 @@ export async function createLockFor(target: LockTarget, kind: LockKind, input: S
   return { lockId, recoveryCode };
 }
 
-/** Encrypts bytes into the vault and checks the result decrypts to the same bytes. */
-async function writeItem(lockId: string, meta: { memoryId: string; folder: string; fileName: string }, bytes: Uint8Array) {
+const fromBytes = (bytes: Uint8Array): PartSource => ({ size: bytes.length, read: async (at, n) => bytes.slice(at, at + n) });
+
+/** Runs `run` with an open file that is read in pieces. */
+async function reading<T>(f: File, run: (source: PartSource) => Promise<T>): Promise<T> {
+  const h = f.open(FileMode.ReadOnly);
+  try {
+    return await run({
+      size: f.size,
+      read: async (at, n) => {
+        h.offset = at;
+        return h.readBytesSync(n);
+      },
+    });
+  } finally {
+    h.close();
+  }
+}
+
+/** Writes a file in pieces under a temporary name; it gets its real name only when it is whole. */
+async function writeWhole(out: File, fill: (write: (bytes: Uint8Array) => void) => Promise<unknown>, check?: (f: File) => Promise<void>) {
+  const part = new File(out.parentDirectory, `${out.name}-${Crypto.randomUUID()}.part`);
+  part.create();
+  try {
+    const h = part.open(FileMode.ReadWrite);
+    try {
+      await fill((bytes) => h.writeBytesSync(bytes));
+    } finally {
+      h.close();
+    }
+    await check?.(new File(part.uri));
+    if (out.exists) out.delete();
+    part.moveSync(out);
+  } catch (e) {
+    const left = new File(out.parentDirectory, part.name);
+    if (left.exists) left.delete();
+    throw e;
+  }
+}
+
+/**
+ * Encrypts a memory into the vault, in pieces (one with videos can be bigger than the memory
+ * an app may use), and checks the result decrypts to the same bytes.
+ */
+async function writeItem(lockId: string, meta: { memoryId: string; folder: string; fileName: string }, source: PartSource) {
   const key = keyFor(lockId);
-  const enc = await encryptItem(phoneCrypto, key, { lockId, kind: 'memory', ...meta }, bytes);
-  const f = itemFile(lockId, meta.memoryId);
-  if (f.exists) f.delete();
-  f.create();
-  f.writeSync(enc);
-  const check = await decryptItem(phoneCrypto, key, new File(f.uri).bytesSync());
-  if (!bytesEqual(check.plaintext, bytes)) throw new Error('The locked copy could not be verified.');
+  // Left behind if the app was closed while locking.
+  for (const f of lockDir(lockId).list()) {
+    if (f instanceof File && f.name.endsWith('.part') && Date.now() - (f.modificationTime ?? 0) > 3_600_000) f.delete();
+  }
+  await writeWhole(
+    itemFile(lockId, meta.memoryId),
+    (write) => encryptItemParts(phoneCrypto, key, { lockId, kind: 'memory', ...meta }, source, write),
+    async (f) => {
+      let at = 0;
+      await reading(f, (locked) =>
+        decryptItemParts(phoneCrypto, key, locked, async (bytes) => {
+          if (!bytesEqual(bytes, await source.read(at, bytes.length))) throw new Error('The locked copy could not be verified.');
+          at += bytes.length;
+        }),
+      );
+      if (at !== source.size) throw new Error('The locked copy could not be verified.');
+    },
+  );
   // An open copy of the old version must not be shown again.
   const tmp = new File(unlockedDir(), `${meta.memoryId}.jpg`);
   if (tmp.exists) tmp.delete();
@@ -215,7 +269,7 @@ async function writeItem(lockId: string, meta: { memoryId: string; folder: strin
 
 /** Saves an edited version of a locked memory (its lock must be open). Stays in the same lock. */
 export async function replaceLockedItem(item: LockedItem, bytes: Uint8Array): Promise<void> {
-  await writeItem(item.lockId, { memoryId: item.memoryId, folder: item.folder, fileName: item.fileName }, bytes);
+  await writeItem(item.lockId, { memoryId: item.memoryId, folder: item.folder, fileName: item.fileName }, fromBytes(bytes));
 }
 
 /**
@@ -230,19 +284,19 @@ export async function moveLockedItem(item: LockedItem, folder: string): Promise<
   const locks = listVault();
   const own = locks.find((l) => l.lockId === item.lockId);
   const target = lockForCollection(locks, folder);
-  const { plaintext } = await decryptItem(phoneCrypto, keyFor(item.lockId), new File(item.uri).bytesSync());
+  const open = await decryptedFile(item);
   const meta = { memoryId: item.memoryId, folder, fileName: item.fileName };
   if (target && target.lockId !== item.lockId) {
-    await writeItem(target.lockId, meta, plaintext);
+    await reading(open, (source) => writeItem(target.lockId, meta, source));
     deleteLockedItem(item);
     return 'locked';
   }
   if (own?.target.type === 'memory') {
-    await writeItem(item.lockId, meta, plaintext);
+    await reading(open, (source) => writeItem(item.lockId, meta, source));
     return 'locked';
   }
-  const stored = await backend.create(folder, item.fileName, plaintext);
-  if ((await storeFor(stored).size(stored)) !== plaintext.length) throw new Error(`Couldn’t move ${item.fileName}.`);
+  const stored = await backend.createFrom(folder, item.fileName, open.uri);
+  if ((await storeFor(stored).size(stored)) !== open.size) throw new Error(`Couldn’t move ${item.fileName}.`);
   deleteLockedItem(item);
   return 'unlocked';
 }
@@ -258,8 +312,8 @@ export async function lockMemory(memory: Memory, lockId: string, folder = memory
   if (already) throw new Error('This memory is already locked.');
   const store = storeFor(memory.file);
   const size = await store.size(memory.file);
-  const bytes = await store.readRange(memory.file, 0, size);
-  await writeItem(lockId, { memoryId: memory.id, folder, fileName: memory.file.name }, bytes);
+  const source = { size, read: (at: number, n: number) => store.readRange(memory.file, at, n) };
+  await writeItem(lockId, { memoryId: memory.id, folder, fileName: memory.file.name }, source);
   try {
     await store.remove(memory.file);
   } catch (e) {
@@ -268,11 +322,13 @@ export async function lockMemory(memory: Memory, lockId: string, folder = memory
     if (f.exists) f.delete();
     throw new Error(`Couldn’t lock this memory: ${e instanceof Error ? e.message : String(e)}`);
   }
+  // Its photos, sounds and videos copied out for playing before it was locked.
+  clearPlaybackCache(memory);
 }
 
 /** Saves a brand-new memory straight into a lock (it never touches the public folder). */
 export async function saveIntoLock(lockId: string, memory: { id: string; folder: string; fileName: string }, bytes: Uint8Array) {
-  await writeItem(lockId, { memoryId: memory.id, folder: memory.folder, fileName: memory.fileName }, bytes);
+  await writeItem(lockId, { memoryId: memory.id, folder: memory.folder, fileName: memory.fileName }, fromBytes(bytes));
 }
 
 // ---- Unlocking -------------------------------------------------------------------
@@ -396,14 +452,32 @@ export async function changeSecretFor(lockId: string, kind: LockKind, input: Sec
 
 // ---- Using unlocked memories ---------------------------------------------------
 
+const opening = new Map<string, Promise<File>>();
+
+/** The decrypted copy of a locked memory in the private cache, made once per session. */
+function decryptedFile(item: LockedItem): Promise<File> {
+  const key = keyFor(item.lockId);
+  const out = new File(unlockedDir(), `${item.memoryId}.jpg`);
+  const busy = opening.get(out.uri);
+  if (busy) return busy;
+  if (out.exists) return Promise.resolve(out);
+  const made = (async () => {
+    await writeWhole(out, (write) => reading(new File(item.uri), (source) => decryptItemParts(phoneCrypto, key, source, write)));
+    const file = new File(unlockedDir(), `${item.memoryId}.jpg`);
+    // Locked again meanwhile: no open copy may stay behind.
+    if (!keys.has(item.lockId)) {
+      if (file.exists) file.delete();
+      throw new Error('Unlock it first.');
+    }
+    return file;
+  })().finally(() => opening.delete(out.uri));
+  opening.set(out.uri, made);
+  return made;
+}
+
 /** Decrypts an item into the private cache (once per session) and reads it as a memory. */
 export async function openItem(item: LockedItem): Promise<Memory | null> {
-  const out = new File(unlockedDir(), `${item.memoryId}.jpg`);
-  if (!out.exists) {
-    const { plaintext } = await decryptItem(phoneCrypto, keyFor(item.lockId), new File(item.uri).bytesSync());
-    out.create();
-    out.writeSync(plaintext);
-  }
+  const out = await decryptedFile(item);
   const file: StoredFile = { uri: out.uri, name: item.fileName, folder: item.folder };
   const m = await readMemory(file);
   return m ? { ...m, locked: true, lock: { lockId: item.lockId, item } } : null;
@@ -425,6 +499,15 @@ export function deleteLockedItem(item: LockedItem): void {
     if (d.exists) d.delete();
     keys.delete(item.lockId);
     forgetLockKey(item.lockId).catch(() => {});
+  }
+}
+
+/** Removes copies made for playing before a memory was locked (older versions left them behind). */
+export function removeOldOpenCopies(): void {
+  const locked = listVault().flatMap((l) => l.items.map((i) => `${i.memoryId}-`));
+  if (locked.length === 0) return;
+  for (const f of playbackCacheDir().list()) {
+    if (f instanceof File && locked.some((start) => f.name.startsWith(start))) f.delete();
   }
 }
 
@@ -451,12 +534,12 @@ export function removeEmptyMemoryLocks(): number {
  * (verified before its locked copy is deleted), then the lock itself is deleted.
  */
 export async function removeLock(lockId: string): Promise<void> {
-  const key = keyFor(lockId);
+  keyFor(lockId);
   const summary = listVault().find((l) => l.lockId === lockId);
   for (const item of summary?.items ?? []) {
-    const { plaintext } = await decryptItem(phoneCrypto, key, new File(item.uri).bytesSync());
-    const stored = await backend.create(item.folder, item.fileName, plaintext);
-    if ((await storeFor(stored).size(stored)) !== plaintext.length) throw new Error(`Couldn’t restore ${item.fileName}.`);
+    const open = await decryptedFile(item);
+    const stored = await backend.createFrom(item.folder, item.fileName, open.uri);
+    if ((await storeFor(stored).size(stored)) !== open.size) throw new Error(`Couldn’t restore ${item.fileName}.`);
     deleteLockedItem(item);
   }
   const d = lockDir(lockId);

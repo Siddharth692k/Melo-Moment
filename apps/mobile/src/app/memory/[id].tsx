@@ -9,6 +9,7 @@ import Animated, {
   FadeIn,
   cancelAnimation,
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
   type SharedValue,
   withRepeat,
@@ -23,16 +24,17 @@ import { Icon } from '@/components/Icon';
 import { LockSetupSheet, UnlockSheet } from '@/components/LockSheets';
 import { Slider } from '@/components/Slider';
 import { SunMark } from '@/components/SunMark';
+import { ClipView } from '@/components/ClipView';
 import { ZoomableImage } from '@/components/ZoomableImage';
 import { IconButton, PrimaryButton, Text } from '@/components/ui';
 import { formatDuration, formatMemoryDate } from '@/lib/format';
 import { openScreen } from '@/lib/open-screen';
 import { noteDeleted } from '@/lib/deleted';
 import { creditLine } from '@/lib/free-music';
-import { deleteMemory, extractPhoto, extractTrack, moveMemory, photoIds, saveOpenedMemory, type Memory } from '@/lib/library';
+import { deleteMemory, extractClip, extractPhoto, extractTrack, moveMemory, photoIds, saveOpenedMemory, type Memory } from '@/lib/library';
 import { findMemory, forgetOpened, memoryIn, refreshLibrary, stillLocked, toggleFavorite, useLibrary } from '@/lib/library-store';
 import { deleteLockedItem, isUnlocked, lockForCollection, lockMemory, moveLockedItem, removeLock } from '@/lib/vault';
-import { useMixPlayer, type MixTrack } from '@/lib/mix-player';
+import { useMixPlayer, type MixPlayer, type MixTrack } from '@/lib/mix-player';
 import { shareWithChoice } from '@/components/ShareMemory';
 import { centredInset } from '@/theme/layout';
 import { useHand } from '@/lib/hand';
@@ -100,6 +102,22 @@ export default function PlayerScreen() {
       cancelled = true;
     };
   }, [memoryId, contentKey]);
+  // Short videos of these photos, by slide. They come after the photos: until then, and if one
+  // can't be read, the slide is its photo.
+  const [clips, setClips] = useState<{ key: string; uris: Record<number, string> } | null>(null);
+  useEffect(() => {
+    const m = memoryId ? findMemory(memoryId) : undefined;
+    if (!m?.manifest.clips?.length) return;
+    let cancelled = false;
+    void Promise.all(m.manifest.clips.map(async (v) => [v.slide, (await extractClip(m, v.slide))?.uri] as const)).then((found) => {
+      if (!cancelled) setClips({ key: contentKey, uris: Object.fromEntries(found.filter((f): f is [number, string] => !!f[1])) });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [memoryId, contentKey]);
+  /** The sound of the memory in view, which its videos follow. */
+  const [sound, setSound] = useState<MixPlayer | null>(null);
   // Which photo shows. Like a carousel: you change it by swiping; the music just keeps going.
   const [slidePick, setSlidePick] = useState<{ id: string; index: number; from?: number }>({ id, index: 0 });
   const firstPhoto = useFirstPhotos([prevMemory, memory, nextMemory]);
@@ -169,6 +187,8 @@ export default function PlayerScreen() {
                     const centre = i !== 1 || k === slide;
                     if (k < 0 || k >= uris.length || (!centre && !photoCalm && k !== slidePick.from)) return null;
                     const live = i === 1 && centre;
+                    // Only the one in view plays, once the swipe has settled.
+                    const clip = live && calm && clips?.key === contentKey ? clips.uris[k] : undefined;
                     return (
                       <View key={`${m.id}-${k}`} style={[StyleSheet.absoluteFill, { transform: [{ translateX: k * screenW }] }]} pointerEvents={live ? 'auto' : 'none'}>
                         <ZoomableImage
@@ -191,7 +211,9 @@ export default function PlayerScreen() {
                                 onSwipeVertical: m.opened ? undefined : goToMemory,
                               }
                             : {})}
-                        />
+                        >
+                          {clip ? <ClipView key={clip} uri={clip} slide={k} with={sound} /> : null}
+                        </ZoomableImage>
                       </View>
                     );
                   })}
@@ -201,7 +223,7 @@ export default function PlayerScreen() {
           )}
         </Animated.View>
       )}
-      {calm && <Player key={id} id={id} chrome={chrome} setChrome={setChrome} slide={slide} slideUris={slideUris} panelFade={panelFade} landed={landed} />}
+      {calm && <Player key={id} id={id} chrome={chrome} setChrome={setChrome} slide={slide} slideUris={slideUris} panelFade={panelFade} landed={landed} onSound={setSound} />}
     </View>
   );
 }
@@ -215,6 +237,7 @@ function Player({
   slideUris,
   panelFade,
   landed,
+  onSound,
 }: {
   id: string;
   chrome: boolean;
@@ -223,8 +246,11 @@ function Player({
   slideUris: string[];
   panelFade: ReturnType<typeof useAnimatedStyle>;
   landed: SharedValue<number>;
+  onSound(player: MixPlayer | null): void;
 }) {
   const hand = useHand();
+  // With “remove animations” on, a fade-in can stay at its start: the controls would never show.
+  const still = useReducedMotion();
   // This memory's controls have arrived: show the panel again (hidden while a swipe lands).
   useEffect(() => {
     landed.set(1);
@@ -284,6 +310,12 @@ function Player({
     }));
   }, [memory, sources, contentKey]);
   const mix = useMixPlayer(tracks, sources ? `${contentKey}|${Object.values(sources.uris).join('|')}` : '');
+  // A sheet over the photo: the video stands still behind it (the sound goes on).
+  const covered = moving || locking || guard !== null || confirming !== null;
+  useEffect(() => {
+    onSound(covered ? null : mix.player);
+    return () => onSound(null);
+  }, [covered, mix.player, onSound]);
   // Mute stays on from memory to memory until you turn it off (or the app restarts).
   const [muted, setMutedState] = useState(sessionMuted);
   const setMuted = (next: (m: boolean) => boolean) =>
@@ -379,8 +411,11 @@ function Player({
   const position = Math.min(mix.state.positionMs, durationMs);
   const atStart = !playing && position < 50;
   const music = memory.manifest.tracks.find((t) => t.role === 'music');
-  const hasVoice = memory.manifest.tracks.some((t) => t.role === 'voice');
-  const trackLabel = music ? `${music.title ?? 'Song'}${hasVoice ? ' + voice note' : ''}` : 'Voice note';
+  const spoken = memory.manifest.tracks.find((t) => t.role === 'voice');
+  const spokenLabel = spoken?.ofClip !== undefined ? 'video’s sound' : 'voice note';
+  const trackLabel = music
+    ? `${music.title ?? 'Song'}${spoken ? ` + ${spokenLabel}` : ''}`
+    : spokenLabel[0]!.toUpperCase() + spokenLabel.slice(1);
 
   const slideCount = slideUris.length;
 
@@ -524,7 +559,7 @@ function Player({
 
   return (
     // Fades in as each memory's controls arrive; touches pass through to the photo.
-    <Animated.View entering={FadeIn.duration(140)} style={StyleSheet.absoluteFill} pointerEvents="box-none">
+    <Animated.View entering={still ? undefined : FadeIn.duration(140)} style={StyleSheet.absoluteFill} pointerEvents="box-none">
       <StatusBar style="light" hidden={!chrome} />
       {slideCount > 1 && chrome && (
         <View pointerEvents="none" style={[styles.dots, { top: insets.top + space.sm + 56 }]}>
@@ -586,7 +621,10 @@ function Player({
                   <IconButton
                     icon="lock"
                     label="Lock this memory"
-                    onPress={() => setLocking(true)}
+                    onPress={() => {
+                      mix.player?.pause();
+                      setLocking(true);
+                    }}
                     color="#fff"
                     background="#0006"
                   />

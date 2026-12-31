@@ -37,6 +37,10 @@ class MeloStoreModule : Module() {
   private var pendingDelete: Promise? = null
 
   private var videoExporter: VideoExporter? = null
+  private var clipMaker: ClipMaker? = null
+
+  private fun clips(): ClipMaker =
+    clipMaker ?: ClipMaker(appContext.reactContext ?: throw Exceptions.ReactContextLost()).also { clipMaker = it }
   private var taps: android.media.SoundPool? = null
   private var tapId = 0
   @Volatile private var tapReady = false
@@ -165,29 +169,27 @@ class MeloStoreModule : Module() {
 
     /** Creates a new JPEG in `relativePath` (e.g. "Pictures/Melo Moment/Goa 2024/"). Returns uri and final name. */
     AsyncFunction("create") { relativePath: String, name: String, bytes: ByteArray ->
-      requireQ()
-      val values = ContentValues().apply {
-        put(MediaStore.MediaColumns.DISPLAY_NAME, name)
-        put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
-        put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath)
-        put(MediaStore.MediaColumns.IS_PENDING, 1)
-      }
-      val uri = resolver.insert(images, values) ?: throw MeloStoreException("Could not create $name")
-      try {
-        resolver.openOutputStream(uri, "w")?.use { it.write(bytes) }
-          ?: throw MeloStoreException("Could not write $name")
-        resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
-      } catch (e: Throwable) {
-        resolver.delete(uri, null, null)
-        throw e
-      }
-      mapOf("uri" to uri.toString(), "name" to (displayName(uri) ?: name), "relativePath" to relativePath)
+      createImage(relativePath, name) { it.write(bytes) }
+    }
+
+    /** Like create, copied from a file://, so a big memory is never loaded as a whole. */
+    AsyncFunction("createFromFile") { relativePath: String, name: String, from: String ->
+      java.io.File(Uri.parse(from).path!!).inputStream().use { input -> createImage(relativePath, name) { input.copyTo(it, 1 shl 16) } }
     }
 
     /** Replaces the whole content of an existing file (used when a memory is edited). */
     AsyncFunction("overwrite") { uri: String, bytes: ByteArray ->
       resolver.openOutputStream(Uri.parse(uri), "wt")?.use { it.write(bytes) }
         ?: throw MeloStoreException("Could not write $uri")
+      Unit
+    }
+
+    /** Like overwrite, copied from a file://. */
+    AsyncFunction("overwriteFromFile") { uri: String, from: String ->
+      java.io.File(Uri.parse(from).path!!).inputStream().use { input ->
+        resolver.openOutputStream(Uri.parse(uri), "wt")?.use { input.copyTo(it, 1 shl 16) }
+          ?: throw MeloStoreException("Could not write $uri")
+      }
       Unit
     }
 
@@ -523,6 +525,15 @@ class MeloStoreModule : Module() {
       )
     }
 
+    /** Cuts and shrinks a part of a video for a memory (see ClipMaker). */
+    AsyncFunction("makeClip") { uri: String, startMs: Double, endMs: Double, promise: Promise ->
+      clips().make(uri, startMs.toLong(), endMs.toLong()) { result, error ->
+        if (result != null) promise.resolve(result) else promise.reject(MeloStoreException(error ?: "This video couldn’t be prepared."))
+      }
+    }
+
+    AsyncFunction("videoFrames") { uri: String, count: Int, height: Int -> clips().frames(uri, count, height) }
+
     /** Stops the video being made. */
     Function("cancelVideo") {
       videoExporter?.cancel()
@@ -638,6 +649,26 @@ class MeloStoreModule : Module() {
         .mapNotNull { it.directory }
         .flatMap { findMeloFiles(it) }
     }.runOnQueue(appContext.backgroundCoroutineScope)
+  }
+
+  private fun createImage(relativePath: String, name: String, write: (java.io.OutputStream) -> Unit): Map<String, String> {
+    requireQ()
+    val values = ContentValues().apply {
+      put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+      put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
+      put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath)
+      put(MediaStore.MediaColumns.IS_PENDING, 1)
+    }
+    val uri = resolver.insert(images, values) ?: throw MeloStoreException("Could not create $name")
+    try {
+      resolver.openOutputStream(uri, "w")?.use(write)
+        ?: throw MeloStoreException("Could not write $name")
+      resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+    } catch (e: Throwable) {
+      resolver.delete(uri, null, null)
+      throw e
+    }
+    return mapOf("uri" to uri.toString(), "name" to (displayName(uri) ?: name), "relativePath" to relativePath)
   }
 
   private fun displayName(uri: Uri): String? =

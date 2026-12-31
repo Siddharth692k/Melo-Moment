@@ -5,6 +5,7 @@ import type { TrackCredit } from '@melo/core';
 import * as DocumentPicker from 'expo-document-picker';
 import { onePicker } from './one-picker';
 import { Directory, File, Paths } from 'expo-file-system';
+import { inPieces, writeAll } from './big-files';
 import { Platform } from 'react-native';
 import { openAudio, titleFromFileName } from './audio';
 import { downloadFreeTrack, type FreeTrack } from './free-music';
@@ -110,11 +111,10 @@ async function keep(folder: string, uri: string, name: string, mime: string | nu
 }
 
 export async function songFromPhone(folder: string, p: PhoneSong): Promise<CollectionSong> {
-  const bytes = await MeloStore!.readRange(p.uri, 0, p.size || (await MeloStore!.size(p.uri)));
+  const bytes = await inPieces(p.size || (await MeloStore!.size(p.uri)), (at, n) => MeloStore!.readRange(p.uri, at, n));
   const ext = (/\.([a-z0-9]{2,5})$/i.exec(p.name)?.[1] ?? 'mp3').toLowerCase();
   const tmp = new File(Paths.cache, `song-collection-${Date.now()}.${ext}`);
-  tmp.create();
-  tmp.writeSync(bytes);
+  writeAll(tmp, bytes);
   try {
     return await keep(folder, tmp.uri, p.name, p.mime, p.title, p.category === 'music' && p.artist ? { artist: p.artist } : {});
   } finally {

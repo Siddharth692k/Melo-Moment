@@ -25,6 +25,7 @@ import { privateDir } from './storage-paths';
 import { findOrphans } from './recover';
 import { deletedIds, forgetDeleted } from './deleted';
 import { listVault } from './vault';
+import { writeAll } from './big-files';
 
 const ROOT = 'Melo Moment';
 const PRIVATE_FOLDER = '.backup';
@@ -128,8 +129,7 @@ async function stage(f: StoredFile): Promise<File> {
   const store = storeFor(f);
   const bytes = await store.readRange(f, 0, await store.size(f));
   const out = new File(Paths.cache, `drive-upload-${Date.now()}.jpg`);
-  out.create();
-  out.writeSync(bytes);
+  writeAll(out, bytes);
   return out;
 }
 
@@ -322,7 +322,7 @@ export async function restoreFromDrive(): Promise<DriveRestoreResult> {
       set({ progress: `Restoring memories: ${n} of ${found.length}` });
       const tmp = await downloadFile(file.id, new File(Paths.cache, `drive-download-${Date.now()}.jpg`));
       try {
-        const stored = await backend.create(folder, file.name, tmp.bytesSync());
+        const stored = await backend.createFrom(folder, file.name, tmp.uri);
         const m = await readMemory(stored);
         if (m) {
           have.add(m.id);

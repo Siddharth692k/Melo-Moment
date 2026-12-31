@@ -8,6 +8,7 @@ import { backend } from './backend';
 import { listMemories, readMemory } from './library';
 import { findOrphans } from './recover';
 import { listVault } from './vault';
+import { readAll } from './big-files';
 
 export interface ImportResult {
   added: number;
@@ -67,7 +68,7 @@ export async function importMemories(uris: string[], onProgress?: (text: string)
         keep = true;
         continue;
       }
-      const bytes = await file.bytes();
+      const bytes = await readAll(file);
       if (!isJpeg(bytes)) {
         r.unreadable++;
         continue;

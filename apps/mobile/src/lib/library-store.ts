@@ -6,8 +6,9 @@ import { loadFavorites, saveFavorites } from './favorites';
 import { IS_SUPPORTED, listLibrary, migrateToPublicLibrary, type Memory } from './library';
 import type { StoredFile } from './backend';
 import { backend } from './backend';
+import { readAll } from './big-files';
 import { finishInterruptedWrites } from './safe-write';
-import { isUnlocked, listVault, lockEverything, openItem, removeEmptyMemoryLocks, type LockSummary } from './vault';
+import { isUnlocked, listVault, lockEverything, openItem, removeEmptyMemoryLocks, removeOldOpenCopies, type LockSummary } from './vault';
 
 // A tiny shared store so every screen sees the same library and updates together.
 
@@ -67,6 +68,7 @@ export function refreshLibrary(): Promise<void> {
         if (IS_SUPPORTED) {
           const empty = removeEmptyMemoryLocks();
           if (empty) console.log(`Removed ${empty} empty locks`);
+          removeOldOpenCopies();
         }
         const listed = await listLibrary();
         let memories = listed.memories;
@@ -92,7 +94,7 @@ export function refreshLibrary(): Promise<void> {
           if (!twin) continue;
           try {
             const [a, b] = await Promise.all([
-              new File(twin.uri).bytes(),
+              readAll(new File(twin.uri)),
               backend.readRange(m.file, 0, await backend.size(m.file)),
             ]);
             if (a.length === b.length && a.every((x, i) => x === b[i])) await backend.remove(m.file);

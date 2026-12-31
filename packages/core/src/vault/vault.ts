@@ -307,12 +307,21 @@ export function unlockWaitMs(failedAttempts: number): number {
 
 // ---- Encrypted items (.mvlt) ----------------------------------------------
 //
-//   "MELOVLT1" (8) | version u16 | reserved u16 | headerLength u32 | header JSON | ciphertext+tag
+//   "MELOVLT1" (8) | version u16 | reserved u16 | headerLength u32 | header JSON | data
 //
-// The header is authenticated (used as AAD), so it can't be swapped between files.
+//   version 1: data = ciphertext+tag of the whole memory
+//   version 2: data = one ciphertext+tag per part of `partSize` bytes, so a memory with
+//              videos never has to be in memory as a whole
+//
+// The header is authenticated (used as AAD), so it can't be swapped between files. In
+// version 2 every part also carries its number, and the header the size: parts can't be
+// swapped, left out or cut off.
 
 const VLT_MAGIC = asciiBytes('MELOVLT1');
 const VLT_FIXED = 16;
+const TAG_LENGTH = 16;
+/** Bytes locked at a time. */
+export const VLT_PART_SIZE = 4 * 1024 * 1024;
 
 export const vaultHeaderSchema = z
   .object({
@@ -323,6 +332,8 @@ export const vaultHeaderSchema = z
     wrappedFileKey: b64,
     dataIv: b64,
     size: z.number().int().nonnegative(),
+    /** Version 2 only. */
+    partSize: z.number().int().positive().optional(),
   })
   .passthrough();
 export type VaultHeader = z.infer<typeof vaultHeaderSchema>;
@@ -354,11 +365,12 @@ export async function encryptItem(
 }
 
 /** Reads the header of a .mvlt file without a key (to list a vault). */
-export function readItemHeader(bytes: Uint8Array): { header: VaultHeader; headerBytes: Uint8Array; body: Uint8Array } {
+export function readItemHeader(bytes: Uint8Array): { version: number; header: VaultHeader; headerBytes: Uint8Array; body: Uint8Array } {
   if (bytes.length < VLT_FIXED || !bytesEqual(bytes.subarray(0, 8), VLT_MAGIC)) {
     throw new VaultError('This is not a Melo Moment vault file.');
   }
-  if (readU16LE(bytes, 8) !== 1) throw new VaultError('This vault file needs a newer version of Melo Moment.');
+  const version = readU16LE(bytes, 8);
+  if (version !== 1 && version !== 2) throw new VaultError('This vault file needs a newer version of Melo Moment.');
   const len = readU32LE(bytes, 12);
   if (VLT_FIXED + len > bytes.length) throw new VaultError('This vault file is damaged.');
   const headerBytes = bytes.subarray(VLT_FIXED, VLT_FIXED + len);
@@ -368,7 +380,8 @@ export function readItemHeader(bytes: Uint8Array): { header: VaultHeader; header
   } catch {
     throw new VaultError('This vault file is damaged.');
   }
-  return { header, headerBytes, body: bytes.subarray(VLT_FIXED + len) };
+  if (version === 2 && !header.partSize) throw new VaultError('This vault file is damaged.');
+  return { version, header, headerBytes, body: bytes.subarray(VLT_FIXED + len) };
 }
 
 export async function decryptItem(
@@ -376,17 +389,113 @@ export async function decryptItem(
   lockKey: Uint8Array,
   bytes: Uint8Array,
 ): Promise<{ header: VaultHeader; plaintext: Uint8Array }> {
-  const { header, headerBytes, body } = readItemHeader(bytes);
-  let fileKey: Uint8Array;
-  try {
-    fileKey = await crypto.aesGcmDecrypt(lockKey, fromBase64(header.fileKeyIv), fromBase64(header.wrappedFileKey));
-  } catch {
-    throw new VaultError('This vault file belongs to a different lock.');
+  const { version, header, headerBytes, body } = readItemHeader(bytes);
+  if (version === 2) {
+    const parts: Uint8Array[] = [];
+    await decryptItemParts(crypto, lockKey, { size: bytes.length, read: async (at, n) => bytes.slice(at, at + n) }, (p) => void parts.push(p));
+    return { header, plaintext: concatBytes(parts) };
   }
+  const fileKey = await openFileKey(crypto, lockKey, header);
   try {
     const plaintext = await crypto.aesGcmDecrypt(fileKey, fromBase64(header.dataIv), body, headerBytes);
     return { header, plaintext };
   } catch {
     throw new VaultError('This vault file is damaged or was changed.');
   }
+}
+
+async function openFileKey(crypto: CryptoAdapter, lockKey: Uint8Array, header: VaultHeader): Promise<Uint8Array> {
+  try {
+    return await crypto.aesGcmDecrypt(lockKey, fromBase64(header.fileKeyIv), fromBase64(header.wrappedFileKey));
+  } catch {
+    throw new VaultError('This vault file belongs to a different lock.');
+  }
+}
+
+/** Something that can be read in pieces: a file, or bytes. */
+export interface PartSource {
+  size: number;
+  read(offset: number, length: number): Promise<Uint8Array>;
+}
+type PartSink = (bytes: Uint8Array) => void | Promise<void>;
+
+/** Every part has its own nonce: the file's random start, then the part's number. */
+function partIv(dataIv: Uint8Array, index: number): Uint8Array {
+  const iv = dataIv.slice();
+  writeU32LE(iv, IV_LENGTH - 4, index);
+  return iv;
+}
+function partAad(headerBytes: Uint8Array, index: number): Uint8Array {
+  const n = new Uint8Array(4);
+  writeU32LE(n, 0, index);
+  return concatBytes([headerBytes, n]);
+}
+const partCount = (size: number, partSize: number) => Math.max(1, Math.ceil(size / partSize));
+
+/** Encrypts a memory part by part (version 2), handing the file's bytes to `write` in order. */
+export async function encryptItemParts(
+  crypto: CryptoAdapter,
+  lockKey: Uint8Array,
+  item: { lockId: string; memoryId: string; kind: VaultHeader['kind']; folder?: string; fileName?: string },
+  source: PartSource,
+  write: PartSink,
+  partSize = VLT_PART_SIZE,
+): Promise<void> {
+  const fileKey = crypto.randomBytes(KEY_LENGTH);
+  const fileKeyIv = crypto.randomBytes(IV_LENGTH);
+  const dataIv = crypto.randomBytes(IV_LENGTH);
+  const header: VaultHeader = {
+    ...item,
+    fileKeyIv: toBase64(fileKeyIv),
+    wrappedFileKey: toBase64(await crypto.aesGcmEncrypt(lockKey, fileKeyIv, fileKey)),
+    dataIv: toBase64(dataIv),
+    size: source.size,
+    partSize,
+  };
+  const headerBytes = utf8Encode(JSON.stringify(header));
+  const fixed = new Uint8Array(VLT_FIXED);
+  fixed.set(VLT_MAGIC, 0);
+  writeU16LE(fixed, 8, 2);
+  writeU32LE(fixed, 12, headerBytes.length);
+  await write(concatBytes([fixed, headerBytes]));
+  for (let i = 0; i < partCount(source.size, partSize); i++) {
+    const at = i * partSize;
+    const length = Math.min(partSize, source.size - at);
+    const plain = await source.read(at, length);
+    if (plain.length !== length) throw new VaultError('The memory could not be read completely.');
+    await write(await crypto.aesGcmEncrypt(fileKey, partIv(dataIv, i), plain, partAad(headerBytes, i)));
+  }
+}
+
+/** Decrypts a .mvlt of either version, handing the memory's bytes to `write` in order. */
+export async function decryptItemParts(crypto: CryptoAdapter, lockKey: Uint8Array, source: PartSource, write: PartSink): Promise<VaultHeader> {
+  const fixed = await source.read(0, Math.min(VLT_FIXED, source.size));
+  if (fixed.length < VLT_FIXED || !bytesEqual(fixed.subarray(0, 8), VLT_MAGIC)) {
+    throw new VaultError('This is not a Melo Moment vault file.');
+  }
+  const start = VLT_FIXED + readU32LE(fixed, 12);
+  if (start > source.size) throw new VaultError('This vault file is damaged.');
+  const { version, header, headerBytes } = readItemHeader(await source.read(0, start));
+  if (version === 1) {
+    const { plaintext } = await decryptItem(crypto, lockKey, await source.read(0, source.size));
+    await write(plaintext);
+    return header;
+  }
+  const partSize = header.partSize!;
+  const count = partCount(header.size, partSize);
+  if (source.size !== start + header.size + count * TAG_LENGTH) throw new VaultError('This vault file is damaged or was changed.');
+  const fileKey = await openFileKey(crypto, lockKey, header);
+  const dataIv = fromBase64(header.dataIv);
+  for (let i = 0; i < count; i++) {
+    const length = Math.min(partSize, header.size - i * partSize) + TAG_LENGTH;
+    const sealed = await source.read(start + i * (partSize + TAG_LENGTH), length);
+    let plain: Uint8Array;
+    try {
+      plain = await crypto.aesGcmDecrypt(fileKey, partIv(dataIv, i), sealed, partAad(headerBytes, i));
+    } catch {
+      throw new VaultError('This vault file is damaged or was changed.');
+    }
+    await write(plain);
+  }
+  return header;
 }
