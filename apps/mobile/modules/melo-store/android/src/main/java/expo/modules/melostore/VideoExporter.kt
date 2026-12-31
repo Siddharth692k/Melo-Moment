@@ -15,6 +15,7 @@ import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.Presentation
 import androidx.media3.transformer.Composition
+import androidx.media3.transformer.DefaultEncoderFactory
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.Effects
@@ -22,11 +23,15 @@ import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
+import androidx.media3.transformer.VideoEncoderSettings
 import org.json.JSONObject
 import java.io.File
 import java.nio.ByteBuffer
 import kotlin.math.max
 import kotlin.math.roundToInt
+
+/** Bit rate of a shared video with short videos in it: clear at 720p, and small enough to send. */
+private const val MOVING_BIT_RATE = 4_000_000
 
 /**
  * Volume over time for one track, as the app's player plays it: fades, the track's own gain,
@@ -99,11 +104,12 @@ class GainEnvelope(private val timesMs: DoubleArray, private val gains: FloatArr
 }
 
 /**
- * Makes an MP4 of a memory with Media3 Transformer: its photos as slides for the length of
- * the sound (each fitted to the cover's shape, with black bars if needed), and every track
+ * Makes an MP4 of a memory with Media3 Transformer: its photos and short videos as slides for
+ * the length of the sound (each fitted to the first one's shape, with black bars if needed), and every track
  * placed at its start, trimmed, and mixed with its volume envelope. H.264 video, AAC sound.
  *
- * The spec is JSON: { output, maxEdge, fps, durationMs, photos: [uri], tracks: [{ uri,
+ * The spec is JSON: { output, maxEdge, fps, durationMs, shape: uri of the first photo,
+ * pieces: [{ uri, durationMs, fromMs (only for a part of a video) }], tracks: [{ uri,
  * trimStartMs, trimEndMs, startAtMs, envelope: [[ms, gain], …] }] }.
  */
 @OptIn(UnstableApi::class)
@@ -122,26 +128,33 @@ class VideoExporter(private val context: Context) {
         File(output).delete()
         val durationMs = spec.getLong("durationMs")
         val fps = spec.optInt("fps", 10)
-        val photos = spec.getJSONArray("photos").let { a -> List(a.length()) { a.getString(it) } }
-        require(photos.isNotEmpty()) { "This memory has no photo." }
+        val pieces = spec.getJSONArray("pieces").let { a -> List(a.length()) { a.getJSONObject(it) } }
+        require(pieces.isNotEmpty()) { "This memory has no photo." }
         require(durationMs > 0) { "This memory has no sound." }
 
-        val (width, height) = outputSize(photos[0], spec.optInt("maxEdge", 1280))
+        val (width, height) = outputSize(spec.getString("shape"), spec.optInt("maxEdge", 1280))
         val fit = Presentation.createForWidthAndHeight(width, height, Presentation.LAYOUT_SCALE_TO_FIT)
 
-        // The photos share the sound's length evenly; the last one takes what's left.
-        val each = max(1L, durationMs / photos.size)
-        val slides = photos.mapIndexed { i, uri ->
-          val ms = if (i == photos.size - 1) durationMs - each * (photos.size - 1) else each
-          val item = MediaItem.Builder()
-            .setUri(uri)
-            .setMimeType(MimeTypes.IMAGE_JPEG)
-            .setImageDurationMs(max(1L, ms))
-            .build()
-          EditedMediaItem.Builder(item)
-            .setFrameRate(fps)
-            .setEffects(Effects(listOf(), listOf(fit)))
-            .build()
+        val moves = pieces.any { it.has("fromMs") }
+        val slides = pieces.map { piece ->
+          val ms = max(1L, piece.getLong("durationMs"))
+          val item = MediaItem.Builder().setUri(piece.getString("uri"))
+          if (piece.has("fromMs")) {
+            // A part of a short video; its sound, when used, is one of the tracks.
+            val from = piece.getLong("fromMs")
+            item.setClippingConfiguration(
+              MediaItem.ClippingConfiguration.Builder().setStartPositionMs(from).setEndPositionMs(from + ms).build()
+            )
+            EditedMediaItem.Builder(item.build())
+              .setRemoveAudio(true)
+              .setEffects(Effects(listOf(), listOf(fit)))
+              .build()
+          } else {
+            EditedMediaItem.Builder(item.setMimeType(MimeTypes.IMAGE_JPEG).setImageDurationMs(ms).build())
+              .setFrameRate(fps)
+              .setEffects(Effects(listOf(), listOf(fit)))
+              .build()
+          }
         }
         val sequences = mutableListOf(
           EditedMediaItemSequence.Builder(setOf(C.TRACK_TYPE_VIDEO)).addItems(slides).build()
@@ -170,7 +183,10 @@ class VideoExporter(private val context: Context) {
         }
 
         finish = done
+        // Moving pictures need more than the default, which goes by the photos' low frame rate.
+        val settings = VideoEncoderSettings.Builder().apply { if (moves) setBitrate(MOVING_BIT_RATE) }.build()
         val t = Transformer.Builder(context)
+          .setEncoderFactory(DefaultEncoderFactory.Builder(context).setRequestedVideoEncoderSettings(settings).build())
           .setVideoMimeType(MimeTypes.VIDEO_H264)
           .setAudioMimeType(MimeTypes.AUDIO_AAC)
           .addListener(object : Transformer.Listener {

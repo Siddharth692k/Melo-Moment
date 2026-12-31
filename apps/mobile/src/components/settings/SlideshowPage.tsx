@@ -40,7 +40,7 @@ export function SlideshowPage() {
         </View>
       </View>
       <Text variant="caption" muted style={{ paddingHorizontal: space.xs }}>
-        For collections with their own song: how long a photo stays before the next one slides in. You can still swipe any time, or tap to pause.
+        For collections with their own song: how long a photo stays before the next one slides in. Short videos play to their end first. You can still swipe any time, or tap to pause.
       </Text>
     </View>
   );

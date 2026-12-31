@@ -356,7 +356,7 @@ Reminders never show a locked memory's photo or caption. They say "You have a lo
 
 ## 8. MP4 export (and the native module)
 
-Output: H.264 video of the still image (1080p max, 1 fps is enough for a still image, which keeps files small) plus the mixed audio in AAC. The caption can optionally be drawn on the image.
+Output: H.264 video of the photos as slides (1280 px on the long side, 10 fps), with short videos moving in it (4 Mbps; `planVideoSlides` decides what shows when), plus the mixed audio in AAC. The caption can optionally be drawn on the image.
 
 | Platform | Engine |
 |---|---|

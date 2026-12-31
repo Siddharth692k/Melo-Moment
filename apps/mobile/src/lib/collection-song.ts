@@ -102,7 +102,7 @@ async function keep(folder: string, uri: string, name: string, mime: string | nu
   const opened = await openAudio(uri, name, mime);
   const ext = (/\.([a-z0-9]{2,5})$/i.exec(opened.uri)?.[1] ?? 'm4a').toLowerCase();
   const out = new File(songsDir(), `${Date.now()}.${ext}`);
-  new File(opened.uri).copy(out);
+  new File(opened.uri).copySync(out);
   const s = load();
   removeFile(s[folder]?.uri);
   s[folder] = { uri: out.uri, title, ...extra, mime: opened.mime, durationMs: opened.durationMs };

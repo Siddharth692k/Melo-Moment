@@ -98,6 +98,78 @@ export function sourcePositionMs(t: TimelineTrack, atMs: number): number | null 
   return t.trimStartMs + (atMs - t.startAtMs);
 }
 
+// ---- Slides of a shared video ----------------------------------------------
+
+/** One slide of a memory being made into a video. */
+export interface VideoSlide {
+  /** Length of its short video; missing for a photo. */
+  videoMs?: number;
+  /** The track with the video's own sound, when the memory uses it. */
+  sound?: TimelineTrack;
+}
+
+/** A piece of the picture: a photo, or a part of a slide's short video. */
+export interface VideoPiece {
+  slide: number;
+  durationMs: number;
+  /** Where in its short video it starts; missing for a photo. */
+  fromMs?: number;
+}
+
+/** A photo or a very short video stays at least this long, when there is time for it. */
+const SLIDE_MIN_MS = 3000;
+/** A piece shorter than this may hold no picture at all. */
+const PIECE_MIN_MS = 200;
+
+/**
+ * Shares the sound's length among the slides, in order. Each short video plays through once
+ * and the photos share the rest evenly; with too little time the videos are cut, and with time
+ * left over and no photos they repeat. A video whose own sound is playing is in step with it.
+ */
+export function planVideoSlides(durationMs: number, all: readonly VideoSlide[]): VideoPiece[] {
+  if (all.length === 0 || durationMs <= 0) return [];
+  // A video of a frame or two is as good as its photo.
+  const slides = all.map((s) => (s.videoMs && s.videoMs >= PIECE_MIN_MS ? s : {}) as VideoSlide);
+  const least = Math.min(SLIDE_MIN_MS, durationMs / slides.length);
+  const photos = slides.filter((s) => !s.videoMs).length;
+  // A very short video repeats whole until it has been seen long enough.
+  const wish = slides.map((s) => (s.videoMs ? s.videoMs * Math.ceil(least / s.videoMs) : 0));
+  const wished = wish.reduce((a, b) => a + b, 0);
+  const forVideos = photos === 0 ? durationMs : Math.min(wished, durationMs - photos * least);
+  const perPhoto = photos === 0 ? 0 : (durationMs - forVideos) / photos;
+
+  const pieces: VideoPiece[] = [];
+  let until = 0;
+  let at = 0;
+  slides.forEach((s, slide) => {
+    until += s.videoMs ? (forVideos * wish[slide]!) / wished : perPhoto;
+    const end = slide === slides.length - 1 ? durationMs : Math.round(until);
+    if (end <= at) return;
+    if (!s.videoMs) {
+      pieces.push({ slide, durationMs: end - at });
+      at = end;
+      return;
+    }
+    const heard = s.sound && s.sound.startAtMs < end && trackEndMs(s.sound) > at ? s.sound : undefined;
+    const offset = heard ? heard.trimStartMs + at - heard.startAtMs : 0;
+    let from = ((offset % s.videoMs) + s.videoMs) % s.videoMs;
+    while (at < end) {
+      const length = Math.min(s.videoMs - from, end - at);
+      const before = pieces[pieces.length - 1];
+      if (length >= PIECE_MIN_MS || (!before && length === end - at)) {
+        pieces.push({ slide, durationMs: length, fromMs: from });
+        at += length;
+      } else if (before) {
+        // Too short to hold a picture: the piece before it stays a moment longer instead.
+        before.durationMs += length;
+        at += length;
+      }
+      from = 0;
+    }
+  });
+  return pieces;
+}
+
 // ---- Export plan ----------------------------------------------------------
 
 export interface ExportPlanTrack extends TimelineTrack {

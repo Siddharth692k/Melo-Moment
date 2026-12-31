@@ -643,7 +643,7 @@ async function drawFinal(uri: string, width: number, height: number, look: Look,
   folder.create({ intermediates: true, idempotent: true });
   const png = new File(folder, `filtered-${Date.now()}.png`);
   png.create();
-  png.write(bytes);
+  png.writeSync(bytes);
   const rendered = await ImageManipulator.manipulate(png.uri).renderAsync();
   try {
     if (rendered.width !== width || rendered.height !== height) throw new Error('The filtered photo has the wrong size');

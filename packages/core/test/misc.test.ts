@@ -6,6 +6,7 @@ import {
   gainAt,
   meloFileName,
   mixDurationMs,
+  planVideoSlides,
   onThisDay,
   readDateTaken,
   withDateTaken,
@@ -165,5 +166,54 @@ describe('withDateTaken', () => {
     expect(withDateTaken(bare, null)).toBe(bare);
     const dated = withDateTaken(bare, '2024-05-02T18:04:11');
     expect(withDateTaken(dated, '2020-01-01T00:00:00')).toBe(dated);
+  });
+});
+
+describe('slides of a shared video', () => {
+  const total = (p: { durationMs: number }[]) => p.reduce((a, b) => a + b.durationMs, 0);
+  const own = (startAtMs: number, trimStartMs: number, trimEndMs: number): TimelineTrack => ({
+    id: 'v', role: 'voice', trimStartMs, trimEndMs, startAtMs, gain: 1, fadeInMs: 0, fadeOutMs: 0,
+  });
+
+  it('shares the time evenly between photos', () => {
+    expect(planVideoSlides(30_000, [{}, {}, {}])).toEqual([0, 1, 2].map((slide) => ({ slide, durationMs: 10_000 })));
+    expect(planVideoSlides(0, [{}])).toEqual([]);
+    expect(planVideoSlides(1000, [])).toEqual([]);
+  });
+
+  it('plays a video through once and gives the photos the rest', () => {
+    expect(planVideoSlides(30_000, [{}, { videoMs: 15_000 }, {}])).toEqual([
+      { slide: 0, durationMs: 7500 },
+      { slide: 1, durationMs: 15_000, fromMs: 0 },
+      { slide: 2, durationMs: 7500 },
+    ]);
+  });
+
+  it('keeps photos on screen when the sound is short', () => {
+    const p = planVideoSlides(12_000, [{}, { videoMs: 15_000 }]);
+    expect(p).toEqual([{ slide: 0, durationMs: 3000 }, { slide: 1, durationMs: 9000, fromMs: 0 }]);
+  });
+
+  it('repeats videos when there is nothing else to show', () => {
+    const p = planVideoSlides(40_000, [{ videoMs: 15_000 }]);
+    expect(p.map((x) => x.durationMs)).toEqual([15_000, 15_000, 10_000]);
+    expect(p.every((x) => x.fromMs === 0)).toBe(true);
+  });
+
+  it('keeps a video in step with its own sound', () => {
+    expect(planVideoSlides(10_000, [{ videoMs: 10_000, sound: own(0, 2000, 10_000) }])[0]).toEqual({ slide: 0, durationMs: 8000, fromMs: 2000 });
+    // The sound started with the memory, 3 s before its slide comes up.
+    expect(planVideoSlides(15_000, [{}, { videoMs: 15_000, sound: own(0, 0, 15_000) }])[1]).toEqual({ slide: 1, durationMs: 12_000, fromMs: 3000 });
+    // It is over by then: the video starts from the beginning.
+    expect(planVideoSlides(60_000, [{}, { videoMs: 10_000, sound: own(0, 0, 10_000) }])[1]).toEqual({ slide: 1, durationMs: 10_000, fromMs: 0 });
+  });
+
+  it('always fills the whole sound, whatever the lengths', () => {
+    for (const d of [150, 900, 4321, 61_007, 200_050])
+      for (const slides of [[{ videoMs: 50 }], [{ videoMs: 1033 }], [{}, { videoMs: 333 }, {}], [{ videoMs: 15_000, sound: own(100, 0, 15_000) }, { videoMs: 701 }, {}, {}]]) {
+        const p = planVideoSlides(d, slides);
+        expect(total(p)).toBeCloseTo(d, 3);
+        expect(p.every((x) => x.durationMs > 0)).toBe(true);
+      }
   });
 });

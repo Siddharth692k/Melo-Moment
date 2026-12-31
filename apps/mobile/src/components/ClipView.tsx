@@ -17,7 +17,7 @@ interface Props {
   slide?: number;
   /**
    * The memory's sound: the video moves while it plays and stops with it. "alone": it just plays
-   * (while making a memory). null: it stands still (not ready yet, or
+   * (while making a memory, and over a collection's song). null: it stands still (not ready yet, or
    * something is open over it).
    */
   with: MixPlayer | 'alone' | null;

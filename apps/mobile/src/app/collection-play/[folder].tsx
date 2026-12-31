@@ -3,19 +3,20 @@ import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { GestureDetector, useCompetingGestures, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
+import { ClipView } from '@/components/ClipView';
 import { Icon } from '@/components/Icon';
 import { IconButton, Text } from '@/components/ui';
 import { holdFocus, releaseFocus } from '@/lib/audio-focus';
 import { getCollectionSong } from '@/lib/collection-song';
 import { formatMemoryDate } from '@/lib/format';
 import { firstPhotoKey, useFirstPhotos } from '@/lib/first-photo';
-import { extractPhoto, photoIds, versionedSource } from '@/lib/library';
+import { extractClip, extractPhoto, photoIds, versionedSource, type VideoFile } from '@/lib/library';
 import { useLibrary } from '@/lib/library-store';
 import { listFor } from '@/lib/memory-lists';
 import { loadSettings } from '@/lib/settings';
@@ -30,7 +31,7 @@ const FLICK = 600;
  * Play collection: the collection's memories with its own song playing throughout (their own
  * sounds stay silent). Swipe left and right through a memory's photos, up and down between
  * memories; both follow the finger. Left alone, photos move on sideways and the next memory
- * comes up from below. Tap to pause.
+ * comes up from below. A short video plays to its end first. Tap to pause.
  */
 export default function PlayCollection() {
   const { folder, start } = useLocalSearchParams<{ folder: string; start?: string }>();
@@ -55,6 +56,8 @@ export default function PlayCollection() {
   const [paused, setPaused] = useState(false);
   const [holding, setHolding] = useState(false);
   const [photos, setPhotos] = useState<Record<string, string[]>>({});
+  /** Short videos of the memory in view, by photo. Not kept for later: old copies are cleaned up. */
+  const [clips, setClips] = useState<{ id: string; files: Record<number, VideoFile> } | null>(null);
 
   const memory = at(step);
   const firstPhoto = useFirstPhotos([at(step - 1), memory, at(step + 1)]);
@@ -76,6 +79,26 @@ export default function PlayCollection() {
         if (live) setPhotos((p) => ({ ...p, [m.id]: [firstPhoto(m)] }));
       },
     );
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [memoryId]);
+
+  // Its short videos, one at a time (they are big). A photo whose video can't be read stays a photo.
+  useEffect(() => {
+    if (!memoryId) return;
+    const m = memories.find((x) => x.id === memoryId);
+    if (!m?.manifest.clips?.length) return;
+    let live = true;
+    void (async () => {
+      const found: Record<number, VideoFile> = {};
+      for (const { slide } of m.manifest.clips ?? []) {
+        const file = live ? await extractClip(m, slide) : null;
+        if (file) found[slide] = file;
+      }
+      if (live) setClips({ id: m.id, files: found });
+    })();
     return () => {
       live = false;
     };
@@ -197,9 +220,18 @@ export default function PlayCollection() {
 
   // Left alone: the next photo slides in sideways; after the last, the next memory comes up.
   // Waits for the memory's photos: until they're out of the file it seems to have only one.
-  const opened = !!memoryId && !!photos[memoryId];
+  // A photo with a video waits for that too, then stays until the video has played.
+  const hasClips = !!memory?.manifest.clips?.length;
+  const files = clips && clips.id === memoryId ? clips.files : undefined;
+  const opened = !!memoryId && !!photos[memoryId] && (!hasClips || !!files);
+  const clip = files?.[photoAt];
+  const showMs = clip ? Math.max(slideMs, clip.durationMs + SETTLE_MS) : slideMs;
+  // How much of it was seen before a pause, so a video doesn't start its time again.
+  const seen = useRef({ position: '', ms: 0 });
   useEffect(() => {
     if (paused || holding || !opened) return;
+    if (seen.current.position !== position) seen.current = { position, ms: 0 };
+    const since = Date.now();
     const timer = setTimeout(() => {
       if (photoAt < shots.length - 1) {
         dragX.set(withTiming(-W, { duration: 450 }, (done) => done && finishPhoto(1)));
@@ -207,10 +239,13 @@ export default function PlayCollection() {
         // A collection of one memory starts again from its first photo.
         dragY.set(withTiming(-H, { duration: 500 }, (done) => done && finishMemory(1)));
       }
-    }, slideMs);
-    return () => clearTimeout(timer);
+    }, Math.max(1000, showMs - seen.current.ms));
+    return () => {
+      clearTimeout(timer);
+      if (seen.current.position === position) seen.current.ms += Date.now() - since;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paused, holding, opened, step, photoAt, shots.length, count, W, H, slideMs]);
+  }, [paused, holding, opened, step, photoAt, shots.length, count, W, H, showMs]);
 
   const vStyle = useAnimatedStyle(() => ({ transform: [{ translateY: baseY.get() + dragY.get() }] }));
   const hStyle = useAnimatedStyle(() => ({ transform: [{ translateX: baseX.get() + dragX.get() }] }));
@@ -258,7 +293,10 @@ export default function PlayCollection() {
                           cache={k === 0 ? firstPhotoKey(m, pics[k]) : undefined}
                           x={k * W}
                           label={current && k === centre ? name || 'Photo' : undefined}
-                        />
+                        >
+                          {/* Only the one in view moves, once the swipe has settled. */}
+                          {clip && current && k === centre && calm ? <ClipView key={clip.uri} uri={clip.uri} with={paused ? null : 'alone'} /> : null}
+                        </Shot>
                       ) : null,
                     )}
                   </Animated.View>
@@ -310,15 +348,18 @@ export default function PlayCollection() {
   );
 }
 
-function Shot({ uri, cache, x = 0, y = 0, label }: { uri: string; cache?: string; x?: number; y?: number; label?: string }) {
+function Shot({ uri, cache, x = 0, y = 0, label, children }: { uri: string; cache?: string; x?: number; y?: number; label?: string; children?: ReactNode }) {
   return (
-    <Image
-      source={!uri ? null : cache ? versionedSource(uri, cache) : { uri }}
-      style={[StyleSheet.absoluteFill, { transform: [{ translateX: x }, { translateY: y }] }]}
-      contentFit="contain"
-      accessible={!!label}
-      accessibilityLabel={label}
-    />
+    <View style={[StyleSheet.absoluteFill, { transform: [{ translateX: x }, { translateY: y }] }]}>
+      <Image
+        source={!uri ? null : cache ? versionedSource(uri, cache) : { uri }}
+        style={StyleSheet.absoluteFill}
+        contentFit="contain"
+        accessible={!!label}
+        accessibilityLabel={label}
+      />
+      {children}
+    </View>
   );
 }
 

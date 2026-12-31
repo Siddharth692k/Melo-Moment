@@ -1,13 +1,13 @@
 // "Share as video": a memory as an MP4 that plays anywhere (WhatsApp, Instagram, status…).
 //
-// The photos become slides for the length of the sound, and the sound is mixed exactly as
+// The photos and short videos become slides for the length of the sound, and the sound is mixed exactly as
 // the player plays it: each track trimmed and placed at its start, with fades, its own
 // volume and the song dipping under a voice note (the same gainAt() the player uses).
 // The encoding itself is native (Media3 Transformer, VideoExporter.kt).
 
-import { gainAt, mixDurationMs, trackEndMs, type TimelineTrack } from '@melo/core';
+import { gainAt, mixDurationMs, planVideoSlides, trackEndMs, type TimelineTrack } from '@melo/core';
 import { Directory, File, Paths } from 'expo-file-system';
-import { extractPhoto, extractTrack, photoIds, type Memory } from './library';
+import { extractClip, extractPhoto, extractTrack, photoIds, type Memory, type VideoFile } from './library';
 import { shareFileName } from './share';
 import { MeloStore } from '../../modules/melo-store';
 
@@ -41,6 +41,17 @@ export async function makeMemoryVideo(m: Memory, onProgress: (percent: number) =
   if (durationMs <= 0) throw new Error('This memory has no sound to put in a video.');
 
   const photos = await Promise.all(photoIds(m).map((id) => extractPhoto(m, id)));
+  // One at a time: they are big. A slide whose video can't be read is its photo.
+  const clips: (VideoFile | null)[] = [];
+  for (let slide = 0; slide < photos.length; slide++) clips.push(await extractClip(m, slide));
+  const pieces = planVideoSlides(
+    durationMs,
+    clips.map((c, slide) => ({ videoMs: c?.durationMs, sound: tracks[m.manifest.tracks.findIndex((t) => t.ofClip === slide)] })),
+  ).map(({ slide, durationMs: ms, fromMs }) => ({
+    uri: fromMs === undefined ? photos[slide]! : clips[slide]!.uri,
+    durationMs: Math.round(ms),
+    ...(fromMs === undefined ? {} : { fromMs: Math.round(fromMs) }),
+  }));
   const audio = await Promise.all(
     m.manifest.tracks.map(async (t) => ({
       uri: await extractTrack(m, t.id),
@@ -51,7 +62,7 @@ export async function makeMemoryVideo(m: Memory, onProgress: (percent: number) =
     })),
   );
   const out = new File(videoDir(), shareFileName(m).replace(/\.jpg$/i, '.mp4'));
-  const spec = { output: out.uri, maxEdge: 1280, fps: 10, durationMs, photos, tracks: audio };
+  const spec = { output: out.uri, maxEdge: 1280, fps: 10, durationMs, shape: photos[0], pieces, tracks: audio };
 
   const sub = MeloStore.addListener?.('onVideoProgress', (e) => onProgress(Math.max(0, Math.min(100, e.progress))));
   try {
