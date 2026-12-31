@@ -1,27 +1,37 @@
 {
-  "version": "0.10.0",
-  "versionCode": 17,
+  "version": "0.10.1",
+  "versionCode": 19,
   "date": "2026-12-31",
-  "url": "https://github.com/Siddharth692k/Melo-Moment/releases/download/v0.10.0/MeloMoment_31122026_v0.10.0.apk",
-  "size": 39821868,
-  "sha256": "ba3fe654072a36d6870d93e6675a8b885eae77b530eedebaac6a484d0f27bff5",
+  "url": "https://github.com/Siddharth692k/Melo-Moment/releases/download/v0.10.1/MeloMoment_31122026_v0.10.1.apk",
+  "size": 39821876,
+  "sha256": "bba02af571a29f24183038a9508d988ec892e8d6a878e3cae9eea924155a449c",
   "notes": [
-    "A new Glass style: see-through buttons you can turn on in Settings › Appearance",
-    "Dark mode is now true black",
-    "Go back to the version before, in Settings › Updates",
-    "Works on phones with 32-bit Android too"
+    "Clear red Delete buttons and warnings in dark mode",
+    "Clear violet for voice recording in dark mode"
   ],
   "previous": {
-    "version": "0.9.1",
-    "versionCode": 18,
-    "url": "https://github.com/Siddharth692k/Melo-Moment/releases/download/v0.10.0/MeloMoment_back_to_v0.9.1.apk",
-    "size": 28386871,
-    "sha256": "60add5a6fc7fbc946d3803b494391806e719705718b002e00557cdf2e45c3f47",
+    "version": "0.10.0",
+    "versionCode": 20,
+    "url": "https://github.com/Siddharth692k/Melo-Moment/releases/download/v0.10.1/MeloMoment_back_to_v0.10.0.apk",
+    "size": 39919499,
+    "sha256": "13c17c84c2f1ea2270a891c0206fe476f0e6d1517f560cf93b536431c62f45dd",
     "abis": [
-      "arm64-v8a"
+      "arm64-v8a",
+      "armeabi-v7a"
     ]
   },
   "earlier": [
+    {
+      "version": "0.10.0",
+      "versionCode": 17,
+      "date": "2026-12-31",
+      "notes": [
+        "A new Glass style: see-through buttons you can turn on in Settings › Appearance",
+        "Dark mode is now true black",
+        "Go back to the version before, in Settings › Updates",
+        "Works on phones with 32-bit Android too"
+      ]
+    },
     {
       "version": "0.9.1",
       "versionCode": 15,

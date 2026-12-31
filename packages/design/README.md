@@ -15,7 +15,7 @@ The mark's one bit of motion is turning like a record. It plays once on the spla
 |---|---|---|
 | sunsetGold / sunsetOrange / sunsetPink | `#FFC23D` / `#FF7A45` / `#FF3D7F` | Brand gradient, primary actions, music |
 | ember | `#E5531A` | Orange text and icons on white |
-| violet / violetSoft | `#8B5CF6` / `#C9B5FF` | Voice notes (light / dark mode) |
+| violet / violetSoft | `#8B5CF6` / `#C9B5FF` | Voice notes; lock icons in dark mode |
 | white / cloud / line | `#FFFFFF` / `#F6F4F8` / `#E8E4EC` | Light surfaces |
 | ink / inkSoft | `#1B1420` / `#6B6272` | Text |
 | dusk / duskRaised | `#000000` / `#141217` | Dark mode surfaces |

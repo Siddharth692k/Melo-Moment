@@ -33,6 +33,8 @@ for (const mode of ['light', 'dark']) {
     ['voice waveform on surface', c.voice, c.surface, GRAPHIC],
     ['lock icon on surface', c.locked, c.surface, GRAPHIC],
     ['error on surface', c.alert, c.surface, GRAPHIC],
+    ['white label on Delete button', '#FFFFFF', c.alertFill, GRAPHIC],
+    ['error on raised surface', c.alert, c.surfaceRaised, GRAPHIC],
     ['focus ring on background', c.focus, c.background, GRAPHIC],
     ...sunsetGradient.map((stop) => [`button label on gradient ${stop}`, c.onPrimary, stop, TEXT]),
   ];

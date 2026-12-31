@@ -216,7 +216,7 @@ function ToastCard({ toast }: { toast: Toast }) {
         ]}
       >
         {panel.back}
-        <View style={[styles.badge, { backgroundColor: failed ? colors.alert : colors.primary }]}>
+        <View style={[styles.badge, { backgroundColor: failed ? colors.alertFill : colors.primary }]}>
           <Icon name={failed ? 'alert' : 'check'} size={18} color={failed ? '#FFFFFF' : colors.onPrimary} />
         </View>
         <View style={styles.words}>

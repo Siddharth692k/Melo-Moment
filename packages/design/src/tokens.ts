@@ -53,6 +53,8 @@ export const colors = {
     voice: palette.violet,
     locked: palette.ink,
     alert: palette.alert,
+    /** Behind white: the Delete button, a failed message's badge. */
+    alertFill: palette.alert,
     focus: palette.violet,
   },
   dark: {
@@ -66,9 +68,12 @@ export const colors = {
     onPrimary: palette.ink,
     accentText: palette.sunsetGold,
     music: palette.sunsetGold,
-    voice: palette.violetSoft,
+    /** Also a fill (the record button), so not the soft violet, which looks washed out on black. */
+    voice: '#A27CFF',
     locked: palette.violetSoft,
-    alert: '#FF6B70',
+    /** Red words and icons, a little lighter so they read on black. Never a fill: it looks washed out. */
+    alert: '#F2555A',
+    alertFill: '#DA383E',
     focus: palette.violetSoft,
   },
 } as const;

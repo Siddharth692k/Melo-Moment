@@ -113,7 +113,7 @@ export function DialogHost() {
               {actions.map((b) => {
                 const filled = b === main;
                 const danger = b.style === 'destructive';
-                const fill = filled ? (danger ? colors.alert : colors.primary) : 'transparent';
+                const fill = filled ? (danger ? colors.alertFill : colors.primary) : 'transparent';
                 const ink = filled ? (danger ? '#FFFFFF' : colors.onPrimary) : danger ? colors.alert : colors.text;
                 return (
                   <Pressable
