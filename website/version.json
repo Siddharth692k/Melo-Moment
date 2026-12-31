@@ -1,16 +1,26 @@
 {
-  "version": "0.9.0",
-  "versionCode": 14,
+  "version": "0.9.1",
+  "versionCode": 15,
   "date": "2026-12-31",
-  "url": "https://github.com/Siddharth692k/Melo-Moment/releases/download/v0.9.0/MeloMoment_31122026_v0.9.0.apk",
-  "size": 28290944,
-  "sha256": "80d8ca05c1f6668f2cf828b24035c86eb4e087cf2c27c73d3856af294a8a216a",
+  "url": "https://github.com/Siddharth692k/Melo-Moment/releases/download/v0.9.1/MeloMoment_31122026_v0.9.1.apk",
+  "size": 28294936,
+  "sha256": "6ba42b275084edbbf6c2ce1989f44ff6075e3bb6d30def3daf1d2658a2e02401",
   "notes": [
-    "Add short videos to a memory, up to 15 seconds each",
-    "Keep a video's own sound, or let it move to your song",
-    "Big memories save, lock, back up and share more reliably"
+    "Short videos move when you share a memory as a video",
+    "Short videos play in the collection slideshow",
+    "Fixes a collection song that could be lost, and saving of edited photos"
   ],
   "earlier": [
+    {
+      "version": "0.9.0",
+      "versionCode": 14,
+      "date": "2026-12-31",
+      "notes": [
+        "Add short videos to a memory, up to 15 seconds each",
+        "Keep a video's own sound, or let it move to your song",
+        "Big memories save, lock, back up and share more reliably"
+      ]
+    },
     {
       "version": "0.8.3",
       "versionCode": 13,

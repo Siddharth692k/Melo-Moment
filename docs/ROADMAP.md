@@ -2,7 +2,7 @@
 
 > **Deferred by the owner (21 Dec 2026), do later:** W3 (LinkedIn post), P1 (QR sharing between nearby phones), P2 (sync across platforms), L1–L3 (shared collections and links).
 
-Collected from user feedback, 17 December 2026. Latest release: **v0.9.0** (31 Dec 2026).
+Collected from user feedback, 17 December 2026. Latest release: **v0.9.1** (31 Dec 2026).
 
 Legend: **Free** = no running cost. **Paid** = needs a server, storage or accounts.
 
@@ -68,8 +68,8 @@ How it works:
 - **Making it.** `ClipMaker.kt` (Media3 Transformer) cuts, shrinks, turns HDR into normal colours and lowers high frame rates, and saves the sound to a file of its own.
 - **Sound.** The video's sound is an ordinary track (role voice, `ofClip` = the slide), so the song gets quieter under it, and Share as video and older versions play it. When it isn't used it isn't saved.
 - **Playing.** `ClipView` plays only the video in view, silent, while the memory's sound plays, and keeps in step with its own sound.
-- **Share as video.** `planVideoSlides` (core) shares the sound's length: each video plays through once, photos share the rest evenly, and videos repeat only when there are no photos. A video whose own sound is playing stays in step with it. Not in 0.9.0; comes with the next version.
-- **Collection slideshow.** The video in view moves, silent, over the collection's song, and plays to its end before the next one comes. Not in 0.9.0; comes with the next version.
+- **Share as video.** `planVideoSlides` (core) shares the sound's length: each video plays through once, photos share the rest evenly, and videos repeat only when there are no photos. A video whose own sound is playing stays in step with it. Since v0.9.1.
+- **Collection slideshow.** The video in view moves, silent, over the collection's song, and plays to its end before the next one comes. Since v0.9.1.
 - **Editing.** Crop, filters and text turn it into a photo (asks first).
 
 Not yet:
