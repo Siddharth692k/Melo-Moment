@@ -2,7 +2,7 @@
 
 > **Deferred by the owner (21 Dec 2026), do later:** W3 (LinkedIn post), P1 (QR sharing between nearby phones), P2 (sync across platforms), L1–L3 (shared collections and links).
 
-Collected from user feedback, 17 December 2026. Latest release: **v0.8.3** (23 Dec 2026).
+Collected from user feedback, 17 December 2026. Latest release: **v0.9.0** (31 Dec 2026).
 
 Legend: **Free** = no running cost. **Paid** = needs a server, storage or accounts.
 
@@ -35,7 +35,7 @@ Legend: **Free** = no running cost. **Paid** = needs a server, storage or accoun
 | F10 | ✅ Done (20 Dec 2026). Left-hand / right-hand / both-hands layout setting: moves the main buttons (+, play, editor actions) to the chosen side | M |
 | F11 | ✅ Done (21 Dec 2026). Guided creation in 3 steps (Photos → Sound → Details); the whole photo stays in view, same place and size, on every step. Editing a saved memory keeps one screen. Mock-up: `docs/mockups/guided-creation.html` | L |
 | F12 | ✅ Done (21 Dec 2026). A QR code to get the app: on the website (wide screens) and in Settings | S |
-| F13 | Short videos in a memory (up to 15 s), with their own sound on or off. **Built, being tested; see below** | L |
+| F13 | ✅ Done (31 Dec 2026, v0.9.0). Short videos in a memory (up to 15 s), with their own sound on or off; what's left is below | L |
 
 ## Proposed 22 Dec 2026, waiting for approval
 
@@ -102,4 +102,4 @@ How to avoid becoming "another Instagram": keep sharing small, private and invit
 4. F5, F6, F7
 5. F8, F9, F10
 6. F11 ✅, W2 ✅
-7. F13 (short videos), being built
+7. F13 (short videos) ✅

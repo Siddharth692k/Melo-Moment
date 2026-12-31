@@ -41,6 +41,7 @@ Add the song that belongs to a moment, or record a voice, and every time you ope
 - Choose the part of a song on its waveform (any length, or start from 15s, 30s, 60s or the full song), and trim a voice note the same way
 - **Updates inside the app:** a pop-up when there's a new version, and what each version added
 - A QR code in Settings so a friend can get the app
+- **Short videos:** up to 15 seconds each, next to your photos, with their own sound or over your song
 - **Edit your photos:** crop to any shape, rotate and flip; ten filters with brightness, contrast, warmth and more; text in six fonts with text and box colours, and emoji you can move, pinch and turn
 - **Where it happened:** add a place by typing it, picking a suggestion, or using your location. Only the place name is saved, never your position
 - Pick a song from your phone (MP3, M4A, AAC, WAV and more), with your audio in tabs: songs, recordings, WhatsApp, podcasts, ringtones and more, each with search and a preview

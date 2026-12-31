@@ -8,6 +8,7 @@ Key facts:
 - Installed from an APK on GitHub; it is not on Google Play.
 - Each memory is a normal JPEG in Pictures › Melo Moment with its sound inside the same file. Any gallery shows the photo; only Melo Moment plays the sound.
 - Made by Siddharth and published under the MIT licence.
+- A memory can also hold short videos, up to 15 seconds each, with their own sound or over a song.
 
 ## Pages
 

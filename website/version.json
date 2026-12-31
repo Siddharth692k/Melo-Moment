@@ -1,16 +1,26 @@
 {
-  "version": "0.8.3",
-  "versionCode": 13,
-  "date": "2026-12-23",
-  "url": "https://github.com/Siddharth692k/Melo-Moment/releases/download/v0.8.3/MeloMoment_23122026_v0.8.3.apk",
-  "size": 27690381,
-  "sha256": "788b2dfe4309789c307bc4373c788bffd75b3f0bfef325f4cd06a44db1ef438c",
+  "version": "0.9.0",
+  "versionCode": 14,
+  "date": "2026-12-31",
+  "url": "https://github.com/Siddharth692k/Melo-Moment/releases/download/v0.9.0/MeloMoment_31122026_v0.9.0.apk",
+  "size": 28290944,
+  "sha256": "80d8ca05c1f6668f2cf828b24035c86eb4e087cf2c27c73d3856af294a8a216a",
   "notes": [
-    "Opening a shared memory no longer plays two songs at once",
-    "Memories moved into a locked collection while editing are now locked",
-    "Safer backups, app lock and deleting, and many small fixes"
+    "Add short videos to a memory, up to 15 seconds each",
+    "Keep a video's own sound, or let it move to your song",
+    "Big memories save, lock, back up and share more reliably"
   ],
   "earlier": [
+    {
+      "version": "0.8.3",
+      "versionCode": 13,
+      "date": "2026-12-23",
+      "notes": [
+        "Opening a shared memory no longer plays two songs at once",
+        "Memories moved into a locked collection while editing are now locked",
+        "Safer backups, app lock and deleting, and many small fixes"
+      ]
+    },
     {
       "version": "0.8.2",
       "versionCode": 12,
