@@ -10,6 +10,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AnimatedSplash } from '@/components/AnimatedSplash';
 import { DialogHost } from '@/components/Dialog';
+import { GlassApp } from '@/components/Glass';
 import { ToastHost } from '@/components/Toast';
 import { VideoProgressHost } from '@/components/ShareMemory';
 import { UpdateHost } from '@/components/UpdateHost';
@@ -107,6 +108,7 @@ function App() {
       {/* The animated splash's first frame equals the native splash, so hiding it on layout is seamless. */}
       {/* Any touch in the app counts as activity for auto-lock. */}
       <View style={{ flex: 1 }} onLayout={() => SplashScreen.hide()} onTouchStart={noteActivity}>
+        <GlassApp>
         <Stack
           screenOptions={{
             headerShown: false,
@@ -130,6 +132,7 @@ function App() {
           <Stack.Screen name="guide" />
           <Stack.Screen name="privacy" />
         </Stack>
+        </GlassApp>
         <ToastHost />
         <VideoProgressHost />
         <UpdateHost ready={splashDone} />

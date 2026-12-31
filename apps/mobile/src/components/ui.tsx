@@ -3,7 +3,9 @@ import type { ReactNode } from 'react';
 import { StyleSheet, Text as RNText, View, type GestureResponderEvent, type StyleProp, type TextProps, type ViewStyle } from 'react-native';
 import { Pressable } from '@/components/Pressable';
 import { tap } from '@/lib/feedback';
+import { useLook } from '@/lib/look';
 import { useTheme, type Palette } from '@/theme/theme';
+import { Bead } from './Glass';
 import { Icon, type IconName } from './Icon';
 import { Loader, type LoaderKind } from './Loader';
 
@@ -57,6 +59,7 @@ export function PrimaryButton({
   variant?: 'primary' | 'secondary';
 }) {
   const { colors } = useTheme();
+  const glass = useLook() === 'glass';
   const inactive = disabled || busy;
   const fill = variant === 'primary' ? colors.primary : colors.surface;
   const ink = variant === 'primary' ? colors.onPrimary : colors.text;
@@ -67,15 +70,16 @@ export function PrimaryButton({
       accessibilityState={{ disabled: !!inactive, busy: !!busy }}
       disabled={inactive}
       onPress={onPress}
-      style={({ pressed }) => [styles.primaryWrap, { opacity: busy ? 0.8 : disabled ? 0.45 : pressed ? 0.85 : 1 }]}
+      style={({ pressed }) => [styles.primaryWrap, glass && { overflow: 'visible' }, { opacity: busy ? 0.8 : disabled ? 0.45 : pressed ? 0.85 : 1 }]}
     >
       <View
         style={[
           styles.primary,
-          { backgroundColor: fill },
-          variant === 'secondary' && { borderWidth: 1, borderColor: colors.border },
+          !glass && { backgroundColor: fill },
+          !glass && variant === 'secondary' && { borderWidth: 1, borderColor: colors.border },
         ]}
       >
+        <Bead color={fill} />
         {busy ? (
           <Loader kind={loader} color={ink} />
         ) : (
@@ -96,6 +100,7 @@ export function IconButton({
   onPress,
   color,
   background,
+  bead,
   size = 48,
 }: {
   icon: IconName;
@@ -103,6 +108,8 @@ export function IconButton({
   onPress(): void;
   color?: string;
   background?: string;
+  /** A header button: a round piece of glass in the Glass style. */
+  bead?: boolean;
   size?: number;
 }) {
   const { colors } = useTheme();
@@ -117,6 +124,7 @@ export function IconButton({
         { backgroundColor: background ?? 'transparent', opacity: pressed ? 0.6 : 1 },
       ]}
     >
+      {bead && <Bead />}
       <Icon name={icon} size={Math.round(size * 0.5)} color={color ?? colors.text} />
     </Pressable>
   );

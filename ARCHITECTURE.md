@@ -419,7 +419,7 @@ The brand (logo, colours, type, icons, splash) is described in `packages/design/
 | Asset | Light | Dark |
 |---|---|---|
 | App icon (iOS 18+ also has dark and tinted variants) | `app-icon.png` | `app-icon-dark.png`, `app-icon-tinted.png` |
-| Native splash | `splash-icon.png` on `#FF7A45` | `splash-icon-dark.png` on `#1A1420` |
+| Native splash | `splash-icon.png` on `#FF7A45` | `splash-icon-dark.png` on `#000000` |
 | Animated splash | Gradient background, white sun | Dark background, gradient sun |
 | Android adaptive icon | Same in both modes (Android 13+ themed icons use `android-monochrome.png`) | |
 

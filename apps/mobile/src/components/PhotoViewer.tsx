@@ -6,6 +6,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ClipView } from './ClipView';
+import { BehindGlass, GlassButton, useGlass } from './Glass';
 import { IconButton } from './ui';
 import { ZoomableImage } from './ZoomableImage';
 
@@ -34,6 +35,7 @@ export function PhotoViewer(props: Props) {
 
 function ViewerBody({ uris, videos, index, onIndex, onClose }: Props) {
   const insets = useSafeAreaInsets();
+  const glass = useGlass();
   const width = useWindowDimensions().width;
   const [chrome, setChrome] = useState(true);
   // The same strip as a memory's photos in the player: photo k sits at k widths.
@@ -47,6 +49,7 @@ function ViewerBody({ uris, videos, index, onIndex, onClose }: Props) {
   return (
     <>
       <StatusBar style="light" hidden={!chrome} />
+      <BehindGlass glass={glass} color="#000">
       <Animated.View style={[StyleSheet.absoluteFill, strip]}>
         {uris.map((uri, k) => {
           if (Math.abs(k - index) > 1) return null;
@@ -73,9 +76,14 @@ function ViewerBody({ uris, videos, index, onIndex, onClose }: Props) {
           );
         })}
       </Animated.View>
+      </BehindGlass>
       {chrome && (
         <View style={[styles.top, { paddingTop: insets.top + space.sm }]}>
-          <IconButton icon="close" label="Close full screen" onPress={onClose} color="#fff" background="#0006" />
+          {glass ? (
+            <GlassButton glass={glass} kind="media" icon="close" label="Close full screen" onPress={onClose} color="#fff" />
+          ) : (
+            <IconButton icon="close" label="Close full screen" onPress={onClose} color="#fff" background="#0006" />
+          )}
         </View>
       )}
     </>

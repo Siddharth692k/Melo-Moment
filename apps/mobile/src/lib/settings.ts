@@ -6,6 +6,8 @@ export type Appearance = 'system' | 'light' | 'dark';
 
 export interface Settings {
   appearance: Appearance;
+  /** Classic, or see-through glass for the floating buttons and controls. */
+  look: Look;
   /** The "how to keep the song when sharing" tip has been shown. */
   shareTipSeen: boolean;
   /** Open locked memories lock again after this many idle minutes (0 = only when leaving the app). */
@@ -38,6 +40,8 @@ export interface Settings {
 
 export const SLIDE_SECONDS = { min: 2, max: 15 };
 
+export type Look = 'classic' | 'glass';
+
 export type Hand = 'both' | 'right' | 'left';
 
 export type FeedbackLevel = 'off' | 'low' | 'medium' | 'high';
@@ -49,7 +53,7 @@ export type Rotation = 'device' | 'auto' | 'portrait';
 export type AutoLockMinutes = 0 | 1 | 5 | 15;
 export const AUTO_LOCK_CHOICES: AutoLockMinutes[] = [1, 5, 15, 0];
 
-const DEFAULTS: Settings = { appearance: 'system', shareTipSeen: false, autoLockMinutes: 5, tourSeen: false, driveAuto: true, driveWifiOnly: true, biometricUnlock: false, rotation: 'device', vibration: 'low', clickSound: 'off', hand: 'both', galleryMark: true, markOfferSeen: false, updateCheck: true, slideSeconds: 5 };
+const DEFAULTS: Settings = { appearance: 'system', look: 'classic', shareTipSeen: false, autoLockMinutes: 5, tourSeen: false, driveAuto: true, driveWifiOnly: true, biometricUnlock: false, rotation: 'device', vibration: 'low', clickSound: 'off', hand: 'both', galleryMark: true, markOfferSeen: false, updateCheck: true, slideSeconds: 5 };
 
 function settingsFile(): File {
   return new File(privateDir(), 'settings.json');
@@ -63,6 +67,7 @@ export function loadSettings(): Settings {
     const raw = JSON.parse(f.textSync()) as Partial<Settings>;
     return {
       appearance: raw.appearance === 'light' || raw.appearance === 'dark' ? raw.appearance : 'system',
+      look: raw.look === 'glass' ? 'glass' : 'classic',
       shareTipSeen: raw.shareTipSeen === true,
       autoLockMinutes: AUTO_LOCK_CHOICES.includes(raw.autoLockMinutes as AutoLockMinutes)
         ? (raw.autoLockMinutes as AutoLockMinutes)

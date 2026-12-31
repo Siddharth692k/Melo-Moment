@@ -10,11 +10,13 @@ import { GestureDetector, GestureHandlerRootView, usePanGesture, usePinchGesture
 import Animated, { useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { showDialog } from './Dialog';
+import { Bead, DARK_BEAD, GlassWindow } from './Glass';
 import { Icon, type IconName } from './Icon';
 import { Loading } from './Loading';
 import type { PickedPhoto } from './MemoryEditor';
 import { Pressable } from './Pressable';
 import { Text } from './ui';
+import { useLook } from '@/lib/look';
 import { useTheme } from '@/theme/theme';
 import { Slider } from './Slider';
 import { ADJUSTMENTS, FILTERS, PLAIN_LOOK, isPlain, lookMatrix, vignetteAlpha, type AdjustKey, type Look } from '@/lib/photo-filters';
@@ -87,11 +89,13 @@ export function PhotoEditor({ photo, onDone, onClose }: { photo: PickedPhoto | n
       statusBarTranslucent
       navigationBarTranslucent
     >
+      <GlassWindow>
       {/* Modals render outside the app's root view, so they need their own gesture root. */}
       <GestureHandlerRootView style={styles.fill}>
         <StatusBar style="light" />
         {photo && <EditorBody key={photo.uri} photo={photo} onDone={onDone} onClose={onClose} back={back} />}
       </GestureHandlerRootView>
+      </GlassWindow>
     </Modal>
   );
 }
@@ -116,6 +120,7 @@ function EditorBody({
 }) {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
+  const glass = useLook() === 'glass';
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -432,7 +437,8 @@ function EditorBody({
         </View>
       )}
 
-      <View style={styles.tabs}>
+      <View style={[styles.tabs, glass && styles.glassTabs]}>
+        <Bead color={DARK_BEAD} />
         {TABS.map((t) => (
           <Pressable
             key={t.key}
@@ -601,6 +607,7 @@ function Chip({ label, a11y, on, onPress }: { label: string; a11y?: string; on: 
       onPress={onPress}
       style={[styles.chip, { backgroundColor: on ? colors.primary : '#ffffff1f' }]}
     >
+      <Bead color={on ? colors.primary : DARK_BEAD} />
       <Text variant="caption" style={{ color: on ? colors.onPrimary : '#fff' }}>
         {label}
       </Text>
@@ -861,6 +868,7 @@ function BarButton({ label, onPress, strong, disabled }: { label: string; onPres
         { opacity: disabled ? 0.4 : pressed ? 0.7 : 1 },
       ]}
     >
+      <Bead color={strong ? colors.primary : DARK_BEAD} />
       <Text style={{ color: strong ? colors.onPrimary : '#fff', fontWeight: strong ? '700' : '400' }}>{label}</Text>
     </Pressable>
   );
@@ -899,6 +907,7 @@ const styles = StyleSheet.create({
   tools: { flexDirection: 'row', justifyContent: 'center', gap: space.xl, paddingTop: space.md },
   hint: { color: '#ffffffb3', textAlign: 'center', paddingHorizontal: space.xl, paddingVertical: space.md },
   tabs: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#ffffff33' },
+  glassTabs: { marginHorizontal: space.xl, marginBottom: space.sm, borderTopWidth: 0, borderRadius: 999 },
   tab: { flex: 1, alignItems: 'center', gap: 2, paddingVertical: space.sm },
   modeRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg, paddingTop: space.sm },
   resetLink: { marginLeft: 'auto', padding: space.xs },

@@ -6,6 +6,7 @@ import { Pressable } from '@/components/Pressable';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Svg, { Circle, Line, Polyline } from 'react-native-svg';
 import { useTheme } from '@/theme/theme';
+import { Bead } from './Glass';
 import { Icon } from './Icon';
 import { PrimaryButton, Text } from './ui';
 
@@ -156,6 +157,7 @@ function PinPad({ onSubmit, error, disabled, submitLabel = 'OK' }: Props) {
                     { opacity: off && !isBack ? 0.4 : pressed ? 0.6 : 1 },
                   ]}
                 >
+                  {!isBack && <Bead color={isOk && ready ? colors.primary : colors.surface} />}
                   {isBack ? (
                     <Icon name="back" size={26} color={pin.length ? colors.text : colors.textMuted} />
                   ) : isOk ? (

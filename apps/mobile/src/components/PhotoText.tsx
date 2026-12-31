@@ -31,6 +31,7 @@ import {
 import Animated, { useAnimatedStyle, useDerivedValue, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
+import { Bead, DARK_BEAD } from './Glass';
 import { Icon } from './Icon';
 import { longPress, tick } from '@/lib/feedback';
 import { Pressable } from './Pressable';
@@ -472,6 +473,7 @@ export function TextComposer({
           hitSlop={8}
           style={[styles.doneButton, { backgroundColor: colors.primary }]}
         >
+          <Bead color={colors.primary} />
           <Text style={{ color: colors.onPrimary, fontWeight: '700' }}>Done</Text>
         </Pressable>
       </View>
@@ -538,6 +540,7 @@ export function TextComposer({
               onPress={() => setDraft((d) => ({ ...d, font: f.key }))}
               style={[styles.fontChip, { backgroundColor: f.key === draft.font ? '#fff' : '#ffffff26' }]}
             >
+              <Bead color={f.key === draft.font ? '#FFFFFF' : DARK_BEAD} />
               <Text style={{ fontFamily: f.rn, color: f.key === draft.font ? '#000' : '#fff', fontSize: 15 }}>{f.name}</Text>
             </Pressable>
           ))}
@@ -567,6 +570,7 @@ function SmallChip({ label, on, onPress }: { label: string; on: boolean; onPress
       onPress={onPress}
       style={[styles.smallChip, { backgroundColor: on ? '#fff' : '#ffffff26' }]}
     >
+      <Bead color={on ? '#FFFFFF' : DARK_BEAD} />
       <Text variant="caption" style={{ color: on ? '#000' : '#fff' }}>
         {label}
       </Text>

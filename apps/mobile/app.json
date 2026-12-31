@@ -93,7 +93,7 @@
           "image": "./assets/brand/splash-icon.png",
           "imageWidth": 200,
           "dark": {
-            "backgroundColor": "#1A1420",
+            "backgroundColor": "#000000",
             "image": "./assets/brand/splash-icon-dark.png"
           }
         }

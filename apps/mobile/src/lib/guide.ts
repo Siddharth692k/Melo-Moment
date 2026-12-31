@@ -98,7 +98,7 @@ export const GUIDE: GuideStep[] = [
     summary: 'App lock, fingerprint, backup, importing memories, left or right hand buttons and screen rotation, and this guide any time.',
     how: [
       'Import memories: shows the memories and backups found on this phone, also from before reinstalling Melo Moment. Allow it once in Android’s settings, or choose files yourself. Saved another one meanwhile? The list updates when you come back, or tap Scan.',
-      'Appearance: the theme, the small, faint sun on your memories in the gallery, screen rotation, and whether the main buttons suit your left hand, right hand or both.',
+      'Appearance: the theme, the style (Classic, or Glass with see-through buttons), the small, faint sun on your memories in the gallery, screen rotation, and whether the main buttons suit your left hand, right hand or both.',
       'Backup file: one file with everything (memories, locked memories, recordings, favourites, collections). Keep it anywhere; open it with Melo Moment to restore.',
       'Locked memories restored after reinstalling or on a new phone open with their recovery code, so keep those codes.',
       'Security: an app lock (PIN, pattern or password) to open Melo Moment, and fingerprint unlock.',

@@ -15,6 +15,8 @@ import { MemoryTile } from '@/components/MemoryTile';
 import { UnlockSheet } from '@/components/LockSheets';
 import { NameDialog } from '@/components/NameDialog';
 import { SunMark } from '@/components/SunMark';
+import { BehindGlass, GlassButton, useGlass } from '@/components/Glass';
+import { TopFade } from '@/components/Screen';
 import { IconButton, PrimaryButton, Text } from '@/components/ui';
 import { createCollection, type Collection } from '@/lib/collections';
 import { recoverWithDialogs } from '@/lib/recover';
@@ -54,7 +56,8 @@ export default function Home() {
   const insets = useSafeAreaInsets();
   // Toasts sit above the round + button.
   useToastLift(insets.bottom + space.xl + 64);
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
+  const glass = useGlass();
   const hand = useHand();
   const { width } = useWindowDimensions();
   const columns = gridColumns(width);
@@ -79,17 +82,19 @@ export default function Home() {
     }
   }
 
+  const empty = memories && cells.length === 0 && collections.length === 0;
   const header = (
     <View style={[styles.header, { paddingTop: insets.top + space.sm }]}>
       <View style={styles.brand}>
         <SunMark size={30} tight />
         <Text variant="heading">Melo Moment</Text>
       </View>
-      <IconButton icon="settings" label="Settings" onPress={() => openScreen('/settings')} />
+      {/* Glass floats over the list (below), so it can't be part of it. */}
+      {glass && !empty ? <View style={{ height: 48 }} /> : <IconButton icon="settings" label="Settings" onPress={() => openScreen('/settings')} />}
     </View>
   );
 
-  if (memories && cells.length === 0 && collections.length === 0) {
+  if (empty) {
     return (
       <View style={[styles.fill, { backgroundColor: colors.background }]}>
         {header}
@@ -116,6 +121,7 @@ export default function Home() {
 
   return (
     <View style={[styles.fill, { backgroundColor: colors.background }]}>
+      <BehindGlass glass={glass} color={colors.background}>
       <FlatList
         data={cells}
         key={columns}
@@ -156,6 +162,32 @@ export default function Home() {
           )
         }
       />
+      </BehindGlass>
+      {glass && <TopFade />}
+      {glass ? (
+        <>
+          <GlassButton
+            glass={glass}
+            kind={scheme}
+            icon="settings"
+            label="Settings"
+            onPress={() => openScreen('/settings')}
+            color={colors.text}
+            style={{ position: 'absolute', top: insets.top + space.sm, right: SIDE }}
+          />
+          <GlassButton
+            glass={glass}
+            kind={scheme}
+            icon="plus"
+            label="Add a memory"
+            onPress={() => openScreen('/create')}
+            color={colors.text}
+            size={64}
+            iconSize={30}
+            style={[{ position: 'absolute', bottom: insets.bottom + space.xl }, fabSide(hand)]}
+          />
+        </>
+      ) : (
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Add a memory"
@@ -166,6 +198,7 @@ export default function Home() {
           <Icon name="plus" size={30} color={colors.onPrimary} />
         </View>
       </Pressable>
+      )}
       <UnlockSheet
         visible={unlocking !== null}
         lockId={unlocking?.lockId ?? null}

@@ -24,6 +24,8 @@ import { moveMemory, type Memory } from '@/lib/library';
 import { refreshLibrary, stillLocked, useLibrary, type LockedEntry } from '@/lib/library-store';
 import { lockMemory, removeLock } from '@/lib/vault';
 import { gridColumns } from '@/theme/layout';
+import { BehindGlass, GlassButton, useGlass } from '@/components/Glass';
+import { GlassHeader, useGlassHeaderSpace } from '@/components/Screen';
 import { useTheme } from '@/theme/theme';
 import { ArrangeSheet, SortButton } from '@/components/SortControls';
 import { collectionSort, removeCollectionSort, renameCollectionSort, setCollectionSort, sortMemories, type SortKey } from '@/lib/sorting';
@@ -41,7 +43,9 @@ export default function CollectionScreen() {
   const { folder, action } = useLocalSearchParams<{ folder: string; action?: 'rename' | 'delete' }>();
   const memoryMenu = useMemoryMenu();
   const library = useLibrary();
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
+  const glass = useGlass();
+  const glassTop = useGlassHeaderSpace();
   const hand = useHand();
   const insets = useSafeAreaInsets();
   // Toasts sit above the round + button.
@@ -231,14 +235,7 @@ export default function CollectionScreen() {
     );
   }
 
-  return (
-    <View style={[styles.fill, { backgroundColor: colors.background }]}>
-      <View style={[styles.header, { paddingTop: insets.top + space.sm }]}>
-        <IconButton icon="back" label="Back" onPress={() => router.back()} />
-        <Text variant="title" numberOfLines={1} style={{ flex: 1 }}>
-          {collection?.name ?? folder}
-        </Text>
-        {lockId ? (
+  const actions = lockId ? (
           // Asks for the secret itself, so it's offered whether or not the collection is open.
           <IconButton icon="unlock" label="Remove lock" onPress={confirmRemoveLock} />
         ) : (
@@ -258,9 +255,21 @@ export default function CollectionScreen() {
             />
             <IconButton icon="trash" label="Delete collection" onPress={confirmDelete} />
           </>
-        )}
-      </View>
+        );
 
+  return (
+    <View style={[styles.fill, { backgroundColor: colors.background }]}>
+      {!glass && (
+      <View style={[styles.header, { paddingTop: insets.top + space.sm }]}>
+        <IconButton icon="back" label="Back" onPress={() => router.back()} />
+        <Text variant="title" numberOfLines={1} style={{ flex: 1 }}>
+          {collection?.name ?? folder}
+        </Text>
+        {actions}
+      </View>
+      )}
+
+      <BehindGlass glass={glass} color={colors.background}>
       {lockId && !isOpen ? (
         <View style={[styles.fill, styles.center, { padding: space.xxl, gap: space.md }]}>
           <Icon name="lock" size={56} color={colors.accentText} />
@@ -296,7 +305,7 @@ export default function CollectionScreen() {
           numColumns={columns}
           keyExtractor={(c) => c.key}
           columnWrapperStyle={{ gap: GAP, paddingHorizontal: SIDE }}
-          contentContainerStyle={{ gap: space.xl, paddingTop: space.md, paddingBottom: insets.bottom + 120 }}
+          contentContainerStyle={{ gap: space.xl, paddingTop: glass ? glassTop : space.md, paddingBottom: insets.bottom + 120 }}
           ListHeaderComponent={
             <View style={{ gap: space.md }}>
             <View style={{ paddingHorizontal: SIDE }}>
@@ -360,6 +369,12 @@ export default function CollectionScreen() {
           }
         />
       )}
+      </BehindGlass>
+      {glass && (
+        <GlassHeader glass={glass} title={collection?.name ?? folder} onBack={() => router.back()}>
+          {actions}
+        </GlassHeader>
+      )}
 
       <MusicPicker
         visible={pickingSong}
@@ -379,7 +394,20 @@ export default function CollectionScreen() {
         }}
       />
 
-      {cells.length > 0 && (!lockId || isOpen) && (
+      {cells.length > 0 && (!lockId || isOpen) && glass && (
+        <GlassButton
+          glass={glass}
+          kind={scheme}
+          icon="plus"
+          label={`Add a memory to ${folder}`}
+          onPress={() => openScreen({ pathname: '/create', params: { folder } })}
+          color={colors.text}
+          size={64}
+          iconSize={30}
+          style={[{ position: 'absolute', bottom: insets.bottom + space.xl }, fabSide(hand)]}
+        />
+      )}
+      {cells.length > 0 && (!lockId || isOpen) && !glass && (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Add a memory to ${folder}`}

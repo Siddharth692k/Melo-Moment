@@ -1,7 +1,7 @@
 import { motion, radius, space } from '@melo/design';
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Linking, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Pressable } from '@/components/Pressable';
 import Animated, {
@@ -26,6 +26,7 @@ import { Slider } from '@/components/Slider';
 import { SunMark } from '@/components/SunMark';
 import { ClipView } from '@/components/ClipView';
 import { ZoomableImage } from '@/components/ZoomableImage';
+import { BehindGlass, Glass, GlassButton, GlassGroup, useGlass } from '@/components/Glass';
 import { IconButton, PrimaryButton, Text } from '@/components/ui';
 import { formatDuration, formatMemoryDate } from '@/lib/format';
 import { openScreen } from '@/lib/open-screen';
@@ -166,9 +167,11 @@ export default function PlayerScreen() {
     router.setParams({ id: next.id, from: id });
   }
 
+  const glass = useGlass();
   const pages = [prevMemory, memory, nextMemory];
   return (
     <View style={[styles.fill, { backgroundColor: '#000' }]}>
+      <BehindGlass glass={glass} color="#000">
       {memory && (
         <Animated.View style={[StyleSheet.absoluteFill, dragStyle]}>
           {pages.map((m, i) =>
@@ -223,7 +226,8 @@ export default function PlayerScreen() {
           )}
         </Animated.View>
       )}
-      {calm && <Player key={id} id={id} chrome={chrome} setChrome={setChrome} slide={slide} slideUris={slideUris} panelFade={panelFade} landed={landed} onSound={setSound} />}
+      </BehindGlass>
+      {calm && <Player key={id} id={id} glass={glass} chrome={chrome} setChrome={setChrome} slide={slide} slideUris={slideUris} panelFade={panelFade} landed={landed} onSound={setSound} />}
     </View>
   );
 }
@@ -231,6 +235,7 @@ export default function PlayerScreen() {
 /** The controls and sound for one memory, over the photos (made fresh for each memory). */
 function Player({
   id,
+  glass,
   chrome,
   setChrome,
   slide,
@@ -240,6 +245,8 @@ function Player({
   onSound,
 }: {
   id: string;
+  /** The photos' backdrop, in the Glass style. */
+  glass: string | null;
   chrome: boolean;
   setChrome(v: boolean): void;
   slide: number;
@@ -264,6 +271,8 @@ function Player({
   useToastLift(chrome ? panelHeight : 0);
   // On tablets the controls stay a readable width, centred over the photo.
   const side = centredInset(useWindowDimensions().width);
+  // The glass panel floats a little above the bottom edge.
+  const floatGap = Math.max(insets.bottom, space.sm);
   const [sources, setSources] = useState<{
     memoryId: string;
     /** The version (contentKey) these copies belong to. */
@@ -557,6 +566,9 @@ function Player({
     ]);
   }
 
+  // In glass the buttons share one piece, so none has its own disc.
+  const disc = glass ? undefined : '#0006';
+
   return (
     // Fades in as each memory's controls arrive; touches pass through to the photo.
     <Animated.View entering={still ? undefined : FadeIn.duration(140)} style={StyleSheet.absoluteFill} pointerEvents="box-none">
@@ -571,16 +583,20 @@ function Player({
 
       {chrome && (
         <View style={[styles.topBar, { paddingTop: insets.top + space.sm }]}>
-          <IconButton icon="back" label="Back" onPress={() => router.back()} color="#fff" background="#0006" />
+          {glass ? (
+            <GlassButton glass={glass} kind="media" icon="back" label="Back" onPress={() => router.back()} color="#fff" />
+          ) : (
+            <IconButton icon="back" label="Back" onPress={() => router.back()} color="#fff" background="#0006" />
+          )}
           {/* Opened from another app: only Back until it's saved to the library. */}
           {!memory.opened && (
-            <View style={{ flexDirection: 'row', gap: space.sm }}>
+            <TopActions glass={glass}>
               <IconButton
                 icon={favorite ? 'heartFilled' : 'heart'}
                 label={favorite ? 'Remove from favourites' : 'Add to favourites'}
                 onPress={() => toggleFavorite(memory.id)}
                 color={favorite ? c.primary : '#fff'}
-                background="#0006"
+                background={disc}
               />
               {locked ? (
                 <>
@@ -592,11 +608,11 @@ function Player({
                       openScreen({ pathname: '/edit/[id]', params: { id: memory.id } });
                     }}
                     color="#fff"
-                    background="#0006"
+                    background={disc}
                   />
-                  <IconButton icon="folder" label="Move to a collection" onPress={() => setMoving(true)} color="#fff" background="#0006" />
+                  <IconButton icon="folder" label="Move to a collection" onPress={() => setMoving(true)} color="#fff" background={disc} />
                   {ownLock && (
-                    <IconButton icon="unlock" label="Remove lock" onPress={confirmRemoveLock} color="#fff" background="#0006" />
+                    <IconButton icon="unlock" label="Remove lock" onPress={confirmRemoveLock} color="#fff" background={disc} />
                   )}
                 </>
               ) : (
@@ -609,14 +625,14 @@ function Player({
                       openScreen({ pathname: '/edit/[id]', params: { id: memory.id } });
                     }}
                     color="#fff"
-                    background="#0006"
+                    background={disc}
                   />
                   <IconButton
                     icon="folder"
                     label="Move to a collection"
                     onPress={() => setMoving(true)}
                     color="#fff"
-                    background="#0006"
+                    background={disc}
                   />
                   <IconButton
                     icon="lock"
@@ -626,29 +642,28 @@ function Player({
                       setLocking(true);
                     }}
                     color="#fff"
-                    background="#0006"
+                    background={disc}
                   />
                 </>
               )}
-              <IconButton icon="trash" label="Delete memory" onPress={confirmDelete} color="#fff" background="#0006" />
-            </View>
+              <IconButton icon="trash" label="Delete memory" onPress={confirmDelete} color="#fff" background={disc} />
+            </TopActions>
           )}
         </View>
       )}
 
       {chrome && (
         <Animated.View
-          onLayout={(e) => setPanelHeight(e.nativeEvent.layout.height)}
+          onLayout={(e) => setPanelHeight(e.nativeEvent.layout.height + (glass ? floatGap : 0))}
           style={[
             panelFade,
             styles.panel,
-            { left: side, right: side },
-            {
-              backgroundColor: c.background + 'EE',
-              paddingBottom: insets.bottom + space.lg,
-            },
+            glass
+              ? { left: side + space.sm, right: side + space.sm, bottom: floatGap, paddingBottom: space.lg }
+              : { left: side, right: side, backgroundColor: c.background + 'EE', paddingBottom: insets.bottom + space.lg },
           ]}
         >
+          {glass && <Glass backdrop={glass} kind="darkPanel" corner={32} style={StyleSheet.absoluteFill} />}
           {memory.manifest.title ? (
             <Text variant="title" color={c.text} numberOfLines={2}>
               {memory.manifest.title}
@@ -790,6 +805,17 @@ function Player({
   );
 }
 
+/** The buttons at the top right: separate, or on one piece of glass. */
+function TopActions({ glass, children }: { glass: string | null; children: ReactNode }) {
+  if (glass) {
+    return (
+      <GlassGroup glass={glass} kind="media">
+        {children}
+      </GlassGroup>
+    );
+  }
+  return <View style={{ flexDirection: 'row', gap: space.sm }}>{children}</View>;
+}
 
 const styles = StyleSheet.create({
   place: { flexDirection: 'row', alignItems: 'center', gap: 4 },

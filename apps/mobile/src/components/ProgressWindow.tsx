@@ -2,6 +2,7 @@ import { radius, space } from '@melo/design';
 import { Modal, StyleSheet, View } from 'react-native';
 import { useFullHeight } from '@/theme/layout';
 import { useTheme } from '@/theme/theme';
+import { GLASS_DIM, usePanel } from './Glass';
 import { Pressable } from './Pressable';
 import { Text } from './ui';
 
@@ -9,10 +10,12 @@ import { Text } from './ui';
 export function ProgressWindow({ title, percent, waiting, onCancel }: { title: string; percent: number; /** Shown until there's a percentage. */ waiting: string; onCancel(): void }) {
   const { colors } = useTheme();
   const full = useFullHeight();
+  const panel = usePanel(colors.surfaceRaised, 32);
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onCancel}>
-      <View style={[styles.backdrop, full]}>
-        <View style={[styles.card, { backgroundColor: colors.surfaceRaised }]} accessibilityViewIsModal>
+      <View style={[styles.backdrop, full, panel.glass && { backgroundColor: GLASS_DIM }]}>
+        <View style={[styles.card, panel.box]} accessibilityViewIsModal>
+          {panel.back}
           <Text variant="title">{title}</Text>
           <Text muted>{percent > 0 ? `${percent}%` : waiting}</Text>
           <View

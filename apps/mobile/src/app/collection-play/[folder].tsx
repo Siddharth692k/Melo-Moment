@@ -11,6 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 import { ClipView } from '@/components/ClipView';
 import { Icon } from '@/components/Icon';
+import { BehindGlass, Glass, GlassButton, useGlass } from '@/components/Glass';
 import { IconButton, Text } from '@/components/ui';
 import { holdFocus, releaseFocus } from '@/lib/audio-focus';
 import { getCollectionSong } from '@/lib/collection-song';
@@ -37,6 +38,7 @@ export default function PlayCollection() {
   const { folder, start } = useLocalSearchParams<{ folder: string; start?: string }>();
   const library = useLibrary();
   const insets = useSafeAreaInsets();
+  const glass = useGlass();
   const { width: W, height: H } = useWindowDimensions();
   const [song] = useState(() => getCollectionSong(folder));
   const memories = library ? listFor(library, `c:${folder}`) : [];
@@ -275,6 +277,7 @@ export default function PlayCollection() {
         <View style={StyleSheet.absoluteFill} collapsable={false} accessibilityLabel={paused ? 'Paused. Tap to play' : 'Playing. Tap to pause'}>
           {/* Pages and photos are kept by what they show (memory id, photo number), so after a
               move the one coming in becomes the current one: nothing is rebuilt or reloaded. */}
+          <BehindGlass glass={glass} color="#000">
           <Animated.View style={[StyleSheet.absoluteFill, vStyle]}>
             {[step - 1, step, step + 1].map((s) => {
               const m = s === step ? memory : count > 1 || shots.length > 1 ? at(s) : undefined;
@@ -304,14 +307,28 @@ export default function PlayCollection() {
               );
             })}
           </Animated.View>
+          </BehindGlass>
         </View>
       </GestureDetector>
 
       <View style={[styles.top, { paddingTop: insets.top + space.sm }]} pointerEvents="box-none">
-        <IconButton icon="close" label="Close" onPress={() => router.back()} color="#fff" background="#0006" />
-        <Text variant="caption" style={styles.counter}>
-          {mi + 1} / {count}
-        </Text>
+        {glass ? (
+          <>
+            <GlassButton glass={glass} kind="media" icon="close" label="Close" onPress={() => router.back()} color="#fff" />
+            <Glass backdrop={glass} kind="media" style={styles.glassCounter}>
+              <Text variant="caption" style={styles.white}>
+                {mi + 1} / {count}
+              </Text>
+            </Glass>
+          </>
+        ) : (
+          <>
+            <IconButton icon="close" label="Close" onPress={() => router.back()} color="#fff" background="#0006" />
+            <Text variant="caption" style={styles.counter}>
+              {mi + 1} / {count}
+            </Text>
+          </>
+        )}
       </View>
       {shots.length > 1 && (
         <View pointerEvents="none" style={[styles.dots, { top: insets.top + space.sm + 56 }]}>
@@ -323,13 +340,20 @@ export default function PlayCollection() {
 
       {paused && (
         <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.center]}>
-          <View style={styles.pausedBadge}>
-            <Icon name="play" size={34} color="#fff" />
-          </View>
+          {glass ? (
+            <Glass backdrop={glass} kind="media" style={[styles.pausedBadge, { backgroundColor: undefined }]}>
+              <Icon name="play" size={34} color="#fff" />
+            </Glass>
+          ) : (
+            <View style={styles.pausedBadge}>
+              <Icon name="play" size={34} color="#fff" />
+            </View>
+          )}
         </View>
       )}
 
-      <View pointerEvents="none" style={[styles.bottom, { paddingBottom: insets.bottom + space.lg }]}>
+      <View pointerEvents="none" style={[styles.bottom, glass ? [styles.glassBottom, { bottom: Math.max(insets.bottom, space.sm) }] : { paddingBottom: insets.bottom + space.lg }]}>
+        {glass && <Glass backdrop={glass} kind="darkPanel" corner={28} style={StyleSheet.absoluteFill} />}
         {name ? (
           <Text variant="title" style={styles.white} numberOfLines={2}>
             {name}
@@ -372,6 +396,8 @@ const styles = StyleSheet.create({
   dot: { height: 6, borderRadius: 3 },
   pausedBadge: { width: 76, height: 76, borderRadius: 38, backgroundColor: '#0008', alignItems: 'center', justifyContent: 'center' },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: space.lg, paddingTop: space.xl, gap: 2, backgroundColor: '#0000008C' },
+  glassCounter: { height: 36, justifyContent: 'center', paddingHorizontal: space.lg },
+  glassBottom: { left: space.sm, right: space.sm, paddingTop: space.lg, paddingBottom: space.lg, backgroundColor: 'transparent' },
   white: { color: '#fff' },
   muted: { color: '#ffffffb3' },
 });

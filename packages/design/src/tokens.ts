@@ -20,10 +20,10 @@ export const palette = {
   /** Text. */
   ink: '#1B1420',
   inkSoft: '#6B6272',
-  /** Dark surfaces (dark mode). */
-  dusk: '#1A1420',
-  duskRaised: '#2A2131',
-  duskLine: '#3A3042',
+  /** Dark surfaces (dark mode). The page is true black, so an AMOLED screen switches those pixels off. */
+  dusk: '#000000',
+  duskRaised: '#141217',
+  duskLine: '#2B2730',
   /** Errors, wrong PIN. */
   alert: '#E5484D',
 } as const;
@@ -58,7 +58,7 @@ export const colors = {
   dark: {
     background: palette.dusk,
     surface: palette.duskRaised,
-    surfaceRaised: '#352A3E',
+    surfaceRaised: '#1E1B22',
     text: '#FBF8FD',
     textMuted: '#B3A8BC',
     border: palette.duskLine,

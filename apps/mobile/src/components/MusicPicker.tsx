@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, FlatList, Modal, PermissionsAndroid, Platform, RefreshControl, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Pressable } from '@/components/Pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Bead, GlassWindow } from './Glass';
 import { Icon } from './Icon';
 import { Loading } from './Loading';
 import { NewTag, SCAN_WIDTH, ScanButton } from './ScanButton';
@@ -381,10 +382,11 @@ export function MusicPicker({
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={close} statusBarTranslucent>
+      <GlassWindow>
       <View style={[styles.fill, { backgroundColor: colors.background, paddingTop: insets.top }]}>
         <View style={styles.header}>
           <View style={{ width: SCAN_WIDTH }}>
-            <IconButton icon="close" label="Close" onPress={close} />
+            <IconButton bead icon="close" label="Close" onPress={close} />
           </View>
           <Text variant="title">Choose audio</Text>
           {phone.kind === 'ready' && activeKey !== 'free' ? (
@@ -407,6 +409,7 @@ export function MusicPicker({
                   onPress={() => chooseTab(t.key)}
                   style={[styles.tab, chip(on)]}
                 >
+                  <Bead chip color={on ? colors.primary : colors.surface} />
                   {t.key === 'free' && <Icon name="music" size={16} color={on ? colors.onPrimary : colors.accentText} />}
                   <Text variant="label" color={on ? colors.onPrimary : colors.text}>
                     {t.label}
@@ -442,6 +445,7 @@ export function MusicPicker({
           </View>
         </View>
       </View>
+      </GlassWindow>
     </Modal>
   );
 }
@@ -476,6 +480,7 @@ function AudioRow({ title, detail, isNew, playing, onPreview, onUse }: { title: 
         onPress={onPreview}
         style={[styles.previewBtn, { backgroundColor: playing ? colors.primary : colors.surface }]}
       >
+        <Bead color={playing ? colors.primary : colors.surface} />
         <Icon name={playing ? 'pause' : 'play'} size={18} color={playing ? colors.onPrimary : colors.text} />
       </Pressable>
       <Pressable

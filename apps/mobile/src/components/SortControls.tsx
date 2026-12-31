@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { FlatList, Modal, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { showDialog, type DialogButton } from './Dialog';
+import { Bead, GlassWindow } from './Glass';
 import { Icon } from './Icon';
 import { memoryTitle } from './MemoryTile';
 import { Pressable } from './Pressable';
@@ -39,6 +40,7 @@ export function SortButton({ value, onChange, onArrange }: { value: SortKey; onC
       hitSlop={8}
       style={({ pressed }) => [styles.sort, { borderColor: colors.border, opacity: pressed ? 0.7 : 1 }]}
     >
+      <Bead />
       <Text variant="caption" color={colors.text}>
         {current.short}
       </Text>
@@ -53,7 +55,9 @@ export function SortButton({ value, onChange, onArrange }: { value: SortKey; onC
 export function ArrangeSheet({ visible, memories, onCancel, onDone }: { visible: boolean; memories: Memory[]; onCancel(): void; onDone(order: string[]): void }) {
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onCancel}>
+      <GlassWindow>
       {visible && <ArrangeBody memories={memories} onCancel={onCancel} onDone={onDone} />}
+      </GlassWindow>
     </Modal>
   );
 }
@@ -76,7 +80,7 @@ function ArrangeBody({ memories, onCancel, onDone }: { memories: Memory[]; onCan
   return (
     <View style={[styles.fill, { backgroundColor: colors.background, paddingTop: insets.top, paddingBottom: insets.bottom }]}>
       <View style={styles.header}>
-        <IconButton icon="close" label="Cancel" onPress={onCancel} />
+        <IconButton bead icon="close" label="Cancel" onPress={onCancel} />
         <Text variant="title">Arrange</Text>
         <View style={{ width: 48 }} />
       </View>
@@ -117,6 +121,7 @@ function MoveButton({ icon, label, disabled, onPress }: { icon: 'up' | 'down'; l
       hitSlop={4}
       style={({ pressed }) => [styles.move, { borderColor: colors.border, opacity: disabled ? 0.3 : pressed ? 0.6 : 1 }]}
     >
+      <Bead />
       <View style={{ transform: [{ rotate: icon === 'up' ? '-90deg' : '90deg' }] }}>
         <Icon name="chevron" size={20} color={colors.text} />
       </View>

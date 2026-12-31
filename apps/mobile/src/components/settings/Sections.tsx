@@ -19,13 +19,15 @@ import { markedText, markOlder, useMarkProgress } from '@/lib/mark-older';
 import { restoreWithDialogs } from '@/lib/restore-dialogs';
 import { formatBytes } from '@/lib/format';
 import { refreshLibrary, relockAll, useLibrary } from '@/lib/library-store';
-import { AUTO_LOCK_CHOICES, FEEDBACK_LEVELS, loadSettings, saveSettings, type Appearance, type AutoLockMinutes, type FeedbackLevel, type Rotation, type Hand } from '@/lib/settings';
+import { AUTO_LOCK_CHOICES, FEEDBACK_LEVELS, loadSettings, saveSettings, type Appearance, type AutoLockMinutes, type FeedbackLevel, type Rotation, type Hand, type Look } from '@/lib/settings';
 import { prepare, sample, setFeedbackLevels } from '@/lib/feedback';
 import { AppLockConfirmSheet, AppLockSetupSheet } from '@/components/LockSheets';
 import { appLockStatus, removeAppLock, setAppLockEnabled, type AppLockStatus } from '@/lib/app-lock';
 import { biometricsAvailable, confirmWithBiometrics, forgetAllLockKeys } from '@/lib/biometrics';
 import { applyRotation } from '@/lib/rotation';
 import { askPhotoAccess } from '@/lib/recover';
+import { GLASS_BENDS } from '@/components/Glass';
+import { setLook, useLook } from '@/lib/look';
 import { useTheme } from '@/theme/theme';
 
 const OPTIONS: { value: Appearance; label: string; detail: string }[] = [
@@ -79,7 +81,24 @@ function Choice({ label, detail, selected, first, onPress, feedback }: { label: 
   );
 }
 
-/** Settings › Appearance: theme and screen rotation. */
+const LOOKS: { value: Look; label: string; detail: string }[] = [
+  { value: 'classic', label: 'Classic', detail: 'Solid buttons' },
+  { value: 'glass', label: 'Glass', detail: 'See-through buttons, like curved glass' },
+];
+
+/** Settings › Appearance › Style: how the floating buttons and controls look. */
+function LookSection() {
+  const look = useLook();
+  return (
+    <Group title="Style" note={GLASS_BENDS ? undefined : 'On this phone glass is simpler: bending what’s behind it needs Android 13.'}>
+      {LOOKS.map((o, i) => (
+        <Choice key={o.value} first={i === 0} label={o.label} detail={o.detail} selected={look === o.value} onPress={() => setLook(o.value)} />
+      ))}
+    </Group>
+  );
+}
+
+/** Settings › Appearance: theme, style and screen rotation. */
 export function AppearancePage() {
   const { appearance, setAppearance } = useTheme();
   return (
@@ -89,6 +108,7 @@ export function AppearancePage() {
           <Choice key={o.value} first={i === 0} label={o.label} detail={o.detail} selected={appearance === o.value} onPress={() => setAppearance(o.value)} />
         ))}
       </Group>
+      <LookSection />
       <GalleryMarkSection />
       <RotationSection />
       <HandSection />

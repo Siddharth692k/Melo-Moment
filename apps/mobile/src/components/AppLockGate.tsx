@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Modal, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { GlassWindow } from './Glass';
 import { AppLockPrompt } from './LockSheets';
 import { appLockStatus, unlockApp, useAppLocked } from '@/lib/app-lock';
 import { readable } from '@/theme/layout';
@@ -32,6 +33,7 @@ export function AppLockGate() {
   if (!locked) return null;
   return (
     <Modal visible animationType="fade" statusBarTranslucent onRequestClose={() => {}}>
+      <GlassWindow>
       <GestureHandlerRootView style={{ flex: 1 }}>
         <View style={[styles.fill, { backgroundColor: colors.background, paddingTop: insets.top + space.xl, paddingBottom: insets.bottom + space.xl }]}>
           <View style={[styles.fill, readable, { paddingHorizontal: space.xl }]}>
@@ -39,6 +41,7 @@ export function AppLockGate() {
           </View>
         </View>
       </GestureHandlerRootView>
+      </GlassWindow>
     </Modal>
   );
 }

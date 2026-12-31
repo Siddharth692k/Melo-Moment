@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Modal, StyleSheet, TextInput, View } from 'react-native';
 import { Pressable } from '@/components/Pressable';
 import { useTheme } from '@/theme/theme';
+import { Bead, GLASS_DIM, usePanel } from './Glass';
 import { Text } from './ui';
 
 interface Props {
@@ -27,14 +28,16 @@ export function NameDialog(props: Props) {
 
 function NameForm({ title, confirmLabel, initial = '', placeholder, onCancel, onConfirm }: Props) {
   const { colors } = useTheme();
+  const panel = usePanel(colors.surfaceRaised, 32);
   const [name, setName] = useState(initial);
   const valid = name.trim().length > 0;
   const submit = () => valid && onConfirm(name.trim());
 
   return (
-    <KeyboardAvoidingView behavior="padding" style={styles.backdrop}>
+    <KeyboardAvoidingView behavior="padding" style={[styles.backdrop, panel.glass && { backgroundColor: GLASS_DIM }]}>
       <Pressable feedback={false} style={StyleSheet.absoluteFill} onPress={onCancel} accessibilityLabel="Cancel" />
-      <View style={[styles.card, { backgroundColor: colors.surfaceRaised }]} accessibilityViewIsModal>
+      <View style={[styles.card, panel.box]} accessibilityViewIsModal>
+        {panel.back}
         <Text variant="title">{title}</Text>
         <TextInput
           value={name}
@@ -60,6 +63,7 @@ function NameForm({ title, confirmLabel, initial = '', placeholder, onCancel, on
             onPress={submit}
             style={({ pressed }) => [styles.pill, { backgroundColor: colors.primary, opacity: !valid ? 0.4 : pressed ? 0.8 : 1 }]}
           >
+            <Bead color={colors.primary} />
             <Text variant="label" color={colors.onPrimary}>
               {confirmLabel}
             </Text>

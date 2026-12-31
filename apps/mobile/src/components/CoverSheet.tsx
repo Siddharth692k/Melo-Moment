@@ -1,10 +1,10 @@
-import { radius, space } from '@melo/design';
+import { space } from '@melo/design';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { Modal, ScrollView, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { onePicker } from '@/lib/one-picker';
 import { useTheme } from '@/theme/theme';
+import { BottomSheet } from './BottomSheet';
 import { Pressable } from './Pressable';
 import { ChoiceRow, Text } from './ui';
 
@@ -46,7 +46,6 @@ export function CoverSheet({
   onClose(): void;
 }) {
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
   const tile = (uri: string, label: string, on: boolean, onPress: () => void, key: string) => (
     <Pressable
       key={key}
@@ -66,8 +65,7 @@ export function CoverSheet({
   );
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={{ flex: 1, backgroundColor: '#0006' }} onPress={onClose} accessibilityLabel="Close" />
-      <View style={[styles.sheet, { backgroundColor: colors.surface, paddingBottom: insets.bottom + space.lg }]} accessibilityViewIsModal>
+      <BottomSheet onClose={onClose} style={styles.sheet}>
         <View style={{ paddingHorizontal: space.xl, gap: space.xs }}>
           <Text variant="title">Cover</Text>
           <Text variant="caption" muted>
@@ -83,13 +81,13 @@ export function CoverSheet({
         <View style={{ paddingHorizontal: space.xl }}>
           <ChoiceRow icon="photo" title="Choose another picture" detail="Used only as the cover" accent={colors.accentText} onPress={onOther} />
         </View>
-      </View>
+      </BottomSheet>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  sheet: { borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, paddingTop: space.xl, gap: space.lg },
+  sheet: { paddingTop: space.xl, gap: space.lg },
   item: { width: 92, gap: space.xs, alignItems: 'center' },
   frame: { width: 92, height: 92, borderRadius: 16, borderWidth: 3, padding: 2 },
   image: { width: '100%', height: '100%', borderRadius: 11 },

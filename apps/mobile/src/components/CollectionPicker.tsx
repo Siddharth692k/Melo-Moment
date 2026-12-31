@@ -1,12 +1,12 @@
-import { radius, space } from '@melo/design';
+import { space } from '@melo/design';
 import { useState } from 'react';
 import { Modal, ScrollView, StyleSheet, View } from 'react-native';
 import { Pressable } from '@/components/Pressable';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { createCollection } from '@/lib/collections';
 import { refreshLibrary, useLibrary } from '@/lib/library-store';
 import { useFullHeight } from '@/theme/layout';
 import { useTheme } from '@/theme/theme';
+import { BottomSheet } from './BottomSheet';
 import { Icon } from './Icon';
 import { NameDialog } from './NameDialog';
 import { toastFailed } from './Toast';
@@ -25,7 +25,6 @@ interface Props {
 export function CollectionPicker({ visible, title, selected, onClose, onPick }: Props) {
   const { colors } = useTheme();
   const full = useFullHeight();
-  const insets = useSafeAreaInsets();
   const library = useLibrary();
   const [naming, setNaming] = useState(false);
   const collections = library?.collections ?? [];
@@ -67,8 +66,7 @@ export function CollectionPicker({ visible, title, selected, onClose, onPick }: 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <View style={[styles.window, full]}>
-        <Pressable feedback={false} style={styles.backdrop} onPress={onClose} accessibilityLabel="Close" />
-        <View style={[styles.sheet, { backgroundColor: colors.surface, paddingBottom: insets.bottom + space.lg }]} accessibilityViewIsModal>
+        <BottomSheet onClose={onClose} style={styles.sheet}>
           <View style={[styles.handle, { backgroundColor: colors.border }]} />
           <Text variant="title" style={{ paddingHorizontal: space.xl }}>
             {title}
@@ -98,7 +96,7 @@ export function CollectionPicker({ visible, title, selected, onClose, onPick }: 
               </Text>
             </Pressable>
           </ScrollView>
-        </View>
+        </BottomSheet>
       </View>
       <NameDialog
         visible={naming}
@@ -114,8 +112,7 @@ export function CollectionPicker({ visible, title, selected, onClose, onPick }: 
 
 const styles = StyleSheet.create({
   window: { flex: 1 },
-  backdrop: { flex: 1, backgroundColor: '#0006' },
-  sheet: { borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, paddingTop: space.sm, gap: space.md },
+  sheet: { paddingTop: space.sm, gap: space.md },
   handle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, marginBottom: space.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 60, paddingHorizontal: space.md },
 });

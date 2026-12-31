@@ -1,7 +1,8 @@
 import { fonts, radius, space, type as typeScale } from '@melo/design';
 import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Modal, ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BottomSheet } from './BottomSheet';
+import { Bead } from './Glass';
 import { Icon } from './Icon';
 import { Loading } from './Loading';
 import { Pressable } from './Pressable';
@@ -37,7 +38,6 @@ export function LocationSheet({
 
 function SheetBody({ initial, onClose, onSave }: { initial: string; onClose(): void; onSave(name: string): void }) {
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
   const [name, setName] = useState(initial);
   const [finding, setFinding] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -101,8 +101,7 @@ function SheetBody({ initial, onClose, onSave }: { initial: string; onClose(): v
 
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-      <Pressable feedback={false} style={styles.backdrop} onPress={onClose} accessibilityLabel="Close" />
-      <View style={[styles.sheet, { backgroundColor: colors.surface, paddingBottom: insets.bottom + space.lg }]} accessibilityViewIsModal>
+      <BottomSheet onClose={onClose} style={styles.sheet}>
         <View style={[styles.handle, { backgroundColor: colors.border }]} />
         <Text variant="title">Location</Text>
 
@@ -166,6 +165,7 @@ function SheetBody({ initial, onClose, onSave }: { initial: string; onClose(): v
           onPress={() => void locate()}
           style={({ pressed }) => [styles.locate, { borderColor: colors.border, opacity: finding ? 0.6 : pressed ? 0.7 : 1 }]}
         >
+          <Bead color={colors.background} />
           <Icon name="pin" size={20} color={colors.accentText} />
           <Text variant="label" color={colors.accentText}>
             {finding ? 'Finding where you are…' : 'Use my location'}
@@ -188,6 +188,7 @@ function SheetBody({ initial, onClose, onSave }: { initial: string; onClose(): v
                 onPress={() => choose(s)}
                 style={[styles.chip, { backgroundColor: s === name ? colors.primary : colors.background, borderColor: colors.border }]}
               >
+                <Bead chip color={s === name ? colors.primary : colors.background} />
                 <Text variant="caption" color={s === name ? colors.onPrimary : colors.text}>
                   {s}
                 </Text>
@@ -210,14 +211,13 @@ function SheetBody({ initial, onClose, onSave }: { initial: string; onClose(): v
             <PrimaryButton label="Save" icon="check" onPress={() => onSave(name.trim())} disabled={!name.trim() && !initial} />
           </View>
         </View>
-      </View>
+      </BottomSheet>
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: '#0006' },
-  sheet: { borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, paddingTop: space.sm, paddingHorizontal: space.xl, gap: space.md },
+  sheet: { paddingTop: space.sm, paddingHorizontal: space.xl, gap: space.md },
   handle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, marginBottom: space.sm },
   input: { borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: space.lg, paddingVertical: space.md },
   locate: { flexDirection: 'row', alignItems: 'center', gap: space.sm, borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.card, paddingHorizontal: space.lg, minHeight: 52 },

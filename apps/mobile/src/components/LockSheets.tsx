@@ -26,6 +26,7 @@ import {
 } from '@/lib/vault';
 import { readable, useFullHeight } from '@/theme/layout';
 import { useTheme } from '@/theme/theme';
+import { GlassWindow } from './Glass';
 import { Icon } from './Icon';
 import { Loading } from './Loading';
 import { SecretEntry, type SecretValue } from './SecretEntry';
@@ -45,13 +46,14 @@ function Sheet({ visible, onClose, title, children }: { visible: boolean; onClos
   const insets = useSafeAreaInsets();
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose} statusBarTranslucent>
+      <GlassWindow>
       {/* The player behind it has a light status bar, unreadable here. */}
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
       {/* Modals render outside the app's root view, so they need their own gesture root (pattern drawing). */}
       <GestureHandlerRootView style={[{ flex: 1 }, full]}>
         <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: colors.background }}>
           <View style={[styles.header, { paddingTop: insets.top + space.sm }]}>
-            <IconButton icon="close" label="Close" onPress={onClose} />
+            <IconButton bead icon="close" label="Close" onPress={onClose} />
             <Text variant="title">{title}</Text>
             <View style={{ width: 48 }} />
           </View>
@@ -63,6 +65,7 @@ function Sheet({ visible, onClose, title, children }: { visible: boolean; onClos
           </ScrollView>
         </KeyboardAvoidingView>
       </GestureHandlerRootView>
+      </GlassWindow>
     </Modal>
   );
 }

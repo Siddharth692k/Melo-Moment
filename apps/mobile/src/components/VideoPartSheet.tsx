@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { Modal, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Bead, GlassWindow } from './Glass';
 import { Pressable } from './Pressable';
 import { VideoPartPicker } from './ClipPicker';
 import { IconButton, PrimaryButton, Text } from './ui';
@@ -33,10 +34,12 @@ export function VideoPartSheet({
 }) {
   return (
     <Modal visible={source !== null} animationType="slide" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
+      <GlassWindow>
       {/* Modals render outside the app's root view, so they need their own gesture root. */}
       <GestureHandlerRootView style={styles.fill}>
         {source && <Body key={source.uri} source={source} initial={initial} onPick={onPick} onClose={onClose} />}
       </GestureHandlerRootView>
+      </GlassWindow>
     </Modal>
   );
 }
@@ -101,7 +104,7 @@ function Body({ source, initial, onPick, onClose }: { source: VideoSource; initi
     <View style={[styles.fill, { backgroundColor: colors.background, paddingTop: insets.top + space.sm, paddingBottom: insets.bottom + space.md }]}>
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
       <View style={styles.header}>
-        <IconButton icon="close" label="Close without choosing" onPress={onClose} />
+        <IconButton bead icon="close" label="Close without choosing" onPress={onClose} />
         <Text variant="title" accessibilityRole="header">
           Choose the part
         </Text>
@@ -151,6 +154,7 @@ function Nudge({ label, disabled, onPress }: { label: string; disabled: boolean;
       onPress={onPress}
       style={({ pressed }) => [styles.nudge, { backgroundColor: colors.surface, borderColor: colors.border, opacity: disabled ? 0.4 : pressed ? 0.7 : 1 }]}
     >
+      <Bead />
       <Text variant="label">{label}</Text>
     </Pressable>
   );

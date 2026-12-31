@@ -7,7 +7,8 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { Pressable } from '@/components/Pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, type IconName } from '@/components/Icon';
-import { IconButton, Text } from '@/components/ui';
+import { Text } from '@/components/ui';
+import { Screen } from '@/components/Screen';
 import { IS_SUPPORTED } from '@/lib/library';
 import { APP_VERSION, behindText, CAN_UPDATE, useUpdate } from '@/lib/updates';
 import { readable } from '@/theme/layout';
@@ -28,7 +29,7 @@ export default function Settings() {
   const section = (s: 'appearance' | 'sound' | 'slideshow' | 'security' | 'backup' | 'storage' | 'updates') => () => openScreen({ pathname: '/settings/[section]', params: { section: s } });
 
   const main: Row[] = [
-    { icon: 'photo', title: 'Appearance', detail: 'Theme, screen rotation', go: section('appearance') },
+    { icon: 'photo', title: 'Appearance', detail: 'Theme, style, screen rotation', go: section('appearance') },
     { icon: 'sound', title: 'Sound and vibration', detail: 'Vibration and click sounds on taps', go: section('sound') },
     ...(IS_SUPPORTED
       ? ([
@@ -74,13 +75,9 @@ export default function Settings() {
   );
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.background }}>
-      <View style={[styles.header, { paddingTop: insets.top + space.sm }]}>
-        <IconButton icon="back" label="Back" onPress={() => router.back()} />
-        <Text variant="title">Settings</Text>
-        <View style={{ width: 48 }} />
-      </View>
-      <ScrollView contentContainerStyle={[readable, { padding: space.lg, gap: space.xl, paddingBottom: insets.bottom + space.xxl }]}>
+    <Screen title="Settings" onBack={() => router.back()}>
+      {(top) => (
+      <ScrollView contentContainerStyle={[readable, { padding: space.lg, paddingTop: top + space.lg, gap: space.xl, paddingBottom: insets.bottom + space.xxl }]}>
         {list(main)}
         {list(help)}
         {/* Show it to a friend: scanning opens the website, where the download is. */}
@@ -97,12 +94,12 @@ export default function Settings() {
           Melo Moment {APP_VERSION}
         </Text>
       </ScrollView>
-    </View>
+      )}
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.sm, paddingBottom: space.sm },
   group: { borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, minHeight: 68 },
   qr: { alignItems: 'center', gap: space.sm, padding: space.lg, borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth },

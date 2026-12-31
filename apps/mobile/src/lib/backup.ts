@@ -12,6 +12,7 @@ import * as Sharing from 'expo-sharing';
 import { backend } from './backend';
 import { listMemories, readMemory, storeFor } from './library';
 import { askPhotoAccess, findOrphans, recoverOrphans } from './recover';
+import { setLook } from './look';
 import { loadSettings, saveSettings, type Settings } from './settings';
 import { mergeSortingBackup } from './sorting';
 import { mergeCollectionSongsBackup } from './collection-song';
@@ -298,10 +299,11 @@ function mergeSettings(bytes: Uint8Array) {
   } catch {
     return;
   }
-  const keep: (keyof Settings)[] = ['appearance', 'autoLockMinutes', 'rotation', 'driveAuto', 'driveWifiOnly', 'shareTipSeen', 'vibration', 'clickSound', 'galleryMark', 'hand', 'slideSeconds', 'updateCheck'];
+  const keep: (keyof Settings)[] = ['appearance', 'look', 'autoLockMinutes', 'rotation', 'driveAuto', 'driveWifiOnly', 'shareTipSeen', 'vibration', 'clickSound', 'galleryMark', 'hand', 'slideSeconds', 'updateCheck'];
   const next: Settings = { ...loadSettings() };
   for (const k of keep) if (incoming[k] !== undefined) (next as unknown as Record<string, unknown>)[k] = incoming[k];
   saveSettings(next);
+  setLook(loadSettings().look, false);
 }
 
 function writeNew(dir: Directory, name: string, bytes: Uint8Array): boolean {

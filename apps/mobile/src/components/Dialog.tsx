@@ -4,6 +4,7 @@ import { Modal, StyleSheet, View } from 'react-native';
 import { Pressable } from '@/components/Pressable';
 import { useFullHeight } from '@/theme/layout';
 import { useTheme } from '@/theme/theme';
+import { Bead, GLASS_DIM, usePanel } from './Glass';
 import { Text } from './ui';
 
 // The app's own popup, in the app's colours and type, replacing the system Alert.
@@ -52,6 +53,7 @@ export function DialogHost() {
   const req = useSyncExternalStore(subscribe, snapshot, snapshot);
   const { colors } = useTheme();
   const full = useFullHeight();
+  const panel = usePanel(colors.surfaceRaised, CORNER);
   if (!req) return null;
 
   const cancel = req.buttons.find((b) => b.style === 'cancel');
@@ -69,7 +71,7 @@ export function DialogHost() {
 
   return (
     <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={() => back && press(back)}>
-      <View style={[styles.backdrop, full]}>
+      <View style={[styles.backdrop, full, panel.glass && { backgroundColor: GLASS_DIM }]}>
         <Pressable
           feedback={false}
           style={StyleSheet.absoluteFill}
@@ -77,7 +79,8 @@ export function DialogHost() {
           accessibilityLabel={cancel ? cancel.text : undefined}
           accessible={!!cancel}
         />
-        <View style={[styles.card, { backgroundColor: colors.surfaceRaised }]} accessibilityViewIsModal accessibilityRole="alert">
+        <View style={[styles.card, panel.box]} accessibilityViewIsModal accessibilityRole="alert">
+          {panel.back}
           <Text variant="title">{req.title}</Text>
           {req.message ? (
             <Text variant="caption" muted style={styles.message}>
@@ -122,6 +125,7 @@ export function DialogHost() {
                       { backgroundColor: fill, borderColor: filled ? fill : colors.border, opacity: pressed ? 0.8 : 1 },
                     ]}
                   >
+                    {filled && <Bead color={fill} />}
                     <Text variant="label" color={ink}>
                       {b.text}
                     </Text>
@@ -148,6 +152,8 @@ export function DialogHost() {
     </Modal>
   );
 }
+
+const CORNER = 32;
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: '#0000008C', justifyContent: 'center', padding: space.xl },

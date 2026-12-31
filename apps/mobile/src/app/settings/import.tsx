@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, FlatList, RefreshControl, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Bead } from '@/components/Glass';
 import { showDialog } from '@/components/Dialog';
 import { Icon } from '@/components/Icon';
 import { Loading } from '@/components/Loading';
@@ -11,12 +12,14 @@ import { memoryTitle } from '@/components/MemoryTile';
 import { Pressable } from '@/components/Pressable';
 import { NewTag, SCAN_WIDTH, ScanButton } from '@/components/ScanButton';
 import { toastDone, toastFailed, useToastLift } from '@/components/Toast';
-import { IconButton, PrimaryButton, Text } from '@/components/ui';
+import { PrimaryButton, Text } from '@/components/ui';
+import { Screen, usePageTop } from '@/components/Screen';
 import { formatBytes, formatMemoryDate } from '@/lib/format';
 import { useHand } from '@/lib/hand';
 import { importedText, importMemories } from '@/lib/import-memories';
 import { CoverImage } from '@/components/CoverImage';
 import { refreshLibrary } from '@/lib/library-store';
+import { useLook } from '@/lib/look';
 import { onePicker } from '@/lib/one-picker';
 import { CAN_SEARCH_PHONE, hasPhoneAccess, openPhoneAccess, searchPhone, type Found, type FoundBackup, type FoundMemory } from '@/lib/phone-files';
 import { recoverOrphans, recoverWithDialogs } from '@/lib/recover';
@@ -109,6 +112,8 @@ export default function Import() {
   }
 
   const chosen = found?.memories.filter((f) => !off.has(f.memory.id)) ?? [];
+  const top = usePageTop();
+  const glass = useLook() === 'glass';
   const barHeight = insets.bottom + space.md * 2 + 56;
   const showBar = access && !!found && found.memories.length > 0;
   useToastLift(showBar ? barHeight : 0);
@@ -251,7 +256,7 @@ export default function Import() {
         keyExtractor={(f) => f.memory.id}
         extraData={off}
         columnWrapperStyle={{ gap: GAP, paddingHorizontal: SIDE }}
-        contentContainerStyle={{ gap: space.lg, paddingTop: space.sm, paddingBottom: (showBar ? barHeight : insets.bottom) + space.xl }}
+        contentContainerStyle={{ gap: space.lg, paddingTop: top + space.sm, paddingBottom: (showBar ? barHeight : insets.bottom) + space.xl }}
         ListHeaderComponent={
           <View style={{ gap: space.xl, paddingHorizontal: SIDE }}>
             {backups.length > 0 && (
@@ -312,17 +317,12 @@ export default function Import() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.background }}>
-      <View style={[styles.header, { paddingTop: insets.top + space.sm }]}>
-        <View style={{ width: SCAN_WIDTH }}>
-          <IconButton icon="back" label="Back" onPress={() => router.back()} />
-        </View>
-        <Text variant="title">Import memories</Text>
-        {access && found ? <ScanButton scanning={scanning} disabled={!!busy} label="Scan for new memories" onPress={() => void scan()} /> : <View style={{ width: SCAN_WIDTH }} />}
-      </View>
+    <Screen title="Import memories" onBack={() => router.back()} side={SCAN_WIDTH} right={access && found ? <ScanButton scanning={scanning} disabled={!!busy} label="Scan for new memories" onPress={() => void scan()} /> : undefined}>
+      {() => (
+        <>
       <View style={{ flex: 1 }}>{body}</View>
       {showBar && (
-        <View style={[styles.bar, { backgroundColor: colors.background, borderTopColor: colors.border, paddingBottom: insets.bottom + space.md }]}>
+        <View style={[styles.bar, glass ? { borderTopWidth: 0 } : { backgroundColor: colors.background, borderTopColor: colors.border }, { paddingBottom: insets.bottom + space.md }]}>
           <View style={readable}>
             <PrimaryButton
               label={busy ?? (chosen.length ? `Import ${memoriesText(chosen.length)}` : 'Choose memories to import')}
@@ -332,7 +332,9 @@ export default function Import() {
           </View>
         </View>
       )}
-    </View>
+        </>
+      )}
+    </Screen>
   );
 }
 
@@ -415,6 +417,7 @@ function BackupRow({ backup, first, disabled, onRestore }: { backup: FoundBackup
         onPress={onRestore}
         style={({ pressed }) => [styles.restore, { borderColor: colors.border, opacity: disabled ? 0.5 : pressed ? 0.7 : 1 }]}
       >
+        <Bead />
         <Text variant="label" color={colors.accentText}>
           Restore
         </Text>
@@ -424,7 +427,6 @@ function BackupRow({ backup, first, disabled, onRestore }: { backup: FoundBackup
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.sm, paddingBottom: space.sm },
   message: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.lg, paddingHorizontal: space.xl },
   centred: { textAlign: 'center' },
   link: { paddingVertical: space.sm },

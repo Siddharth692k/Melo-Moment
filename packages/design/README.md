@@ -18,7 +18,7 @@ The mark's one bit of motion is turning like a record. It plays once on the spla
 | violet / violetSoft | `#8B5CF6` / `#C9B5FF` | Voice notes (light / dark mode) |
 | white / cloud / line | `#FFFFFF` / `#F6F4F8` / `#E8E4EC` | Light surfaces |
 | ink / inkSoft | `#1B1420` / `#6B6272` | Text |
-| dusk / duskRaised | `#1A1420` / `#2A2131` | Dark mode surfaces |
+| dusk / duskRaised | `#000000` / `#141217` | Dark mode surfaces |
 
 ## Type
 **Onest** in four weights (Regular, Medium, SemiBold, Bold) for everything, including the "Melo Moment" name (SemiBold, tracking −2%). It's clean and geometric, like the mark. Scale ratio ≈ 1.25 from 16 (see `src/tokens.ts`).
@@ -35,7 +35,7 @@ The mark's one bit of motion is turning like a record. It plays once on the spla
 | `splash-icon.png` + background `#FF7A45` | Native splash (Android 12 splash API, expo-splash-screen) |
 | `splash-screen.png` | Full splash: what the animated splash ends on |
 | `app-icon-dark.png`, `app-icon-tinted.png` | iOS 18+ dark and tinted app icons |
-| `splash-icon-dark.png` + background `#1A1420` | Native splash in dark mode |
+| `splash-icon-dark.png` + background `#000000` | Native splash in dark mode |
 | `splash-screen-dark.png` | Full splash in dark mode |
 | `splash-preview.html` | The animated splash (follows the system theme; add `?theme=dark` or `?theme=light` to force one) |
 | `mark.json` | Mark geometry and colours, for drawing it in React Native |
@@ -48,10 +48,10 @@ The name is converted to outlines, so the SVGs display correctly without the fon
 ## How the splash works
 1. **Native splash** (shown by the phone while the app loads): solid `#FF7A45` with the white sun in the centre. Android 12+ only allows an icon here, so the name isn't part of it.
 2. **Animated splash** (first screen the app draws, about 1.5 s): starts on that same frame. The Sunset gradient blooms in, the sun turns like a record and settles with its stripes level, then "Melo Moment" fades in underneath. With *reduce motion* turned on, it shows the final frame without moving.
-3. **In dark mode** the native splash is the gradient sun on `#1A1420`, and the animated splash skips the gradient bloom: the gradient sun turns and settles on the dark background.
+3. **In dark mode** the native splash is the gradient sun on `#000000`, and the animated splash skips the gradient bloom: the gradient sun turns and settles on the dark background.
 
 ## Dark mode
-Every colour has a light and a dark value in `src/tokens.ts`. In dark mode the background is dusk (`#1A1420`) and the sun carries the gradient itself. Labels on the Sunset gradient are always ink (`#1B1420`), because white fails contrast on the gold and orange parts.
+Every colour has a light and a dark value in `src/tokens.ts`. In dark mode the background is true black (`#000000`) and the sun carries the gradient itself. Labels on the Sunset gradient are always ink (`#1B1420`), because white fails contrast on the gold and orange parts.
 
 `npm run contrast -w @melo/design` checks every text, icon and waveform colour pair in both modes against WCAG AA (4.5:1 for text, 3:1 for icons and graphics), and fails if one drops below.
 

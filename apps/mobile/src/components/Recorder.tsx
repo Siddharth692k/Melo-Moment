@@ -18,6 +18,7 @@ import { formatDuration } from '@/lib/format';
 import { addRecording, type Recording } from '@/lib/recordings';
 import { useTheme } from '@/theme/theme';
 import { showDialog } from './Dialog';
+import { Bead, GlassWindow } from './Glass';
 import { Icon } from './Icon';
 import { IconButton, PrimaryButton, Text } from './ui';
 
@@ -47,7 +48,9 @@ export function Recorder(props: Props) {
   const back = useRef<(() => void) | null>(null);
   return (
     <Modal visible={props.visible} animationType="slide" onRequestClose={() => (back.current ? back.current() : props.onClose())} presentationStyle="pageSheet">
+      <GlassWindow>
       {props.visible && <RecorderBody {...props} back={back} />}
+      </GlassWindow>
     </Modal>
   );
 }
@@ -196,7 +199,7 @@ function RecorderBody({ onClose, onDone, back }: Props & { back: RefObject<(() =
   return (
     <View style={[styles.fill, { backgroundColor: colors.background, paddingBottom: insets.bottom + space.xl }]}>
       <View style={[styles.header, { paddingTop: Platform.OS === 'android' ? insets.top + space.sm : space.sm }]}>
-        <IconButton icon="close" label="Close without keeping" onPress={close} />
+        <IconButton bead icon="close" label="Close without keeping" onPress={close} />
         <Text variant="title">Voice note</Text>
         <View style={{ width: 48 }} />
       </View>
@@ -254,6 +257,7 @@ function RecorderBody({ onClose, onDone, back }: Props & { back: RefObject<(() =
                 onPress={togglePreview}
                 style={[styles.listen, { borderColor: colors.border, backgroundColor: colors.surface }]}
               >
+                <Bead />
                 <Icon name={previewStatus.playing ? 'pause' : 'play'} size={22} color={colors.voice} />
                 <Text variant="label">{previewStatus.playing ? 'Pause' : 'Listen back'}</Text>
               </Pressable>

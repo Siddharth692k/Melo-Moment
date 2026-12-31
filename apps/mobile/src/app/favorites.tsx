@@ -5,6 +5,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '@/components/Icon';
 import { useMemoryMenu } from '@/components/MemoryMenu';
 import { MemoryTile } from '@/components/MemoryTile';
+import { BehindGlass, useGlass } from '@/components/Glass';
+import { GlassHeader, useGlassHeaderSpace } from '@/components/Screen';
 import { IconButton, Text } from '@/components/ui';
 import { favoriteMemories, useLibrary } from '@/lib/library-store';
 import { gridColumns } from '@/theme/layout';
@@ -17,6 +19,8 @@ const SIDE = space.lg;
 export default function Favorites() {
   const library = useLibrary();
   const { colors } = useTheme();
+  const glass = useGlass();
+  const glassTop = useGlassHeaderSpace();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const columns = gridColumns(width);
@@ -26,12 +30,15 @@ export default function Favorites() {
 
   return (
     <View style={[styles.fill, { backgroundColor: colors.background }]}>
+      {!glass && (
       <View style={[styles.header, { paddingTop: insets.top + space.sm }]}>
         <IconButton icon="back" label="Back" onPress={() => router.back()} />
         <Text variant="title" style={{ flex: 1 }}>
           Favourites
         </Text>
       </View>
+      )}
+      <BehindGlass glass={glass} color={colors.background}>
       {memories.length === 0 ? (
         <View style={[styles.fill, styles.center]}>
           <Icon name="heart" size={56} color={colors.textMuted} />
@@ -49,10 +56,12 @@ export default function Favorites() {
           numColumns={columns}
           keyExtractor={(m) => m.id}
           columnWrapperStyle={{ gap: GAP, paddingHorizontal: SIDE }}
-          contentContainerStyle={{ gap: space.xl, paddingTop: space.md, paddingBottom: insets.bottom + space.xxl }}
+          contentContainerStyle={{ gap: space.xl, paddingTop: glass ? glassTop : space.md, paddingBottom: insets.bottom + space.xxl }}
           renderItem={({ item }) => <MemoryTile list="fav" memory={item} size={tile} favorite onLongPress={() => memoryMenu.open(item)} />}
         />
       )}
+      </BehindGlass>
+      {glass && <GlassHeader glass={glass} title="Favourites" onBack={() => router.back()} />}
       {memoryMenu.element}
     </View>
   );

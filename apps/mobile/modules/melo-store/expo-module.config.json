@@ -1,6 +1,6 @@
 {
   "platforms": ["android"],
   "android": {
-    "modules": ["expo.modules.melostore.MeloStoreModule"]
+    "modules": ["expo.modules.melostore.MeloStoreModule", "expo.modules.melostore.MeloGlassModule"]
   }
 }

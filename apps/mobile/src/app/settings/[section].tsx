@@ -1,12 +1,12 @@
 import { space } from '@melo/design';
 import { router, useLocalSearchParams } from 'expo-router';
-import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { RefreshControl, ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppearancePage, BackupPage, SecurityPage, SoundPage, StoragePage } from '@/components/settings/Sections';
 import { SlideshowPage } from '@/components/settings/SlideshowPage';
 import { UpdatesPage } from '@/components/settings/UpdatesPage';
 import { SCAN_WIDTH, ScanButton } from '@/components/ScanButton';
-import { IconButton, Text } from '@/components/ui';
+import { Screen } from '@/components/Screen';
 import { refreshUpdates, useRefreshing } from '@/lib/updates';
 import { readable } from '@/theme/layout';
 import { useTheme } from '@/theme/theme';
@@ -31,24 +31,15 @@ export default function SettingsSection() {
   const updates = page === PAGES.updates;
   const refreshing = useRefreshing();
   return (
-    <View style={{ flex: 1, backgroundColor: colors.background }}>
-      <View style={[styles.header, { paddingTop: insets.top + space.sm }]}>
-        <View style={{ width: SCAN_WIDTH }}>
-          <IconButton icon="back" label="Back" onPress={() => router.back()} />
-        </View>
-        <Text variant="title">{page.title}</Text>
-        {updates ? <ScanButton text="Refresh" loader="update" scanning={refreshing} label="Check for updates" onPress={() => void refreshUpdates()} /> : <View style={{ width: SCAN_WIDTH }} />}
-      </View>
+    <Screen title={page.title} onBack={() => router.back()} side={SCAN_WIDTH} right={updates ? <ScanButton text="Refresh" loader="update" scanning={refreshing} label="Check for updates" onPress={() => void refreshUpdates()} /> : undefined}>
+      {(top) => (
       <ScrollView
         refreshControl={updates ? <RefreshControl refreshing={false} onRefresh={() => void refreshUpdates()} colors={[colors.primary]} progressBackgroundColor={colors.surface} /> : undefined}
-        contentContainerStyle={[readable, { padding: space.lg, gap: space.xl, paddingBottom: insets.bottom + space.xxl }]}
+        contentContainerStyle={[readable, { padding: space.lg, paddingTop: top + space.lg, gap: space.xl, paddingBottom: insets.bottom + space.xxl }]}
       >
         <Page />
       </ScrollView>
-    </View>
+      )}
+    </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.sm, paddingBottom: space.sm },
-});

@@ -4,6 +4,7 @@ import { Canvas, Path, Skia } from '@shopify/react-native-skia';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View, type AccessibilityActionEvent } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
+import { Bead } from './Glass';
 import { Pressable } from './Pressable';
 import { Text } from './ui';
 import { tick } from '@/lib/feedback';
@@ -266,6 +267,7 @@ function Chip({ label, on, color, onPress }: { label: string; on: boolean; color
       onPress={onPress}
       style={[styles.chip, { backgroundColor: on ? color : colors.background, borderColor: on ? color : colors.border }]}
     >
+      <Bead color={on ? color : colors.background} />
       <Text variant="caption" color={on ? (scheme === 'dark' ? colors.background : '#FFFFFF') : colors.text}>
         {label}
       </Text>

@@ -2,7 +2,8 @@ import { radius, space } from '@melo/design';
 import { router } from 'expo-router';
 import { Linking, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { IconButton, Text } from '@/components/ui';
+import { Text } from '@/components/ui';
+import { Screen } from '@/components/Screen';
 import { PRIVACY, PRIVACY_UPDATED, PRIVACY_URL } from '@/lib/privacy';
 import { readable } from '@/theme/layout';
 import { useTheme } from '@/theme/theme';
@@ -13,13 +14,9 @@ export default function Privacy() {
   const insets = useSafeAreaInsets();
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.background }}>
-      <View style={[styles.header, { paddingTop: insets.top + space.sm }]}>
-        <IconButton icon="back" label="Back" onPress={() => router.back()} />
-        <Text variant="title">Privacy policy</Text>
-        <View style={{ width: 48 }} />
-      </View>
-      <ScrollView contentContainerStyle={[readable, { padding: space.lg, gap: space.lg, paddingBottom: insets.bottom + space.xxl }]}>
+    <Screen title="Privacy policy" onBack={() => router.back()}>
+      {(top) => (
+      <ScrollView contentContainerStyle={[readable, { padding: space.lg, paddingTop: top + space.lg, gap: space.lg, paddingBottom: insets.bottom + space.xxl }]}>
         <Text variant="caption" muted>
           Last updated {PRIVACY_UPDATED}
         </Text>
@@ -45,11 +42,11 @@ export default function Privacy() {
           Read it on the web
         </Text>
       </ScrollView>
-    </View>
+      )}
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.sm, paddingBottom: space.sm },
   card: { borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth, padding: space.lg, gap: space.sm },
 });

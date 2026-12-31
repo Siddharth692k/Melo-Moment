@@ -9,6 +9,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { success, warning } from '@/lib/feedback';
 import { useHand } from '@/lib/hand';
 import { useTheme } from '@/theme/theme';
+import { usePanel } from './Glass';
 import { Icon } from './Icon';
 import { IconButton, Text } from './ui';
 
@@ -109,6 +110,7 @@ export function ToastHost() {
 function ToastCard({ toast }: { toast: Toast }) {
   const { colors } = useTheme();
   const hand = useHand();
+  const panel = usePanel(colors.surfaceRaised, 28);
   const { width } = useWindowDimensions();
   const [held, setHeld] = useState(false);
   const shown = useSharedValue(0);
@@ -208,10 +210,12 @@ function ToastCard({ toast }: { toast: Toast }) {
         style={[
           styles.card,
           // The cross goes where the thumb is (Settings › Appearance › Buttons for).
-          { flexDirection: hand === 'left' ? 'row-reverse' : 'row', backgroundColor: colors.surfaceRaised, borderColor: colors.border },
+          { flexDirection: hand === 'left' ? 'row-reverse' : 'row', borderColor: colors.border },
+          panel.box,
           moving,
         ]}
       >
+        {panel.back}
         <View style={[styles.badge, { backgroundColor: failed ? colors.alert : colors.primary }]}>
           <Icon name={failed ? 'alert' : 'check'} size={18} color={failed ? '#FFFFFF' : colors.onPrimary} />
         </View>

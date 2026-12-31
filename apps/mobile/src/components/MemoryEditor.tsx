@@ -11,6 +11,8 @@ import { showDialog } from './Dialog';
 import { ClipPicker, VoiceClipPicker } from './ClipPicker';
 import { CoverSheet, pickCoverPicture } from './CoverSheet';
 import { CollectionPicker } from './CollectionPicker';
+import { BottomSheet } from './BottomSheet';
+import { Bead } from './Glass';
 import { Icon } from './Icon';
 import { Loader } from './Loader';
 import { LocationSheet } from './LocationSheet';
@@ -892,6 +894,7 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
         onPress={() => mix.player?.toggle()}
         style={({ pressed }) => [styles.preview, { borderColor: colors.border, backgroundColor: colors.surface, opacity: !mix.state.ready ? 0.5 : pressed ? 0.8 : 1 }]}
       >
+        <Bead />
         <Icon name={mix.state.playing ? 'pause' : 'play'} size={22} color={colors.accentText} />
         <Text variant="label">{mix.state.playing ? 'Pause' : tracks.length > 1 ? 'Play together' : 'Play preview'}</Text>
         <Text variant="caption" muted>
@@ -1005,7 +1008,7 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
     return (
       <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.background }} behavior="padding">
         <View style={[styles.header, { paddingTop: Platform.OS === 'ios' ? space.md : insets.top + space.sm }]}>
-          <IconButton icon={step === 0 ? 'close' : 'back'} label={step === 0 ? 'Close' : 'Back'} onPress={() => (step === 0 ? router.back() : goTo(step - 1))} />
+          <IconButton bead icon={step === 0 ? 'close' : 'back'} label={step === 0 ? 'Close' : 'Back'} onPress={() => (step === 0 ? router.back() : goTo(step - 1))} />
           <Text variant="title" accessibilityRole="header">
             {stepName}
           </Text>
@@ -1076,6 +1079,7 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
                 onPress={() => goTo(step - 1)}
                 style={({ pressed }) => [styles.backButton, { borderColor: colors.border, backgroundColor: colors.surface, opacity: pressed ? 0.7 : 1 }]}
               >
+                <Bead />
                 <Text variant="label">Back</Text>
               </Pressable>
             )}
@@ -1093,7 +1097,7 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.background }} behavior="padding">
       <View style={[styles.header, { paddingTop: Platform.OS === 'ios' ? space.md : insets.top + space.sm }]}>
-        <IconButton icon="close" label="Close" onPress={() => router.back()} />
+        <IconButton bead icon="close" label="Close" onPress={() => router.back()} />
         <Text variant="title">{editing ? 'Edit memory' : 'New memory'}</Text>
         <View style={{ width: 48 }} />
       </View>
@@ -1167,12 +1171,10 @@ function EditorRow({ label, value }: { label: string; value: string }) {
 
 function SavedRecordings({ visible, onClose, onPick }: { visible: boolean; onClose(): void; onPick(r: Recording): void }) {
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
   const recordings = visible ? listRecordings() : [];
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={{ flex: 1, backgroundColor: '#0006' }} onPress={onClose} accessibilityLabel="Close" />
-      <View style={[styles.sheet, { backgroundColor: colors.surface, paddingBottom: insets.bottom + space.lg }]} accessibilityViewIsModal>
+      <BottomSheet onClose={onClose} style={styles.sheet}>
         <Text variant="title" style={{ paddingHorizontal: space.xl }}>
           Saved recordings
         </Text>
@@ -1195,7 +1197,7 @@ function SavedRecordings({ visible, onClose, onPick }: { visible: boolean; onClo
             </Pressable>
           ))}
         </ScrollView>
-      </View>
+      </BottomSheet>
     </Modal>
   );
 }
@@ -1212,6 +1214,7 @@ function PhotoAction({ label, icon, disabled, onPress }: { label: string; icon: 
       onPress={onPress}
       style={({ pressed }) => [styles.photoAction, { backgroundColor: colors.surface, opacity: disabled ? 0.4 : pressed ? 0.7 : 1 }]}
     >
+      <Bead />
       <Icon name={icon} size={16} color={tint} />
       <Text variant="caption" style={{ color: tint }}>
         {label}
@@ -1257,6 +1260,6 @@ const styles = StyleSheet.create({
   },
   oneLine: { minHeight: 0, paddingVertical: space.md },
   input: { minHeight: 88, borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth, padding: space.lg, textAlignVertical: 'top' },
-  sheet: { borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, paddingTop: space.xl, gap: space.md },
+  sheet: { paddingTop: space.xl, gap: space.md },
   sheetRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 60, paddingHorizontal: space.xl },
 });
