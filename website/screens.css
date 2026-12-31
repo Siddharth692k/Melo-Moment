@@ -1,0 +1,13 @@
+/* The app screens in "See it". Each one is exported from the running app (positions, colours,
+   text and icons), in units of the phone's width, so it scales with its frame. */
+.app { container-type: inline-size; position: relative; width: 100%; aspect-ratio: 1080 / 2340; border-radius: 1.75rem; overflow: hidden; background: var(--dusk); color: #1b1420; font: 400 1em/1.3 Onest, system-ui, sans-serif; text-align: left; user-select: none; }
+.app * { box-sizing: border-box; margin: 0; }
+.app div, .app svg, .app img { position: absolute; max-width: none; }
+.app svg { overflow: hidden; }
+/* Android's status bar and gesture bar */
+.app .sb { position: absolute; left: 0; right: 0; top: 0; height: 9.4cqw; color: rgba(0, 0, 0, .62); }
+.app .sb::before { content: "9:41"; position: absolute; left: 8.6cqw; top: 3.1cqw; font-size: 3.4cqw; line-height: 1.3; font-weight: 500; }
+.app .sb::after { content: ""; position: absolute; right: 7cqw; top: 3.4cqw; width: 9.6cqw; height: 3.8cqw; background: currentColor; -webkit-mask: url("img/screens/status.svg") center / contain no-repeat; mask: url("img/screens/status.svg") center / contain no-repeat; }
+.app .gb { position: absolute; left: 36.9cqw; bottom: 2.4cqw; width: 26.2cqw; height: 1cqw; border-radius: 1cqw; background: #1b1420; opacity: .75; }
+.app .w { color: #fff; }
+.app .gb.w { background: #fff; }

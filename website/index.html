@@ -9,7 +9,8 @@
   <link rel="icon" href="img/favicon.png">
   <link rel="apple-touch-icon" href="img/app-icon.png">
   <link rel="preload" href="fonts/Onest_700Bold.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="style.css?v=20261222a">
+  <link rel="stylesheet" href="style.css?v=69702491">
+  <link rel="stylesheet" href="screens.css?v=8540a7ea">
   <meta name="description" content="Add a song or your own voice to a photo, and hear it again every time you open it. Edit photos, add text and places. Free, private and open source, for Android.">
   <link rel="canonical" href="https://melo-moment.pages.dev/">
   <meta name="robots" content="index, follow, max-image-preview:large">
@@ -27,24 +28,6 @@
   <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "MobileApplication", "@id": "https://melo-moment.pages.dev/#app", "name": "Melo Moment", "alternateName": ["MeloMoment", "Melo Moment app"], "operatingSystem": "Android 7.0 or newer", "applicationCategory": "MultimediaApplication", "description": "Add a song or your own voice to a photo, and hear it again every time you open it. Edit photos, add text and places. Free, private and open source, for Android.", "url": "https://melo-moment.pages.dev/", "image": "https://melo-moment.pages.dev/img/og-image.png", "softwareVersion": "0.9.0", "dateModified": "2026-12-31", "datePublished": "2026-12-15", "isAccessibleForFree": true, "featureList": ["Add a song to a photo", "Record a voice note on a photo", "Several photos in one memory", "Short videos in a memory", "Crop, rotate, filters, text and emoji", "Share as a video", "Lock memories with a PIN, pattern, password or fingerprint", "Back up to your own Google Drive or a file", "Works without an account"], "offers": {"@type": "Offer", "price": "0", "priceCurrency": "INR"}, "downloadUrl": "https://github.com/Siddharth692k/Melo-Moment/releases/latest", "releaseNotes": "https://melo-moment.pages.dev/updates", "sameAs": ["https://github.com/Siddharth692k/Melo-Moment"], "author": {"@id": "https://melo-moment.pages.dev/#maker"}, "license": "https://opensource.org/licenses/MIT"}, {"@type": "WebSite", "@id": "https://melo-moment.pages.dev/#site", "name": "Melo Moment", "alternateName": ["MeloMoment", "Melo Moment app"], "url": "https://melo-moment.pages.dev/", "inLanguage": "en", "publisher": {"@id": "https://melo-moment.pages.dev/#maker"}}, {"@type": "Person", "@id": "https://melo-moment.pages.dev/#maker", "name": "Siddharth", "sameAs": ["https://www.instagram.com/siddharth692k/", "https://www.linkedin.com/in/siddharth-s-545799221/", "https://github.com/Siddharth692k"]}, {"@type": "FAQPage", "@id": "https://melo-moment.pages.dev/#faq", "mainEntity": [{"@type": "Question", "name": "How do I add a song to a photo on Android?", "acceptedAnswer": {"@type": "Answer", "text": "Install Melo Moment, tap +, pick one or more photos, then choose a song saved on your phone and the part you want. Save it, and the song plays every time you open that photo in the app."}}, {"@type": "Question", "name": "Can I add my own voice to a photo?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Record a voice note on its own, or on top of a song. The song gets quieter while you speak."}}, {"@type": "Question", "name": "Can I still see the photo in my gallery?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Each memory is a normal JPEG photo in Pictures › Melo Moment, with its sound saved inside the same file. Your gallery shows the photo; only Melo Moment plays the sound."}}, {"@type": "Question", "name": "How long can a video in a memory be?", "acceptedAnswer": {"@type": "Answer", "text": "Up to 15 seconds, and up to 4 videos in one memory. If a video is longer, you choose the part to keep. It plays with its own sound, or over your song."}}, {"@type": "Question", "name": "Which songs can I use?", "acceptedAnswer": {"@type": "Answer", "text": "Any song file saved on your phone, or free music from Jamendo, Freesound and Wikimedia Commons inside the app. Songs from streaming apps can’t be added, because those apps don’t give out the file."}}, {"@type": "Question", "name": "Can I send a memory to someone who doesn’t have the app?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Share it as a video, and it plays anywhere. If they have Melo Moment, send the memory file as a document instead, and the photo keeps its song."}}, {"@type": "Question", "name": "Is Melo Moment really free and private?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. There are no ads, subscriptions, accounts or tracking. Your memories stay on your phone, or in your own Google Drive if you turn on backup. The code is open source under the MIT licence."}}, {"@type": "Question", "name": "Is it safe to install from outside the Play Store?", "acceptedAnswer": {"@type": "Answer", "text": "The app is published on its GitHub page, where anyone can read the code. Every release is signed with the same key and lists a checksum, so you can check that your download is the original file."}}, {"@type": "Question", "name": "Is there a version for iPhone?", "acceptedAnswer": {"@type": "Answer", "text": "Not yet. Melo Moment works on phones and tablets with Android 7 or newer. Versions for iPhone and iPad, Windows and Mac are in the works."}}]}]}</script>
 </head>
 <body>
-  <svg class="sprite" aria-hidden="true">
-    <symbol id="i-crop" viewBox="0 0 24 24"><path d="M7 3v12.5a1.5 1.5 0 0 0 1.5 1.5H21M3 7h12.5A1.5 1.5 0 0 1 17 8.5V21"/></symbol>
-    <symbol id="i-filter" viewBox="0 0 24 24"><circle cx="9" cy="9.5" r="5"/><circle cx="15" cy="9.5" r="5"/><circle cx="12" cy="14.5" r="5"/></symbol>
-    <symbol id="i-text" viewBox="0 0 24 24"><path d="M4 18.5L8.5 6l4.5 12.5M5.6 14h5.8M15.5 11.5h4.5M17.75 9v9.5"/></symbol>
-    <symbol id="i-emoji" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 14a4 4 0 0 0 7 0M9.5 9.75v.5M14.5 9.75v.5"/></symbol>
-    <symbol id="i-rotate" viewBox="0 0 24 24"><rect x="9.5" y="9.5" width="10" height="10" rx="1.5"/><path d="M4.5 13A8 8 0 0 1 12.5 5H15M12.5 2.5L15 5l-2.5 2.5"/></symbol>
-    <symbol id="i-flip" viewBox="0 0 24 24"><path d="M12 3v18M9 6.5L3.5 17.5H9zM15 6.5l5.5 11H15z"/></symbol>
-    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4v4h4"/></symbol>
-    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></symbol>
-    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
-    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
-    <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 17.5V6l10-2v11"/><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="16.5" cy="15" r="2.5"/></symbol>
-    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></symbol>
-    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></symbol>
-    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3M12 14.5v2"/></symbol>
-    <symbol id="i-finger" viewBox="0 0 24 24"><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4M14 13.12c0 2.38 0 6.38-1 8.88M17.29 21.02c.12-.6.43-2.3.5-3.02M2 12a10 10 0 0 1 18-6M2 16h.01M21.8 16c.2-2 .131-5.354 0-6M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2M8.65 22c.21-.66.45-1.32.57-2M9 6.8a6 6 0 0 1 9 5.2v2"/></symbol>
-    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></symbol>
-  </svg>
   <!--
     Release: update the version, size, date and download link in this file (three places marked RELEASE)
     whenever a new APK is published on GitHub. RUNNING.md › "Publishing an APK on GitHub".
@@ -114,164 +97,126 @@
     <section id="see" class="section see" aria-labelledby="see-title">
       <div class="wrap">
         <h2 id="see-title">See it</h2>
-        <p class="intro">A memory playing, and a few of the screens around it. Swipe, or use the arrows, for more.</p>
+        <p class="intro">Every part of the app, screen by screen. Pick a part, then swipe or use the arrows. Open any screen to see it larger.</p>
+        <div class="see-tabs" id="see-tabs" role="tablist" aria-label="Parts of the app">
+          <button type="button" role="tab" id="see-watch" aria-controls="shots" aria-selected="true" data-flow="watch">Watch</button>
+          <button type="button" role="tab" id="see-home" aria-controls="shots" aria-selected="false" tabindex="-1" data-flow="home">Home</button>
+          <button type="button" role="tab" id="see-make" aria-controls="shots" aria-selected="false" tabindex="-1" data-flow="make">Make a memory</button>
+          <button type="button" role="tab" id="see-edit" aria-controls="shots" aria-selected="false" tabindex="-1" data-flow="edit">Edit photos</button>
+          <button type="button" role="tab" id="see-videos" aria-controls="shots" aria-selected="false" tabindex="-1" data-flow="videos">Short videos</button>
+          <button type="button" role="tab" id="see-share" aria-controls="shots" aria-selected="false" tabindex="-1" data-flow="share">Share</button>
+          <button type="button" role="tab" id="see-collections" aria-controls="shots" aria-selected="false" tabindex="-1" data-flow="collections">Collections</button>
+          <button type="button" role="tab" id="see-locks" aria-controls="shots" aria-selected="false" tabindex="-1" data-flow="locks">Locks</button>
+          <button type="button" role="tab" id="see-settings" aria-controls="shots" aria-selected="false" tabindex="-1" data-flow="settings">Settings</button>
+          <button type="button" role="tab" id="see-look" aria-controls="shots" aria-selected="false" tabindex="-1" data-flow="look">Dark mode</button>
+          <button type="button" role="tab" id="see-hand" aria-controls="shots" aria-selected="false" tabindex="-1" data-flow="hand">Button layout</button>
+          <button type="button" role="tab" id="see-first" aria-controls="shots" aria-selected="false" tabindex="-1" data-flow="first">First time</button>
+        </div>
       </div>
-      <div class="shots" id="shots" role="list" tabindex="0" aria-label="Screens from the app">
-        <figure class="shot" role="listitem">
-          <div class="phone">
-            <!-- A demo memory, recreated in HTML: an illustration, a made-up story and song. -->
-            <div class="demo" aria-label="A memory playing: a sunset over the sea, with its song">
-              <img class="demo-photo" src="img/screens/demo-sunset.svg" alt="">
-              <div class="demo-panel">
-                <p class="demo-caption">Last sunset of the trip</p>
-                <p class="demo-place"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg> Baga Beach, Goa</p>
-                <p class="demo-date">12 Dec 2026, Goa 2026</p>
-                <div class="demo-row">
-                  <span class="demo-play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 6h4v12H7zM13 6h4v12h-4z" fill="currentColor"/></svg></span>
-                  <div class="demo-track">
-                    <p><img src="img/logo-mark.svg" alt=""> Golden hour</p>
-                    <span class="seek"><span></span></span>
-                    <p class="time">0:41 / 1:30</p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-          <figcaption>A memory plays its song, with your voice on top.</figcaption>
-        </figure>
-        <figure class="shot" role="listitem">
-          <div class="phone"><div class="scr lt" role="img" aria-label="New memory: the song Golden hour, with 15s, 30s, 60s and Full song, and the song's waveform with a highlighted 30-second window from 0:30 to 1:00">
-            <div aria-hidden="true" class="lt-in">
-              <div class="lt-head"><svg><use href="#i-close"/></svg><b>New memory</b><i></i></div>
-              <div class="pk-photo"><img src="img/screens/demo-sunset.svg" alt=""></div>
-              <div class="pk-card pk-song"><span class="pk-ico"><svg><use href="#i-music"/></svg></span><span class="fm-t"><b>Golden hour</b><small>3:36 · tap to change</small></span></div>
-              <div class="pk-card">
-                <div class="pk-row"><b>Part to play</b><small>0:30 – 1:00 · 0:30</small></div>
-                <div class="pk-chips"><span>15s</span><span class="on">30s</span><span>60s</span><span>Full song</span></div>
-                <div class="pk-wave"><i style="height:22%"></i><i style="height:65%"></i><i style="height:83%"></i><i style="height:68%"></i><i style="height:36%"></i><i style="height:32%"></i><i style="height:33%"></i><i style="height:24%"></i><i style="height:33%"></i><i style="height:22%"></i><i style="height:52%"></i><i style="height:78%"></i><i style="height:77%"></i><i style="height:44%"></i><i style="height:47%"></i><i style="height:80%"></i><i style="height:80%"></i><i style="height:53%"></i><i style="height:23%"></i><i style="height:37%"></i><i style="height:29%"></i><i style="height:28%"></i><i style="height:29%"></i><i style="height:36%"></i><i style="height:66%"></i><i style="height:80%"></i><i style="height:62%"></i><i style="height:25%"></i><i style="height:69%"></i><i style="height:86%"></i><i style="height:69%"></i><i style="height:35%"></i><i style="height:35%"></i><i style="height:38%"></i><i style="height:24%"></i><i style="height:30%"></i><i style="height:23%"></i><i style="height:51%"></i><i style="height:75%"></i><i style="height:74%"></i><i style="height:40%"></i><i style="height:50%"></i><i style="height:83%"></i><i style="height:82%"></i><i style="height:53%"></i><i style="height:25%"></i><span class="pk-window"></span></div>
-                <small class="pk-time">0:30 – 1:00 · slide the song to choose the part</small>
-                <div class="pk-row"><b>Song volume</b><small>100%</small></div>
-                <div class="pk-slider"><i></i></div>
-              </div>
-              <div class="pk-card pk-song"><span class="pk-ico pk-voice"><svg><use href="#i-mic"/></svg></span><span class="fm-t"><b>Add a voice note</b><small>Record your voice, or use a saved recording</small></span></div>
-            </div></div></div>
-          <figcaption>Choose the part of the song on its waveform.</figcaption>
-        </figure>
-        <figure class="shot" role="listitem">
-          <div class="phone"><div class="scr cp" role="img" aria-label="Play collection: swiping up from a memory under the collection's song, memory 3 of 12, with the next memory coming up from below">
-            <div aria-hidden="true" class="cp-in">
-              <img class="cp-photo" src="img/screens/demo-sunset.svg" alt="">
-              <img class="cp-next" src="img/screens/demo-sunset.svg" alt="">
-              <div class="cp-top"><span class="cp-btn"><svg><use href="#i-close"/></svg></span><span class="cp-count">3 / 12</span></div>
-              <div class="cp-dots"><i class="on"></i><i></i><i></i></div>
-              <div class="cp-info"><b>Last day at the beach</b><small>12 Dec 2026 · Baga Beach, Goa</small><small>♪ Golden hour · the collection's song</small></div>
-            </div></div></div>
-          <figcaption>One song for a whole collection. Swipe through it, or let it play.</figcaption>
-        </figure>
-        <figure class="shot" role="listitem">
-          <div class="phone"><div class="scr lt" role="img" aria-label="All memories with titled memories, and the Sort memories menu: newest first, oldest first, recently added, recently edited, by title">
-            <div aria-hidden="true" class="lt-in">
-              <div class="lt-head so-head"><b>Melo Moment</b></div>
-              <div class="so-title"><b>All memories</b><span>Newest first ›</span></div>
-              <div class="so-grid">
-                <span><img src="img/screens/demo-sunset.svg" alt="">Goa sunset</span><span><img src="img/screens/demo-sunset.svg" alt="" class="f-cool">First rain</span>
-                <span><img src="img/screens/demo-sunset.svg" alt="" class="f-warm">Amma’s birthday</span><span><img src="img/screens/demo-sunset.svg" alt="" class="f-fade">Road trip</span>
-              </div>
-              <div class="lt-dim"></div>
-              <div class="so-menu"><b>Sort memories</b><span class="on">✓ Newest first (date taken)</span><span>Oldest first (date taken)</span><span>Recently added</span><span>Recently edited</span><span>By title (A to Z)</span><span class="cancel">Cancel</span></div>
-            </div></div></div>
-          <figcaption>Give your memories a title, sort them, or arrange them by hand.</figcaption>
-        </figure>
-        <figure class="shot" role="listitem">
-          <div class="phone"><div class="scr ed" role="img" aria-label="Edit photo, Filters tab: the sunset photo with the Vivid filter, a strength slider and filter previews">
-            <div aria-hidden="true" class="ed-in"><div class="ed-top"><span>Cancel</span><b>Edit photo</b><span class="pill">Done</span></div>
-              <div class="ed-stage"><div class="ed-photo"><img src="img/screens/demo-sunset.svg" alt="" class="f-vivid"></div></div>
-              <div class="ed-panel">
-                <div class="ed-modes"><span class="chip on">Filters</span><span class="chip">Adjust</span><svg class="ed-reset"><use href="#i-reset"/></svg></div>
-                <div class="ed-slider"><i></i></div>
-                <div class="ed-thumbs">
-                  <span><img src="img/screens/demo-sunset.svg" alt="">Original</span><span><img src="img/screens/demo-sunset.svg" alt="" class="f-warm">Warm</span><span><img src="img/screens/demo-sunset.svg" alt="" class="f-cool">Cool</span><span class="on"><img src="img/screens/demo-sunset.svg" alt="" class="f-vivid">Vivid</span><span><img src="img/screens/demo-sunset.svg" alt="" class="f-fade">Fade</span>
-                </div>
-              </div><div class="ed-tabs"><span><svg><use href="#i-crop"/></svg>Crop</span><span class="on"><svg><use href="#i-filter"/></svg>Filters</span><span><svg><use href="#i-text"/></svg>Text</span></div>
-            </div></div></div>
-          <figcaption>Ten filters, with fine adjustments.</figcaption>
-        </figure>
-        <figure class="shot" role="listitem">
-          <div class="phone"><div class="scr ed" role="img" aria-label="Edit photo, Text tab: the words Classic sunset on a white box, and a heart-eyes emoji on the sunset photo">
-            <div aria-hidden="true" class="ed-in"><div class="ed-top"><span>Cancel</span><b>Edit photo</b><span class="pill">Done</span></div>
-              <div class="ed-stage"><div class="ed-photo"><img src="img/screens/demo-sunset.svg" alt="" class="f-vivid"><span class="ed-label">Classic sunset</span><span class="ed-emoji">😍</span></div></div>
-              <div class="ed-panel">
-                <div class="ed-tools"><span><svg><use href="#i-text"/></svg>Add text</span><span><svg><use href="#i-emoji"/></svg>Emoji</span></div>
-                <p class="ed-hint">Drag to move, pinch to resize, twist to turn. Tap text to change it.</p>
-              </div><div class="ed-tabs"><span><svg><use href="#i-crop"/></svg>Crop</span><span><svg><use href="#i-filter"/></svg>Filters</span><span class="on"><svg><use href="#i-text"/></svg>Text</span></div>
-            </div></div></div>
-          <figcaption>Words and emoji, placed where you want them.</figcaption>
-        </figure>
-        <figure class="shot" role="listitem">
-          <div class="phone"><div class="scr lt" role="img" aria-label="Location: Marina beach typed in, the suggestion Marina Beach, Chennai, and Use my location">
-            <div aria-hidden="true" class="lt-in">
-              <div class="lt-head"><svg><use href="#i-close"/></svg><b>New memory</b><i></i></div>
-              <div class="lt-ghost"><span></span><span></span><span></span></div>
-              <div class="lt-dim"></div>
-              <div class="lt-sheet">
-                <i class="lt-handle"></i>
-                <b class="lt-title">Location</b>
-                <div class="lt-field">Marina beach</div>
-                <div class="lt-match"><svg><use href="#i-pin"/></svg><span><b>Marina Beach, Chennai</b><small>Tamil Nadu, India</small></span></div>
-                <div class="lt-locate"><svg><use href="#i-pin"/></svg>Use my location</div>
-                <p class="lt-note">Only the place name is saved with the memory, never your exact position.</p>
-                <div class="lt-save"><svg><use href="#i-check"/></svg>Save</div>
-              </div>
-            </div></div></div>
-          <figcaption>Add where it happened. Only the name is saved.</figcaption>
-        </figure>
-        <figure class="shot" role="listitem">
-          <div class="phone"><div class="scr ed" role="img" aria-label="Edit photo, Crop tab: a crop frame over the sunset photo, with rotate, flip and crop shapes">
-            <div aria-hidden="true" class="ed-in"><div class="ed-top"><span>Cancel</span><b>Edit photo</b><span class="pill">Done</span></div>
-              <div class="ed-stage"><div class="ed-photo"><img src="img/screens/demo-sunset.svg" alt=""><span class="ed-frame"><i class="g1"></i><i class="g2"></i><i class="g3"></i><i class="g4"></i><b class="c tl"></b><b class="c tr"></b><b class="c bl"></b><b class="c br"></b></span></div></div>
-              <div class="ed-panel">
-                <div class="ed-tools"><span><svg><use href="#i-rotate"/></svg>Rotate</span><span><svg><use href="#i-flip"/></svg>Flip</span><span><svg><use href="#i-reset"/></svg>Reset</span></div>
-                <div class="ed-chips"><span class="chip on">Free</span><span class="chip">Original</span><span class="chip">Square</span><span class="chip">4:5</span><span class="chip">3:4</span></div>
-              </div><div class="ed-tabs"><span class="on"><svg><use href="#i-crop"/></svg>Crop</span><span><svg><use href="#i-filter"/></svg>Filters</span><span><svg><use href="#i-text"/></svg>Text</span></div>
-            </div></div></div>
-          <figcaption>Crop to any shape, rotate and flip.</figcaption>
-        </figure>
-        <figure class="shot" role="listitem">
-          <div class="phone"><div class="scr lt" role="img" aria-label="Choose audio, Free music tab: songs for Happy, each with its length, artist, licence and library">
-            <div aria-hidden="true" class="lt-in">
-              <div class="lt-head"><svg><use href="#i-close"/></svg><b>Choose audio</b><i></i></div>
-              <div class="fm-tabs"><span>Songs <small>115</small></span><span class="on"><svg><use href="#i-music"/></svg>Free music</span><span>WhatsApp <small>12</small></span></div>
-              <div class="fm-search"><svg><use href="#i-music"/></svg>Happy<svg class="x"><use href="#i-close"/></svg></div>
-              <ul class="fm-list"><li><span class="fm-play"><svg><use href="#i-play"/></svg></span><span class="fm-t"><b>Sunny Morning</b><small>2:20, by Lumen Trio, CC BY-SA 3.0, Jamendo</small></span><em>Use</em></li><li><span class="fm-play"><svg><use href="#i-play"/></svg></span><span class="fm-t"><b>Music Box Waltz</b><small>0:24, by Tin Robin, CC BY 4.0, Freesound</small></span><em>Use</em></li><li><span class="fm-play"><svg><use href="#i-play"/></svg></span><span class="fm-t"><b>Bright Steps</b><small>0:26, by Coral Lane, CC BY 4.0, Freesound</small></span><em>Use</em></li><li><span class="fm-play"><svg><use href="#i-play"/></svg></span><span class="fm-t"><b>Little Joy</b><small>3:35, by Quiet Harbour, CC BY-SA 3.0, Jamendo</small></span><em>Use</em></li><li><span class="fm-play"><svg><use href="#i-play"/></svg></span><span class="fm-t"><b>Birthday Bells</b><small>0:15, by Mira K., CC0, Freesound</small></span><em>Use</em></li><li><span class="fm-play"><svg><use href="#i-play"/></svg></span><span class="fm-t"><b>Happy Birds</b><small>1:14, by fieldnotes, CC0, Freesound</small></span><em>Use</em></li><li><span class="fm-play"><svg><use href="#i-play"/></svg></span><span class="fm-t"><b>Garden Party</b><small>1:52, by Sol &amp; Pine, CC BY 4.0, Jamendo</small></span><em>Use</em></li><li><span class="fm-play"><svg><use href="#i-play"/></svg></span><span class="fm-t"><b>Tiny Parade</b><small>0:38, by brightbell, CC0, Freesound</small></span><em>Use</em></li><li><span class="fm-play"><svg><use href="#i-play"/></svg></span><span class="fm-t"><b>Golden Afternoon</b><small>2:47, by Hollow Oak, CC BY-SA 3.0, Jamendo</small></span><em>Use</em></li></ul>
-              <div class="fm-browse"><svg><use href="#i-folder"/></svg>Browse files instead</div>
-            </div></div></div>
-          <figcaption>Free music you’re allowed to use, credited to the artist.</figcaption>
-        </figure>
-        <figure class="shot" role="listitem">
-          <div class="phone"><div class="scr lt" role="img" aria-label="Locked memory: enter your PIN, with a keypad and fingerprint unlock">
-            <div aria-hidden="true" class="lt-in lk">
-              <div class="lk-icon"><svg><use href="#i-lock"/></svg></div>
-              <b class="lk-title">Locked memory</b>
-              <small class="lk-sub">Enter your PIN</small>
-              <div class="lk-dots"><i class="on"></i><i class="on"></i><i></i><i></i></div>
-              <div class="lk-pad"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span class="fp"><svg><use href="#i-finger"/></svg></span><span>0</span><span class="del">⌫</span></div>
-            </div></div></div>
-          <figcaption>Lock a memory or a whole collection. It’s encrypted on your phone.</figcaption>
-        </figure>
-        <figure class="shot" role="listitem">
-          <div class="phone"><div class="scr cp" role="img" aria-label="Share as: Video (MP4), which plays anywhere, or Melo photo, the memory itself with its song">
-            <div aria-hidden="true" class="cp-in">
-              <img class="sh-photo" src="img/screens/demo-sunset.svg" alt="">
-              <div class="sh-dim"></div>
-              <div class="sh-dialog"><b>Share as</b><p>A video plays right in the chat, status or Instagram. A Melo photo is the memory itself: song, voice, title, story and place included.</p><span class="on">Video (MP4)</span><span>Melo photo</span><span class="cancel">Cancel</span></div>
-            </div></div></div>
-          <figcaption>Share it as a video, or as the memory itself.</figcaption>
-        </figure>
+      <!-- Real app screens as HTML, with made-up demo memories. Their contents are in screens/*.html
+           and load when this section is near. -->
+      <div class="shots" id="shots" role="tabpanel" tabindex="0" aria-labelledby="see-watch">
+        <figure class="shot" data-in="watch"><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Open a memory and its song plays."><div class="app" data-screen="memory"></div></div><figcaption>Open a memory and its song plays.</figcaption></figure>
+        <figure class="shot" data-in="watch"><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Full screen: just the photo."><div class="app" data-screen="fullscreen"></div></div><figcaption>Full screen: just the photo.</figcaption></figure>
+        <figure class="shot" data-in="watch"><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Play a whole collection under one song."><div class="app" data-screen="collection-play"></div></div><figcaption>Play a whole collection under one song.</figcaption></figure>
+        <figure class="shot" data-in="watch"><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Short videos move while the song plays."><div class="app" data-screen="video-memory"></div></div><figcaption>Short videos move while the song plays.</figcaption></figure>
+        <figure class="shot" data-in="home" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Everything you’ve kept, with this day in past years on top."><div class="app" data-screen="home"></div></div><figcaption>Everything you’ve kept, with this day in past years on top.</figcaption></figure>
+        <figure class="shot" data-in="home" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Sort your memories your way."><div class="app" data-screen="sort"></div></div><figcaption>Sort your memories your way.</figcaption></figure>
+        <figure class="shot" data-in="home" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Long-press a memory for quick choices."><div class="app" data-screen="memory-menu"></div></div><figcaption>Long-press a memory for quick choices.</figcaption></figure>
+        <figure class="shot" data-in="home" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Change a title."><div class="app" data-screen="edit-title"></div></div><figcaption>Change a title.</figcaption></figure>
+        <figure class="shot" data-in="home" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Choose the cover, or use another picture."><div class="app" data-screen="cover"></div></div><figcaption>Choose the cover, or use another picture.</figcaption></figure>
+        <figure class="shot" data-in="home" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Your favourites, together."><div class="app" data-screen="favourites"></div></div><figcaption>Your favourites, together.</figcaption></figure>
+        <figure class="shot" data-in="home" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Move a memory to a collection."><div class="app" data-screen="move"></div></div><figcaption>Move a memory to a collection.</figcaption></figure>
+        <figure class="shot" data-in="home" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Deleting always asks first."><div class="app" data-screen="delete"></div></div><figcaption>Deleting always asks first.</figcaption></figure>
+        <figure class="shot" data-in="make" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Step 1: start with photos or videos."><div class="app" data-screen="create-photos"></div></div><figcaption>Step 1: start with photos or videos.</figcaption></figure>
+        <figure class="shot" data-in="make" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Put them in order and pick the cover."><div class="app" data-screen="create-photos-picked"></div></div><figcaption>Put them in order and pick the cover.</figcaption></figure>
+        <figure class="shot" data-in="make" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Step 2: choose a song from your phone."><div class="app" data-screen="song-picker"></div></div><figcaption>Step 2: choose a song from your phone.</figcaption></figure>
+        <figure class="shot" data-in="make" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Or search free music."><div class="app" data-screen="song-free"></div></div><figcaption>Or search free music.</figcaption></figure>
+        <figure class="shot" data-in="make" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Audio from WhatsApp is listed too."><div class="app" data-screen="song-whatsapp"></div></div><figcaption>Audio from WhatsApp is listed too.</figcaption></figure>
+        <figure class="shot" data-in="make" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Choose the part of the song you love."><div class="app" data-screen="create-sound"></div></div><figcaption>Choose the part of the song you love.</figcaption></figure>
+        <figure class="shot" data-in="make" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Add your voice."><div class="app" data-screen="voice-choose"></div></div><figcaption>Add your voice.</figcaption></figure>
+        <figure class="shot" data-in="make" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Say what you want to remember."><div class="app" data-screen="voice-recording"></div></div><figcaption>Say what you want to remember.</figcaption></figure>
+        <figure class="shot" data-in="make" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Listen back, then keep it."><div class="app" data-screen="voice-done"></div></div><figcaption>Listen back, then keep it.</figcaption></figure>
+        <figure class="shot" data-in="make" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Place your voice anywhere in the song."><div class="app" data-screen="create-both"></div></div><figcaption>Place your voice anywhere in the song.</figcaption></figure>
+        <figure class="shot" data-in="make" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Step 3: add the details."><div class="app" data-screen="create-details"></div></div><figcaption>Step 3: add the details.</figcaption></figure>
+        <figure class="shot" data-in="make" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Choose a collection."><div class="app" data-screen="pick-collection"></div></div><figcaption>Choose a collection.</figcaption></figure>
+        <figure class="shot" data-in="make" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Add the place by name."><div class="app" data-screen="location"></div></div><figcaption>Add the place by name.</figcaption></figure>
+        <figure class="shot" data-in="make" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Give it a title and a story, then save."><div class="app" data-screen="create-story"></div></div><figcaption>Give it a title and a story, then save.</figcaption></figure>
+        <figure class="shot" data-in="make" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Leaving halfway asks first."><div class="app" data-screen="create-discard"></div></div><figcaption>Leaving halfway asks first.</figcaption></figure>
+        <figure class="shot" data-in="make" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Change anything later."><div class="app" data-screen="edit-memory"></div></div><figcaption>Change anything later.</figcaption></figure>
+        <figure class="shot" data-in="edit" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Crop, rotate and flip."><div class="app" data-screen="edit-crop"></div></div><figcaption>Crop, rotate and flip.</figcaption></figure>
+        <figure class="shot" data-in="edit" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Ten looks to choose from."><div class="app" data-screen="edit-filters"></div></div><figcaption>Ten looks to choose from.</figcaption></figure>
+        <figure class="shot" data-in="edit" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Set how strong the look is."><div class="app" data-screen="edit-filter-on"></div></div><figcaption>Set how strong the look is.</figcaption></figure>
+        <figure class="shot" data-in="edit" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Adjust light and colour."><div class="app" data-screen="edit-adjust"></div></div><figcaption>Adjust light and colour.</figcaption></figure>
+        <figure class="shot" data-in="edit" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Add words or emoji."><div class="app" data-screen="edit-text"></div></div><figcaption>Add words or emoji.</figcaption></figure>
+        <figure class="shot" data-in="edit" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Pick a font, a colour and a box."><div class="app" data-screen="edit-text-type"></div></div><figcaption>Pick a font, a colour and a box.</figcaption></figure>
+        <figure class="shot" data-in="edit" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Drag, resize and turn the text."><div class="app" data-screen="edit-text-on"></div></div><figcaption>Drag, resize and turn the text.</figcaption></figure>
+        <figure class="shot" data-in="edit" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Every emoji on your phone."><div class="app" data-screen="edit-emoji"></div></div><figcaption>Every emoji on your phone.</figcaption></figure>
+        <figure class="shot" data-in="videos" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Choose up to 15 seconds."><div class="app" data-screen="video-part"></div></div><figcaption>Choose up to 15 seconds.</figcaption></figure>
+        <figure class="shot" data-in="videos" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: The video is made smaller on your phone."><div class="app" data-screen="video-preparing"></div></div><figcaption>The video is made smaller on your phone.</figcaption></figure>
+        <figure class="shot" data-in="videos" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: It sits next to your photos."><div class="app" data-screen="video-photos"></div></div><figcaption>It sits next to your photos.</figcaption></figure>
+        <figure class="shot" data-in="videos" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Keep the video’s own sound."><div class="app" data-screen="video-sound"></div></div><figcaption>Keep the video’s own sound.</figcaption></figure>
+        <figure class="shot" data-in="videos" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Or let it move to a song."><div class="app" data-screen="video-song"></div></div><figcaption>Or let it move to a song.</figcaption></figure>
+        <figure class="shot" data-in="videos" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Save it like any memory."><div class="app" data-screen="video-saving"></div></div><figcaption>Save it like any memory.</figcaption></figure>
+        <figure class="shot" data-in="share" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Share a video, or the memory itself."><div class="app" data-screen="share"></div></div><figcaption>Share a video, or the memory itself.</figcaption></figure>
+        <figure class="shot" data-in="share" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: The video is made on your phone."><div class="app" data-screen="video-making"></div></div><figcaption>The video is made on your phone.</figcaption></figure>
+        <figure class="shot" data-in="share" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Open a memory someone sent you."><div class="app" data-screen="open-file"></div></div><figcaption>Open a memory someone sent you.</figcaption></figure>
+        <figure class="shot" data-in="collections" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Name a new collection."><div class="app" data-screen="new-collection"></div></div><figcaption>Name a new collection.</figcaption></figure>
+        <figure class="shot" data-in="collections" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: A trip, a person, a year."><div class="app" data-screen="collection"></div></div><figcaption>A trip, a person, a year.</figcaption></figure>
+        <figure class="shot" data-in="collections" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Choose one song for all of it."><div class="app" data-screen="song-picker-collection"></div></div><figcaption>Choose one song for all of it.</figcaption></figure>
+        <figure class="shot" data-in="collections" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Then play the whole collection."><div class="app" data-screen="collection-song"></div></div><figcaption>Then play the whole collection.</figcaption></figure>
+        <figure class="shot" data-in="collections" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Open, rename or delete it."><div class="app" data-screen="collection-menu"></div></div><figcaption>Open, rename or delete it.</figcaption></figure>
+        <figure class="shot" data-in="locks" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Lock a memory with a PIN, pattern or password."><div class="app" data-screen="lock-kind"></div></div><figcaption>Lock a memory with a PIN, pattern or password.</figcaption></figure>
+        <figure class="shot" data-in="locks" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Choose a PIN."><div class="app" data-screen="lock-pin"></div></div><figcaption>Choose a PIN.</figcaption></figure>
+        <figure class="shot" data-in="locks" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Or draw a pattern."><div class="app" data-screen="lock-pattern"></div></div><figcaption>Or draw a pattern.</figcaption></figure>
+        <figure class="shot" data-in="locks" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Keep the recovery code safe."><div class="app" data-screen="recovery-code"></div></div><figcaption>Keep the recovery code safe.</figcaption></figure>
+        <figure class="shot" data-in="locks" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Open it again with your PIN."><div class="app" data-screen="unlock-pin"></div></div><figcaption>Open it again with your PIN.</figcaption></figure>
+        <figure class="shot" data-in="locks" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Or lock the whole app."><div class="app" data-screen="app-lock"></div></div><figcaption>Or lock the whole app.</figcaption></figure>
+        <figure class="shot" data-in="settings" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: All settings in one place."><div class="app" data-screen="settings"></div></div><figcaption>All settings in one place.</figcaption></figure>
+        <figure class="shot" data-in="settings" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Light, dark or the same as your phone."><div class="app" data-screen="set-appearance"></div></div><figcaption>Light, dark or the same as your phone.</figcaption></figure>
+        <figure class="shot" data-in="settings" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Buttons for your left hand, right hand or both."><div class="app" data-screen="set-hand"></div></div><figcaption>Buttons for your left hand, right hand or both.</figcaption></figure>
+        <figure class="shot" data-in="settings" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Vibration and click sounds."><div class="app" data-screen="set-sound"></div></div><figcaption>Vibration and click sounds.</figcaption></figure>
+        <figure class="shot" data-in="settings" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: How fast a collection moves."><div class="app" data-screen="set-slideshow"></div></div><figcaption>How fast a collection moves.</figcaption></figure>
+        <figure class="shot" data-in="settings" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: App lock and when memories lock again."><div class="app" data-screen="set-security"></div></div><figcaption>App lock and when memories lock again.</figcaption></figure>
+        <figure class="shot" data-in="settings" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Back up to your own Google Drive, or to a file."><div class="app" data-screen="set-backup"></div></div><figcaption>Back up to your own Google Drive, or to a file.</figcaption></figure>
+        <figure class="shot" data-in="settings" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Let the app find your memories."><div class="app" data-screen="import"></div></div><figcaption>Let the app find your memories.</figcaption></figure>
+        <figure class="shot" data-in="settings" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Then import them in one tap."><div class="app" data-screen="import-found"></div></div><figcaption>Then import them in one tap.</figcaption></figure>
+        <figure class="shot" data-in="settings" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: See the space used."><div class="app" data-screen="set-storage"></div></div><figcaption>See the space used.</figcaption></figure>
+        <figure class="shot" data-in="settings" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Updates, and what’s new in them."><div class="app" data-screen="set-updates"></div></div><figcaption>Updates, and what’s new in them.</figcaption></figure>
+        <figure class="shot" data-in="settings" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: A short message when something is done."><div class="app" data-screen="toast"></div></div><figcaption>A short message when something is done.</figcaption></figure>
+        <figure class="shot" data-in="settings" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: A pop-up when a new version is out."><div class="app" data-screen="update-popup"></div></div><figcaption>A pop-up when a new version is out.</figcaption></figure>
+        <figure class="shot" data-in="settings" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: How to use the app."><div class="app" data-screen="guide"></div></div><figcaption>How to use the app.</figcaption></figure>
+        <figure class="shot" data-in="settings" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: The privacy policy, inside the app."><div class="app" data-screen="privacy"></div></div><figcaption>The privacy policy, inside the app.</figcaption></figure>
+        <figure class="shot" data-in="look" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Home in dark mode."><div class="app" data-screen="dark-home"></div></div><figcaption>Home in dark mode.</figcaption></figure>
+        <figure class="shot" data-in="look" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: A collection in dark mode."><div class="app" data-screen="dark-collection"></div></div><figcaption>A collection in dark mode.</figcaption></figure>
+        <figure class="shot" data-in="look" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Settings in dark mode."><div class="app" data-screen="dark-settings"></div></div><figcaption>Settings in dark mode.</figcaption></figure>
+        <figure class="shot" data-in="hand" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Choose both hands, right hand or left hand in Settings."><div class="app" data-screen="set-hand"></div></div><figcaption>Choose both hands, right hand or left hand in Settings.</figcaption></figure>
+        <figure class="shot" data-in="hand" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Both hands: the + button is on the right."><div class="app" data-screen="home"></div></div><figcaption>Both hands: the + button is on the right.</figcaption></figure>
+        <figure class="shot" data-in="hand" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Both hands: play is on the left."><div class="app" data-screen="memory"></div></div><figcaption>Both hands: play is on the left.</figcaption></figure>
+        <figure class="shot" data-in="hand" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Right hand: the + button is on the right."><div class="app" data-screen="home"></div></div><figcaption>Right hand: the + button is on the right.</figcaption></figure>
+        <figure class="shot" data-in="hand" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Right hand: play is on the right too."><div class="app" data-screen="right-memory"></div></div><figcaption>Right hand: play is on the right too.</figcaption></figure>
+        <figure class="shot" data-in="hand" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Left hand: the + button is on the left."><div class="app" data-screen="left-home"></div></div><figcaption>Left hand: the + button is on the left.</figcaption></figure>
+        <figure class="shot" data-in="hand" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Left hand: play is on the left too."><div class="app" data-screen="left-memory"></div></div><figcaption>Left hand: play is on the left too.</figcaption></figure>
+        <figure class="shot" data-in="first" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: The very first screen."><div class="app" data-screen="empty-home"></div></div><figcaption>The very first screen.</figcaption></figure>
+        <figure class="shot" data-in="first" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: A short tour shows the way."><div class="app" data-screen="tour-1"></div></div><figcaption>A short tour shows the way.</figcaption></figure>
+        <figure class="shot" data-in="first" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: How to make a memory."><div class="app" data-screen="tour-2"></div></div><figcaption>How to make a memory.</figcaption></figure>
+        <figure class="shot" data-in="first" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: How to play it back."><div class="app" data-screen="tour-3"></div></div><figcaption>How to play it back.</figcaption></figure>
+        <figure class="shot" data-in="first" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: How collections work."><div class="app" data-screen="tour-4"></div></div><figcaption>How collections work.</figcaption></figure>
+        <figure class="shot" data-in="first" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: How locks work."><div class="app" data-screen="tour-5"></div></div><figcaption>How locks work.</figcaption></figure>
+        <figure class="shot" data-in="first" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: How to share."><div class="app" data-screen="tour-6"></div></div><figcaption>How to share.</figcaption></figure>
+        <figure class="shot" data-in="first" hidden><div class="phone" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Open larger: Ready to start."><div class="app" data-screen="tour-7"></div></div><figcaption>Ready to start.</figcaption></figure>
       </div>
       <div class="shots-nav">
         <button class="shots-arrow" id="shots-prev" type="button" aria-label="Previous screen" aria-controls="shots"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
         <button class="shots-arrow" id="shots-next" type="button" aria-label="Next screen" aria-controls="shots"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
       </div>
+      <dialog class="viewer" id="viewer" aria-labelledby="viewer-text">
+        <button class="shots-arrow" id="viewer-prev" type="button" aria-label="Previous screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <div class="phone"><div class="app" id="viewer-app" aria-hidden="true"></div></div>
+        <button class="shots-arrow" id="viewer-next" type="button" aria-label="Next screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+        <p aria-live="polite"><span id="viewer-text"></span> <span id="viewer-count"></span></p>
+        <button class="shots-arrow" id="viewer-close" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </dialog>
     </section>
 
     <section id="yours" class="section yours" aria-labelledby="yours-title">
@@ -473,30 +418,169 @@
       </nav>
     </div>
   </footer>
-  <script src="taps.js?v=1" defer></script>
+  <script src="taps.js?v=2" defer></script>
 
   <script>
-    // See it: the arrows move one screen at a time and dim at either end.
+    // See it: pick a part of the app, then swipe. The screens load when the section is near.
     (function () {
       const row = document.getElementById('shots');
+      const tabs = [...document.querySelectorAll('#see-tabs [role="tab"]')];
       const prev = document.getElementById('shots-prev');
       const next = document.getElementById('shots-next');
+      const VERSION = 'ee1e234d';
+      const loading = {};
+      let near = false;
+      let flow = 'watch';
+
+      // A copy of a screen, with its own names for the colours inside its drawings.
+      let copies = 0;
+      const copy = (content) => {
+        const part = document.importNode(content, true);
+        const tail = `-${++copies}`;
+        for (const el of part.querySelectorAll('[id]')) el.id += tail;
+        for (const el of part.querySelectorAll('[fill^="url(#"], [mask], [clip-path]')) {
+          for (const a of ['fill', 'mask', 'clip-path']) {
+            const v = el.getAttribute(a);
+            if (v?.startsWith('url(#')) el.setAttribute(a, v.replace(')', `${tail})`));
+          }
+        }
+        return part;
+      };
+
+      const load = (name) => loading[name] ??= fetch(`screens/${name}?v=${VERSION}`)
+        .then((r) => { if (!r.ok) throw new Error(r.status); return r.text(); })
+        .then((text) => {
+          const page = new DOMParser().parseFromString(text, 'text/html');
+          for (const t of page.querySelectorAll('template')) {
+            for (const screen of row.querySelectorAll(`[data-in="${name}"] [data-screen="${t.dataset.id}"]`)) {
+              screen.replaceChildren(copy(t.content));
+            }
+          }
+        })
+        .catch(() => { delete loading[name]; });
+
       const step = () => {
-        const shot = row.querySelector('.shot');
-        return shot ? shot.getBoundingClientRect().width + parseFloat(getComputedStyle(row).columnGap || 0) : row.clientWidth;
+        const shot = row.querySelector('.shot:not([hidden])');
+        return shot.getBoundingClientRect().width + parseFloat(getComputedStyle(row).columnGap || 0);
       };
       const update = () => {
         const end = row.scrollWidth - row.clientWidth - 2;
         prev.disabled = row.scrollLeft <= 2;
         next.disabled = row.scrollLeft >= end;
-        // Nothing to scroll (wide screens): no arrows.
-        prev.parentElement.hidden = end <= 0;
+        // Nothing to scroll: no arrows, but their space stays, so the page doesn't jump.
+        prev.parentElement.style.visibility = end <= 0 ? 'hidden' : '';
       };
+      const choose = (tab) => {
+        flow = tab.dataset.flow;
+        for (const t of tabs) {
+          t.setAttribute('aria-selected', String(t === tab));
+          t.tabIndex = t === tab ? 0 : -1;
+        }
+        row.setAttribute('aria-labelledby', tab.id);
+        for (const f of row.children) f.hidden = f.dataset.in !== flow;
+        row.scrollTo({ left: 0, behavior: 'instant' });
+        const list = tab.parentElement;
+        list.scrollTo({ left: tab.offsetLeft - (list.clientWidth - tab.offsetWidth) / 2, behavior: 'smooth' });
+        if (near) load(flow);
+        update();
+      };
+
+      for (const tab of tabs) tab.addEventListener('click', () => choose(tab));
+      document.getElementById('see-tabs').addEventListener('keydown', (e) => {
+        const at = tabs.indexOf(document.activeElement);
+        const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: tabs.length - 1 }[e.key];
+        if (at < 0 || to === undefined) return;
+        e.preventDefault();
+        const tab = tabs[(to + tabs.length) % tabs.length];
+        choose(tab);
+        tab.focus({ preventScroll: true });
+      });
       prev.addEventListener('click', () => row.scrollBy({ left: -step(), behavior: 'smooth' }));
       next.addEventListener('click', () => row.scrollBy({ left: step(), behavior: 'smooth' }));
+      // The viewer: one screen, larger. Arrows, arrow keys or a swipe go through the same part.
+      const viewer = document.getElementById('viewer');
+      const big = document.getElementById('viewer-app');
+      const back = document.getElementById('viewer-prev');
+      const on = document.getElementById('viewer-next');
+      const shots = () => [...row.children].filter((f) => !f.hidden);
+      let at = 0;
+      const show = async (index) => {
+        const list = shots();
+        if (index < 0 || index >= list.length) return;
+        at = index;
+        const shot = list[at];
+        document.getElementById('viewer-text').textContent = shot.querySelector('figcaption').textContent;
+        document.getElementById('viewer-count').textContent = `${at + 1} of ${list.length}`;
+        // A disabled button loses the focus: hand it to the other one.
+        const focused = document.activeElement;
+        back.disabled = at === 0;
+        on.disabled = at === list.length - 1;
+        if (focused === back && back.disabled) on.focus();
+        if (focused === on && on.disabled) back.focus();
+        // The row behind follows, so closing leaves you at the same screen.
+        const r = shot.getBoundingClientRect();
+        const box = row.getBoundingClientRect();
+        row.scrollBy({ left: r.left - box.left - (box.width - r.width) / 2, behavior: 'instant' });
+        await load(flow);
+        if (at !== index) return;
+        const page = document.createDocumentFragment();
+        for (const n of shot.querySelector('.app').childNodes) page.append(n.cloneNode(true));
+        big.replaceChildren(copy(page));
+      };
+      const open = (phone) => {
+        const index = shots().indexOf(phone.closest('.shot'));
+        if (index < 0) return;
+        document.documentElement.classList.add('viewing');
+        viewer.showModal();
+        show(index);
+      };
+      const phoneOf = (e) => e.target.closest('.shot .phone');
+      row.addEventListener('click', (e) => { const p = phoneOf(e); if (p) open(p); });
+      row.addEventListener('keydown', (e) => {
+        const p = phoneOf(e);
+        if (!p || (e.key !== 'Enter' && e.key !== ' ')) return;
+        e.preventDefault();
+        open(p);
+      });
+      back.addEventListener('click', () => show(at - 1));
+      on.addEventListener('click', () => show(at + 1));
+      document.getElementById('viewer-close').addEventListener('click', () => viewer.close());
+      viewer.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowLeft') show(at - 1);
+        else if (e.key === 'ArrowRight') show(at + 1);
+        else return;
+        e.preventDefault();
+      });
+      let from = null;
+      let swiped = false;
+      viewer.addEventListener('pointerdown', (e) => { from = { x: e.clientX, y: e.clientY }; swiped = false; });
+      viewer.addEventListener('pointerup', (e) => {
+        if (!from) return;
+        const x = e.clientX - from.x;
+        const y = e.clientY - from.y;
+        from = null;
+        if (Math.abs(x) < 40 || Math.abs(x) < Math.abs(y)) return;
+        swiped = true;
+        show(at + (x < 0 ? 1 : -1));
+      });
+      // A click beside the phone closes it (the end of a swipe doesn't).
+      viewer.addEventListener('click', (e) => { if (e.target === viewer && !swiped) viewer.close(); });
+      viewer.addEventListener('close', () => {
+        document.documentElement.classList.remove('viewing');
+        big.replaceChildren();
+        shots()[at]?.querySelector('.phone').focus({ preventScroll: true });
+      });
+
       row.addEventListener('scroll', update, { passive: true });
       window.addEventListener('resize', update);
       update();
+
+      new IntersectionObserver((seen, watcher) => {
+        if (!seen.some((s) => s.isIntersecting)) return;
+        near = true;
+        watcher.disconnect();
+        load(flow);
+      }, { rootMargin: '800px' }).observe(row);
     })();
   </script>
   <script>

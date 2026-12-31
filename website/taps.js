@@ -32,7 +32,7 @@
   }
 
   document.addEventListener('click', function (e) {
-    const target = e.target.closest('a, button');
+    const target = e.target.closest('a, button, [role="button"]');
     if (!target || target.id === 'play' || !on()) return;
     clap();
   });
