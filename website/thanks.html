@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Thank you: the open source behind Melo Moment</title>
+  <meta name="theme-color" content="#f6f4f8" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1a1420" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="img/favicon.png">
+  <link rel="stylesheet" href="style.css?v=69702491">
+  <meta name="description" content="Melo Moment is built on the work of many open source projects. This page thanks them: what each one does in the app, and its licence.">
+  <link rel="canonical" href="https://melo-moment.pages.dev/thanks">
+  <meta name="robots" content="index, follow">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Melo Moment">
+  <meta property="og:title" content="Thank you: the open source behind Melo Moment">
+  <meta property="og:description" content="Melo Moment is built on the work of many open source projects. This page thanks them: what each one does in the app, and its licence.">
+  <meta property="og:url" content="https://melo-moment.pages.dev/thanks">
+  <meta property="og:image" content="https://melo-moment.pages.dev/img/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Melo Moment: photos that play their song">
+  <meta name="twitter:card" content="summary_large_image">
+  <style>
+    .thanks .release { grid-template-columns: 13rem 1fr; }
+    .thanks .release h2 { font-size: 1.3rem; line-height: 1.25; margin: 0; }
+    .thanks ul { list-style: none; padding: 0; }
+    .thanks li { margin-bottom: 1.1rem; }
+    .thanks li:last-child { margin-bottom: 0; }
+    .thanks li > a:first-child { font-weight: 600; }
+    .thanks .licence { color: var(--muted); font-size: 0.88rem; margin-left: 0.4rem; white-space: nowrap; }
+    @media (max-width: 640px) { .thanks .release { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <!-- Only what the app, its tools or this website really use. Add a project here when the app starts using it. -->
+  <header class="wrap top">
+    <a class="brand" href="/"><img src="img/logo-mark.svg" alt="">Melo Moment</a>
+    <nav aria-label="Main">
+      <a href="/#how">How it works</a>
+      <a href="/#yours">Free and open</a>
+      <a class="get" href="/#download">Download</a>
+    </nav>
+  </header>
+
+  <main class="doc updates thanks">
+    <h1>Thank you</h1>
+    <p class="updated">Melo Moment is made by one person, but it stands on the work of thousands. These are the open projects behind it, and what each one does for you.</p>
+
+    <section class="release">
+      <h2>The app itself</h2>
+        <ul>
+          <li><a href="https://reactnative.dev">React Native</a> <span class="licence">MIT</span><br>Draws every screen and button.</li>
+          <li><a href="https://react.dev">React</a> <span class="licence">MIT</span><br>Keeps what you see up to date.</li>
+          <li><a href="https://expo.dev">Expo</a> <span class="licence">MIT</span><br>Playing and recording sound, the photo picker, files, fingerprint unlock, and much more.</li>
+          <li><a href="https://github.com/software-mansion/react-native-screens">React Native Screens</a> <span class="licence">MIT</span><br>Moves you from one screen to the next.</li>
+          <li><a href="https://github.com/appandflow/react-native-safe-area-context">React Native Safe Area Context</a> <span class="licence">MIT</span><br>Keeps buttons clear of the camera hole and the phone’s own bars.</li>
+        </ul>
+    </section>
+
+    <section class="release">
+      <h2>Pictures and movement</h2>
+        <ul>
+          <li><a href="https://shopify.github.io/react-native-skia/">React Native Skia</a> <span class="licence">MIT</span><br>Filters, cropping, and the text and emoji you put on a photo.</li>
+          <li><a href="https://docs.swmansion.com/react-native-reanimated/">Reanimated and Worklets</a> <span class="licence">MIT</span><br>Smooth movement as you swipe.</li>
+          <li><a href="https://docs.swmansion.com/react-native-gesture-handler/">React Native Gesture Handler</a> <span class="licence">MIT</span><br>Swipes, pinches and drags.</li>
+          <li><a href="https://github.com/software-mansion/react-native-svg">React Native SVG</a> <span class="licence">MIT</span><br>Icons and sound waves.</li>
+          <li><a href="https://github.com/androidx/media">AndroidX Media3</a> <span class="licence">Apache 2.0</span><br>Makes the video when you share a memory as one.</li>
+        </ul>
+    </section>
+
+    <section class="release">
+      <h2>Safe keeping</h2>
+        <ul>
+          <li><a href="https://github.com/paulmillr/noble-hashes">noble-hashes</a> <span class="licence">MIT</span><br>Helps protect your PIN, pattern or password.</li>
+          <li><a href="https://zod.dev">Zod</a> <span class="licence">MIT</span><br>Checks that a memory’s file is complete before it opens.</li>
+          <li><a href="https://github.com/react-native-google-signin/google-signin">Google Sign-In for React Native</a> <span class="licence">MIT</span><br>Connects your own Google Drive, if you turn on backup.</li>
+        </ul>
+    </section>
+
+    <section class="release">
+      <h2>Letters and emoji</h2>
+        <ul>
+          <li><a href="https://github.com/simpals/onest">Onest</a> <span class="licence">OFL 1.1</span><br>The typeface of the app and this website.</li>
+          <li><a href="https://github.com/muan/unicode-emoji-json">unicode-emoji-json</a> <span class="licence">MIT</span><br>The emoji list, with names you can search.</li>
+        </ul>
+    </section>
+
+    <section class="release">
+      <h2>Music and places</h2>
+        <ul>
+          <li><a href="https://openverse.org">Openverse</a><br>Finds music you’re free to use, from <a href="https://www.jamendo.com">Jamendo</a>, <a href="https://freesound.org">Freesound</a> and <a href="https://commons.wikimedia.org">Wikimedia Commons</a>. Thank you to every artist who shares their work there.</li>
+          <li><a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> <span class="licence">ODbL</span><br>Place names, © OpenStreetMap contributors.</li>
+          <li><a href="https://photon.komoot.io">Photon</a> <span class="licence">Apache 2.0</span><br>Searches those places. It is run by komoot.</li>
+        </ul>
+    </section>
+
+    <section class="release">
+      <h2>Behind the scenes</h2>
+        <ul>
+          <li><a href="https://www.typescriptlang.org">TypeScript</a> <span class="licence">Apache 2.0</span><br>The language most of the app is written in.</li>
+          <li><a href="https://vitest.dev">Vitest</a> <span class="licence">MIT</span><br>Runs the tests before each version.</li>
+          <li><a href="https://eslint.org">ESLint</a> <span class="licence">MIT</span><br>Spots mistakes in the code early.</li>
+          <li><a href="https://sharp.pixelplumbing.com">sharp</a> <span class="licence">Apache 2.0</span><br>Prepares the app icon and pictures.</li>
+          <li><a href="https://opentype.js.org">opentype.js</a> <span class="licence">MIT</span><br>Helped draw the logo’s letters.</li>
+          <li><a href="https://github.com/soldair/node-qrcode">node-qrcode</a> <span class="licence">MIT</span><br>Made the QR code you can show a friend to share the app.</li>
+        </ul>
+    </section>
+
+    <section class="release">
+      <h2>And everyone else</h2>
+      <p>These projects use many smaller ones, too many to name here. The <a href="https://github.com/Siddharth692k/Melo-Moment/blob/develop/package-lock.json">full package list</a> is in the source code. Is someone missing? <a href="https://github.com/Siddharth692k/Melo-Moment/issues">Tell me on GitHub</a>, and I’ll add them.</p>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>© 2026 Siddharth. Open source under the MIT licence.</span>
+      <nav aria-label="Footer">
+        <a href="/">Home</a>
+        <a href="updates">What’s new</a>
+        <a href="privacy">Privacy policy</a>
+        <a href="https://github.com/Siddharth692k/Melo-Moment">Source code</a>
+        <a href="https://github.com/Siddharth692k/Melo-Moment/issues">Report a bug</a>
+        <button type="button" class="tap-toggle" id="tap-sounds" aria-pressed="true">Tap sounds: on</button>
+      </nav>
+    </div>
+  </footer>
+  <script src="taps.js?v=2" defer></script>
+</body>
+</html>

@@ -15,6 +15,7 @@ Key facts:
 - [Home](https://melo-moment.pages.dev/): what the app does, features, how to install it, common questions
 - [What's new](https://melo-moment.pages.dev/updates): every version and its changes
 - [Privacy policy](https://melo-moment.pages.dev/privacy): what stays on the phone, and each permission
+- [Thank you](https://melo-moment.pages.dev/thanks): the open source projects behind the app, and their licences
 
 ## Source and downloads
 
