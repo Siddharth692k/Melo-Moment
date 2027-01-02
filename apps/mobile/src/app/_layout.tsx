@@ -11,6 +11,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AnimatedSplash } from '@/components/AnimatedSplash';
 import { DialogHost } from '@/components/Dialog';
 import { GlassApp } from '@/components/Glass';
+import { useLook } from '@/lib/look';
 import { ToastHost } from '@/components/Toast';
 import { VideoProgressHost } from '@/components/ShareMemory';
 import { UpdateHost } from '@/components/UpdateHost';
@@ -89,6 +90,7 @@ export default function RootLayout() {
 
 function App() {
   const { scheme, colors } = useTheme();
+  const look = useLook();
   const [splashDone, setSplashDone] = useState(false);
   const navTheme = scheme === 'dark' ? DarkTheme : DefaultTheme;
 
@@ -119,7 +121,11 @@ function App() {
           }}
         >
           <Stack.Screen name="index" />
-          <Stack.Screen name="create" options={{ presentation: 'modal' }} />
+          {/* Glass: a panel over the page it was opened from (GlassSheet), which moves by itself. */}
+          <Stack.Screen
+            name="create"
+            options={look === 'glass' ? { presentation: 'transparentModal', animation: 'fade', contentStyle: { backgroundColor: 'transparent' } } : { presentation: 'modal' }}
+          />
           <Stack.Screen name="edit/[id]" options={{ presentation: 'modal' }} />
           <Stack.Screen name="memory/[id]" options={{ animation: 'fade', contentStyle: { backgroundColor: '#000' } }} />
           <Stack.Screen name="collection/[folder]" />

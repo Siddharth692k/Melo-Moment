@@ -24,7 +24,8 @@ import { moveMemory, type Memory } from '@/lib/library';
 import { refreshLibrary, stillLocked, useLibrary, type LockedEntry } from '@/lib/library-store';
 import { lockMemory, removeLock } from '@/lib/vault';
 import { gridColumns } from '@/theme/layout';
-import { BehindGlass, GlassButton, useGlass } from '@/components/Glass';
+import { BehindGlass, GlassBackdrop, GlassButton, useGlass } from '@/components/Glass';
+import { PAGE_BACKDROPS } from '@/components/GlassSheet';
 import { anchorOf, type MenuFrom } from '@/components/GlassMenu';
 import { GlassHeader, useGlassHeaderSpace } from '@/components/Screen';
 import { useTheme } from '@/theme/theme';
@@ -281,7 +282,8 @@ export default function CollectionScreen() {
         );
 
   return (
-    <View style={[styles.fill, { backgroundColor: colors.background }]}>
+    <GlassBackdrop name={PAGE_BACKDROPS['collection/[folder]']!} active={glass !== null} style={styles.fill}>
+    <View style={[styles.fill, { backgroundColor: colors.background }]} collapsable={false}>
       {!glass && (
       <View style={[styles.header, { paddingTop: insets.top + space.sm }]}>
         <IconButton icon="back" label="Back" onPress={() => router.back()} />
@@ -491,6 +493,7 @@ export default function CollectionScreen() {
         onPick={move}
       />
     </View>
+    </GlassBackdrop>
   );
 }
 

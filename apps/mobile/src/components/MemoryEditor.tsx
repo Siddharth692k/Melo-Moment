@@ -13,6 +13,7 @@ import { CoverSheet, pickCoverPicture } from './CoverSheet';
 import { CollectionPicker } from './CollectionPicker';
 import { BottomSheet } from './BottomSheet';
 import { Bead } from './Glass';
+import { GlassSheet } from './GlassSheet';
 import { Icon } from './Icon';
 import { Loader } from './Loader';
 import { LocationSheet } from './LocationSheet';
@@ -26,6 +27,7 @@ import { VideoPartSheet } from './VideoPartSheet';
 import { ChoiceRow, IconButton, PrimaryButton, Text, card } from './ui';
 import { openAudio, titleFromFileName } from '@/lib/audio';
 import { formatDuration } from '@/lib/format';
+import { useLook } from '@/lib/look';
 import { firstPart, prepareVideo, removeCopies, removeOldCopies, type SlideVideo, type VideoPart, type VideoSource } from '@/lib/clips';
 import { MAX_PHOTOS, MAX_VIDEOS, MAX_VIDEO_MS, type CoverInput, type NewTrack, type VideoFile } from '@/lib/library';
 import { refreshLibrary } from '@/lib/library-store';
@@ -246,6 +248,10 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
   // A new memory is made in steps: photos, then sound, then details. A photo opened from
   // another app is already chosen, so that starts at the sound.
   const guided = !editing;
+  // In the Glass style the steps are a panel over the page they were opened from.
+  const sheetLook = useLook() === 'glass' && guided;
+  /** Pulled down, or tapped above: that leaves from any step, where Back goes one step back. */
+  const wantsOut = useRef(false);
   const [step, setStep] = useState(() => (guided && initial.photo ? 1 : 0));
   /** Steps already shown, so each picker opens by itself only the first time. */
   const visited = useRef(new Set<number>());
@@ -280,12 +286,20 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
     !leaving &&
     (waiting || signature({ photo, morePhotos: photos.slice(1), cover, song, voice, caption, location, title, folder }) !== initialSig);
   useEffect(() => {
-    if (leaving) navigation.dispatch(leaving);
-  }, [leaving, navigation]);
+    // The glass panel slides away first (onGone below).
+    if (leaving && !sheetLook) navigation.dispatch(leaving);
+  }, [leaving, navigation, sheetLook]);
   // In the steps, Back (button or gesture) goes to the previous step first.
-  usePreventRemove(dirty || (guided && step > 0 && !saved && !leaving), ({ data }) => {
-    if (guided && step > 0) {
+  usePreventRemove(dirty || ((sheetLook || (guided && step > 0)) && !saved && !leaving), ({ data }) => {
+    const out = wantsOut.current;
+    wantsOut.current = false;
+    if (guided && step > 0 && !out) {
       goTo(step - 1);
+      return;
+    }
+    if (!dirty) {
+      mix.player?.pause();
+      setLeaving(data.action);
       return;
     }
     showDialog(
@@ -1005,14 +1019,14 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
         : step === 1
           ? { label: 'Next: details', icon: 'chevron' as const, disabled: tracks.length === 0 || busy === 'audio', hint: tracks.length === 0 ? 'Choose a song or add your voice.' : null, go: () => goTo(2) }
           : { label: 'Save memory', icon: 'check' as const, disabled: missing !== null || busy === 'audio' || waiting, hint: waitHint ? waitHint : missing ? `Choose ${missing} to save.` : null, go: save };
-    return (
-      <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.background }} behavior="padding">
-        <View style={[styles.header, { paddingTop: Platform.OS === 'ios' ? space.md : insets.top + space.sm }]}>
+    const head = (
+      <>
+        <View style={[styles.header, sheetLook ? { paddingTop: 0, paddingHorizontal: space.lg } : { paddingTop: Platform.OS === 'ios' ? space.md : insets.top + space.sm }]}>
           <IconButton bead icon={step === 0 ? 'close' : 'back'} label={step === 0 ? 'Close' : 'Back'} onPress={() => (step === 0 ? router.back() : goTo(step - 1))} />
           <Text variant="title" accessibilityRole="header">
             {stepName}
           </Text>
-          <Text variant="caption" muted style={styles.stepCount} accessibilityLabel={`Step ${step + 1} of ${STEPS.length}`}>
+          <Text variant="caption" muted style={[styles.stepCount, sheetLook && { width: undefined, minWidth: 48 }]} accessibilityLabel={`Step ${step + 1} of ${STEPS.length}`}>
             {step + 1} of {STEPS.length}
           </Text>
         </View>
@@ -1021,9 +1035,12 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
             <View key={n} style={[styles.progressBar, { backgroundColor: i <= step ? colors.primary : colors.border }]} />
           ))}
         </View>
-
+      </>
+    );
+    const content = (
+      <>
         {/* The photo stays here, whole and the same size, on every step; only the panel below changes. */}
-        <View style={[styles.stage, readable, { height: screen.height * 0.4 }]}>
+        <View style={[styles.stage, readable, { height: screen.height * (sheetLook ? 0.34 : 0.4) }]}>
           {shown ? (
             <>
               <PhotoStrip uris={photos.map((p) => p.uri)} videos={videos} still={preparing !== null || choosing !== null || viewing} index={Math.min(current, photos.length - 1)} onIndex={setCurrent} onPress={() => setViewing(true)} radius={radius.photo} />
@@ -1065,14 +1082,15 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
           {errorText}
         </ScrollView>
 
-        <View style={[styles.footer, readable, { paddingBottom: insets.bottom + space.md }]}>
+        <View style={[styles.footer, readable, { paddingBottom: sheetLook ? space.lg : insets.bottom + space.md }]}>
           {next.hint && (
             <Text variant="caption" muted style={{ textAlign: 'center' }}>
               {next.hint}
             </Text>
           )}
           <View style={styles.footerRow}>
-            {step > 0 && (
+            {/* The panel has Back at its top. */}
+            {step > 0 && !sheetLook && (
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Back"
@@ -1088,7 +1106,27 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
             </View>
           </View>
         </View>
-
+      </>
+    );
+    if (sheetLook) {
+      const askToLeave = () => {
+        if (busy === 'save') return;
+        wantsOut.current = true;
+        router.back();
+      };
+      return (
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+          <GlassSheet head={head} leaving={leaving !== null} onAskToLeave={askToLeave} onGone={() => leaving && navigation.dispatch(leaving)}>
+            {content}
+          </GlassSheet>
+          {sheets}
+        </KeyboardAvoidingView>
+      );
+    }
+    return (
+      <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.background }} behavior="padding">
+        {head}
+        {content}
         {sheets}
       </KeyboardAvoidingView>
     );

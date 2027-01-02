@@ -19,6 +19,7 @@ import { NameDialog } from '@/components/NameDialog';
 import { SunMark } from '@/components/SunMark';
 import { BehindGlass, GlassBackdrop, GlassButton, useGlass } from '@/components/Glass';
 import { anchorOf, useLifted } from '@/components/GlassMenu';
+import { PAGE_BACKDROPS } from '@/components/GlassSheet';
 import { BAR_HEIGHT, TabBar, TabLens, useBarBottom, useTabBar, type Tab } from '@/components/TabBar';
 import { TopFade } from '@/components/Screen';
 import { IconButton, PrimaryButton, Text } from '@/components/ui';
@@ -140,7 +141,8 @@ export default function Home() {
 
   if (empty) {
     return (
-      <View style={[styles.fill, { backgroundColor: colors.background }]}>
+      <GlassBackdrop name={PAGE_BACKDROPS.index!} active={glass !== null} style={styles.fill}>
+      <View style={[styles.fill, { backgroundColor: colors.background }]} collapsable={false}>
         {header}
         <View style={styles.empty}>
           <SunMark size={132} tight />
@@ -160,6 +162,7 @@ export default function Home() {
           </View>
         </View>
       </View>
+      </GlassBackdrop>
     );
   }
 
@@ -290,7 +293,8 @@ export default function Home() {
   );
 
   return (
-    <View style={[styles.fill, { backgroundColor: colors.background }]}>
+    <GlassBackdrop name={PAGE_BACKDROPS.index!} active={glass !== null} style={styles.fill}>
+    <View style={[styles.fill, { backgroundColor: colors.background }]} collapsable={false}>
       {main}
       <UnlockSheet
         visible={unlocking !== null}
@@ -314,6 +318,7 @@ export default function Home() {
         onConfirm={newCollection}
       />
     </View>
+    </GlassBackdrop>
   );
 }
 
