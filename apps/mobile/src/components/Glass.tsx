@@ -35,6 +35,8 @@ export type GlassKind =
   /** Menus and pop-ups: more blur and body, because there is text on them. */
   | 'lightPanel'
   | 'darkPanel'
+  /** Coloured glass that floats, for the one main button: + beside the bottom bar. */
+  | 'accent'
   /** The lens that lifts off the bar under a finger: no blur at all. */
   | 'lens'
   /** Coloured glass lying on the page, with nothing behind it to bend: main buttons. */
@@ -50,7 +52,8 @@ const LOOKS: Record<GlassKind, Look> = {
   darkPanel: { blur: 14, bevel: 24, bend: 34, split: 0.05, saturation: 1.3, tint: '#18161B', tintAmount: 0.86, base: '#000000', rim: 0.34, shadow: 0.42 },
   bead: { blur: 0, bevel: 14, bend: 0, split: 0, saturation: 1, tintAmount: 0, rim: 0.5, shadow: 0.13 },
   chip: { blur: 0, bevel: 12, bend: 0, split: 0, saturation: 1, tintAmount: 0, rim: 0.5, shadow: 0.03 },
-  lens: { blur: 0, bevel: 18, bend: 22, split: 0.05, zoom: 1.05, saturation: 1.1, tint: '#FFFFFF', tintAmount: 0.04, base: '#000000', rim: 0.6, shadow: 0.2 },
+  accent: { blur: 5, bevel: 22, bend: 30, split: 0.05, saturation: 1.3, tintAmount: 0.9, rim: 0.5, shadow: 0.2 },
+  lens: { blur: 0, bevel: 14, bend: 20, split: 0.05, zoom: 1.05, saturation: 1.1, tint: '#FFFFFF', tintAmount: 0.04, base: '#000000', rim: 0.6, shadow: 0.2 },
 };
 
 type NativeGlassProps = Look & ViewProps & { backdrop: string; glows?: boolean };
@@ -81,7 +84,7 @@ export function Glass({
 }: {
   backdrop: string;
   kind: GlassKind;
-  /** For a bead. */
+  /** For a bead or accent. */
   color?: string;
   corner?: number;
   /** Lights up under a finger. */
@@ -135,6 +138,7 @@ export function GlassButton({
   label,
   onPress,
   color,
+  fill,
   size = 48,
   iconSize = Math.round(size * 0.48),
   style,
@@ -145,6 +149,8 @@ export function GlassButton({
   label: string;
   onPress(): void;
   color: string;
+  /** The glass's own colour, with the kind 'accent'. */
+  fill?: string;
   size?: number;
   iconSize?: number;
   style?: StyleProp<ViewStyle>;
@@ -152,7 +158,7 @@ export function GlassButton({
   const swell = useSwell(size > 56 ? 0.1 : 0.14);
   return (
     <Animated.View style={[{ width: size, height: size }, style, swell.style]}>
-      <Glass backdrop={glass} kind={kind} glows style={StyleSheet.absoluteFill}>
+      <Glass backdrop={glass} kind={kind} color={fill} glows style={StyleSheet.absoluteFill}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={label}

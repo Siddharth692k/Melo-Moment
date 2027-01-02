@@ -33,7 +33,7 @@ export function Text({
           : undefined
       }
       style={[type[variant], { color: color ?? (muted ? colors.textMuted : colors.text) }, style]}
-      maxFontSizeMultiplier={1.6}
+      maxFontSizeMultiplier={rest.maxFontSizeMultiplier ?? 1.6}
     />
   );
 }

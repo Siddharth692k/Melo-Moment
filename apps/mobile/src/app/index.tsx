@@ -4,8 +4,10 @@ import { onThisDay } from '@melo/core';
 import { radius, space } from '@melo/design';
 import { Image } from 'expo-image';
 
-import { useMemo, useState } from 'react';
-import { FlatList, Platform, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
+import { BackHandler, FlatList, Platform, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import Animated from 'react-native-reanimated';
+import { useFocusEffect } from 'expo-router';
 import { Pressable } from '@/components/Pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '@/components/Icon';
@@ -15,7 +17,8 @@ import { MemoryTile } from '@/components/MemoryTile';
 import { UnlockSheet } from '@/components/LockSheets';
 import { NameDialog } from '@/components/NameDialog';
 import { SunMark } from '@/components/SunMark';
-import { BehindGlass, GlassButton, useGlass } from '@/components/Glass';
+import { BehindGlass, GlassBackdrop, GlassButton, useGlass } from '@/components/Glass';
+import { BAR_HEIGHT, TabBar, TabLens, useBarBottom, useTabBar, type Tab } from '@/components/TabBar';
 import { TopFade } from '@/components/Screen';
 import { IconButton, PrimaryButton, Text } from '@/components/ui';
 import { createCollection, type Collection } from '@/lib/collections';
@@ -36,6 +39,14 @@ import { homeSort, setHomeSort, sortMemories, type SortKey } from '@/lib/sorting
 const GAP = space.md;
 const SIDE = space.lg;
 
+type Page = 'memories' | 'collections' | 'favourites';
+/** The pages on the bottom bar, in the Glass style. Classic shows everything on the first one. */
+const TABS: Tab<Page>[] = [
+  { key: 'memories', icon: 'photo', label: 'Memories' },
+  { key: 'collections', icon: 'folder', label: 'Collections' },
+  { key: 'favourites', icon: 'heart', label: 'Favourites' },
+];
+
 export default function Home() {
   const library = useLibrary();
   const memories = library?.memories ?? null;
@@ -54,10 +65,11 @@ export default function Home() {
   const favorites = library ? favoriteMemories(library) : [];
   const favIds = new Set(library?.favorites ?? []);
   const insets = useSafeAreaInsets();
-  // Toasts sit above the round + button.
-  useToastLift(insets.bottom + space.xl + 64);
   const { colors, scheme } = useTheme();
   const glass = useGlass();
+  const barBottom = useBarBottom();
+  // Toasts sit above the round + button, or the bottom bar.
+  useToastLift(glass ? barBottom + BAR_HEIGHT : insets.bottom + space.xl + 64);
   const hand = useHand();
   const { width } = useWindowDimensions();
   const columns = gridColumns(width);
@@ -70,6 +82,37 @@ export default function Home() {
   );
   const [naming, setNaming] = useState(false);
   const memoryMenu = useMemoryMenu();
+
+  // ---- The bottom bar's pages (Glass) ----
+  const [picked, setPage] = useState<Page>('memories');
+  const page = glass ? picked : 'memories';
+  // A page is made when it's first opened, and then keeps its place in the list.
+  const [made, setMade] = useState<Page[]>(['memories']);
+  const memoriesList = useRef<FlatList>(null);
+  const collectionsList = useRef<FlatList>(null);
+  const favouritesList = useRef<FlatList>(null);
+  const openPage = (i: number) => {
+    const next = TABS[i]!.key;
+    if (next === page) {
+      const list = { memories: memoriesList, collections: collectionsList, favourites: favouritesList }[next];
+      list.current?.scrollToOffset({ offset: 0, animated: true });
+    }
+    if (!made.includes(next)) setMade([...made, next]);
+    setPage(next);
+  };
+  const bar = useTabBar(TABS.length, TABS.findIndex((t) => t.key === page), openPage);
+  const scroll = glass ? { onScroll: bar.onScroll, scrollEventThrottle: 16 } : undefined;
+  // Back goes to Memories first, and only from there out of the app.
+  useFocusEffect(
+    useCallback(() => {
+      if (page === 'memories') return;
+      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+        setPage('memories');
+        return true;
+      });
+      return () => sub.remove();
+    }, [page]),
+  );
 
   async function newCollection(name: string) {
     setNaming(false);
@@ -119,75 +162,119 @@ export default function Home() {
     );
   }
 
-  return (
-    <View style={[styles.fill, { backgroundColor: colors.background }]}>
-      <BehindGlass glass={glass} color={colors.background}>
-      <FlatList
-        data={cells}
-        key={columns}
-        numColumns={columns}
-        keyExtractor={(c) => c.key}
-        columnWrapperStyle={{ gap: GAP, paddingHorizontal: SIDE }}
-        contentContainerStyle={{ gap: space.xl, paddingBottom: insets.bottom + 120 }}
-        ListHeaderComponent={
-          <View style={{ gap: space.xl }}>
-            {header}
-            {today.length > 0 && <OnThisDay groups={today} />}
-            <Collections collections={collections} favorites={favorites} onNew={() => setNaming(true)} />
-            {library && library.plain.length > 0 && <WithoutSound photos={library.plain} />}
-            {library && maybeAfterReinstall(library.collections) && <AfterReinstall />}
-            {library && <MarkOffer memories={library.memories} />}
-            <View style={styles.titleRow}>
-              <Text variant="title">All memories</Text>
-              <SortButton
-                value={sort}
-                onChange={(k) => {
-                  setSort(k);
-                  setHomeSort(k);
-                }}
-              />
-            </View>
+  const settings = (
+    <GlassButton
+      glass={glass ?? ''}
+      kind={scheme}
+      icon="settings"
+      label="Settings"
+      onPress={() => openScreen('/settings')}
+      color={colors.text}
+      style={{ position: 'absolute', top: insets.top + space.sm, right: SIDE }}
+    />
+  );
+  const grid = { numColumns: columns, columnWrapperStyle: { gap: GAP, paddingHorizontal: SIDE }, contentContainerStyle: { gap: space.xl, paddingBottom: insets.bottom + 120 } };
+
+  const memoriesPage = (
+    <Animated.FlatList
+      ref={memoriesList}
+      {...scroll}
+      data={cells}
+      key={columns}
+      numColumns={columns}
+      keyExtractor={(c) => c.key}
+      columnWrapperStyle={{ gap: GAP, paddingHorizontal: SIDE }}
+      contentContainerStyle={{ gap: space.xl, paddingBottom: insets.bottom + 120 }}
+      ListHeaderComponent={
+        <View style={{ gap: space.xl }}>
+          {header}
+          {today.length > 0 && <OnThisDay groups={today} />}
+          <Collections collections={collections} favorites={glass ? [] : favorites} onNew={() => setNaming(true)} />
+          {library && library.plain.length > 0 && <WithoutSound photos={library.plain} />}
+          {library && maybeAfterReinstall(library.collections) && <AfterReinstall />}
+          {library && <MarkOffer memories={library.memories} />}
+          <View style={styles.titleRow}>
+            <Text variant="title">All memories</Text>
+            <SortButton
+              value={sort}
+              onChange={(k) => {
+                setSort(k);
+                setHomeSort(k);
+              }}
+            />
           </View>
-        }
-        ListEmptyComponent={
-          <Text muted style={{ paddingHorizontal: SIDE }}>
-            No memories yet. Tap + to add one.
-          </Text>
-        }
-        renderItem={({ item }) =>
-          item.memory ? (
-            <MemoryTile list="all" memory={item.memory} size={tile} favorite={favIds.has(item.memory.id)} onLongPress={() => memoryMenu.open(item.memory!)} />
-          ) : (
-            <LockedTile size={tile} onPress={() => setUnlocking({ lockId: item.lockId!, memoryId: item.memoryId! })} />
-          )
-        }
-      />
-      </BehindGlass>
-      {glass && <TopFade />}
-      {glass ? (
-        <>
-          <GlassButton
-            glass={glass}
-            kind={scheme}
-            icon="settings"
-            label="Settings"
-            onPress={() => openScreen('/settings')}
-            color={colors.text}
-            style={{ position: 'absolute', top: insets.top + space.sm, right: SIDE }}
-          />
-          <GlassButton
-            glass={glass}
-            kind={scheme}
-            icon="plus"
-            label="Add a memory"
-            onPress={() => openScreen('/create')}
-            color={colors.text}
-            size={64}
-            iconSize={30}
-            style={[{ position: 'absolute', bottom: insets.bottom + space.xl }, fabSide(hand)]}
-          />
-        </>
-      ) : (
+        </View>
+      }
+      ListEmptyComponent={
+        <Text muted style={{ paddingHorizontal: SIDE }}>
+          No memories yet. Tap + to add one.
+        </Text>
+      }
+      renderItem={({ item }) =>
+        item.memory ? (
+          <MemoryTile list="all" memory={item.memory} size={tile} favorite={favIds.has(item.memory.id)} onLongPress={() => memoryMenu.open(item.memory!)} />
+        ) : (
+          <LockedTile size={tile} onPress={() => setUnlocking({ lockId: item.lockId!, memoryId: item.memoryId! })} />
+        )
+      }
+    />
+  );
+
+  const main = glass ? (
+    <>
+      {/* The lens looks through this one: the pages and the bar over them. */}
+      <GlassBackdrop name={`${glass}-bar`} style={styles.fill}>
+        <BehindGlass glass={glass} color={colors.background}>
+          <PageView shown={page === 'memories'}>{memoriesPage}</PageView>
+          {made.includes('collections') && (
+            <PageView shown={page === 'collections'}>
+              <Animated.FlatList
+                ref={collectionsList}
+                {...scroll}
+                {...grid}
+                key={columns}
+                data={[...collections, null]}
+                keyExtractor={(c) => c?.folder ?? 'new'}
+                ListHeaderComponent={<PageTitle>Collections</PageTitle>}
+                renderItem={({ item }) => (item ? <CollectionTile collection={item} size={tile} /> : <NewCollectionTile size={tile} onPress={() => setNaming(true)} />)}
+              />
+            </PageView>
+          )}
+          {made.includes('favourites') && (
+            <PageView shown={page === 'favourites'}>
+              <Animated.FlatList
+                ref={favouritesList}
+                {...scroll}
+                {...grid}
+                key={columns}
+                data={favorites}
+                keyExtractor={(m) => m.id}
+                ListHeaderComponent={<PageTitle>Favourites</PageTitle>}
+                ListEmptyComponent={
+                  <View style={styles.noFavorites}>
+                    <Icon name="heart" size={56} color={colors.textMuted} />
+                    <Text variant="title" style={styles.center}>
+                      No favourites yet
+                    </Text>
+                    <Text muted style={styles.center}>
+                      Tap the heart on a memory to keep it here.
+                    </Text>
+                  </View>
+                }
+                renderItem={({ item }) => <MemoryTile list="fav" memory={item} size={tile} favorite onLongPress={() => memoryMenu.open(item)} />}
+              />
+            </PageView>
+          )}
+        </BehindGlass>
+        <TopFade />
+        {settings}
+        <TabBar bar={bar} glass={glass} tabs={TABS} onAdd={() => openScreen('/create')} />
+      </GlassBackdrop>
+      <TabLens bar={bar} backdrop={`${glass}-bar`} />
+    </>
+  ) : (
+    <>
+      {memoriesPage}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Add a memory"
@@ -198,7 +285,12 @@ export default function Home() {
           <Icon name="plus" size={30} color={colors.onPrimary} />
         </View>
       </Pressable>
-      )}
+    </>
+  );
+
+  return (
+    <View style={[styles.fill, { backgroundColor: colors.background }]}>
+      {main}
       <UnlockSheet
         visible={unlocking !== null}
         lockId={unlocking?.lockId ?? null}
@@ -393,48 +485,81 @@ function Collections({ collections, favorites, onNew }: { collections: Collectio
           </Pressable>
         )}
         {collections.map((c) => (
-          <Pressable
-            key={c.folder}
-            accessibilityRole="button"
-            accessibilityLabel={`${c.name}, ${c.count} ${c.count === 1 ? 'memory' : 'memories'}`}
-            onPress={() => openScreen({ pathname: '/collection/[folder]', params: { folder: c.folder } })}
-            onLongPress={() => openCollectionMenu(c)}
-            accessibilityHint="Long press for more options"
-            style={({ pressed }) => [{ width: CARD, gap: space.xs, opacity: pressed ? 0.8 : 1 }]}
-          >
-            {c.lockId ? (
-              <View style={[styles.cover, styles.coverEmpty, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                <Icon name="lock" size={32} color={colors.accentText} />
-              </View>
-            ) : c.cover ? (
-              <CoverImage memory={c.cover} style={[styles.cover, { backgroundColor: colors.border }]} />
-            ) : (
-              <View style={[styles.cover, styles.coverEmpty, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                <Icon name="folder" size={32} color={colors.textMuted} />
-              </View>
-            )}
-            <Text variant="label" numberOfLines={1}>
-              {c.name}
-            </Text>
-            <Text variant="caption" muted>
-              {c.count} {c.count === 1 ? 'memory' : 'memories'}
-            </Text>
-          </Pressable>
+          <CollectionTile key={c.folder} collection={c} size={CARD} />
         ))}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="New collection"
-          onPress={onNew}
-          style={({ pressed }) => [{ width: CARD, gap: space.xs, opacity: pressed ? 0.8 : 1 }]}
-        >
-          <View style={[styles.cover, styles.coverEmpty, styles.dashed, { borderColor: colors.accentText }]}>
-            <Icon name="folderPlus" size={32} color={colors.accentText} />
-          </View>
-          <Text variant="label" color={colors.accentText}>
-            New collection
-          </Text>
-        </Pressable>
+        <NewCollectionTile size={CARD} onPress={onNew} />
       </ScrollView>
+    </View>
+  );
+}
+
+/** A collection's cover with its name. Press and hold for more. */
+function CollectionTile({ collection: c, size }: { collection: Collection; size: number }) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${c.name}, ${c.count} ${c.count === 1 ? 'memory' : 'memories'}`}
+      onPress={() => openScreen({ pathname: '/collection/[folder]', params: { folder: c.folder } })}
+      onLongPress={() => openCollectionMenu(c)}
+      accessibilityHint="Long press for more options"
+      style={({ pressed }) => [{ width: size, gap: space.xs, opacity: pressed ? 0.8 : 1 }]}
+    >
+      {c.lockId ? (
+        <View style={[styles.cover, { width: size, height: size }, styles.coverEmpty, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <Icon name="lock" size={32} color={colors.accentText} />
+        </View>
+      ) : c.cover ? (
+        <CoverImage memory={c.cover} style={[styles.cover, { width: size, height: size }, { backgroundColor: colors.border }]} />
+      ) : (
+        <View style={[styles.cover, { width: size, height: size }, styles.coverEmpty, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <Icon name="folder" size={32} color={colors.textMuted} />
+        </View>
+      )}
+      <Text variant="label" numberOfLines={1}>
+        {c.name}
+      </Text>
+      <Text variant="caption" muted>
+        {c.count} {c.count === 1 ? 'memory' : 'memories'}
+      </Text>
+    </Pressable>
+  );
+}
+
+function NewCollectionTile({ size, onPress }: { size: number; onPress(): void }) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="New collection"
+      onPress={onPress}
+      style={({ pressed }) => [{ width: size, gap: space.xs, opacity: pressed ? 0.8 : 1 }]}
+    >
+      <View style={[styles.cover, { width: size, height: size }, styles.coverEmpty, styles.dashed, { borderColor: colors.accentText }]}>
+        <Icon name="folderPlus" size={32} color={colors.accentText} />
+      </View>
+      <Text variant="label" color={colors.accentText}>
+        New collection
+      </Text>
+    </Pressable>
+  );
+}
+
+/** One of the bottom bar's pages. Out of sight it keeps its place. */
+function PageView({ shown, children }: { shown: boolean; children: ReactNode }) {
+  return <View style={[StyleSheet.absoluteFill, !shown && { display: 'none' }]}>{children}</View>;
+}
+
+/** Scrolls away with the page; Settings floats beside it. */
+function PageTitle({ children }: { children: string }) {
+  const { top } = useSafeAreaInsets();
+  return (
+    <View style={{ paddingTop: top + space.sm, paddingHorizontal: SIDE, paddingRight: SIDE + 64 }}>
+      <View style={{ height: 48, justifyContent: 'center' }}>
+        <Text variant="heading" accessibilityRole="header" numberOfLines={1}>
+          {children}
+        </Text>
+      </View>
     </View>
   );
 }
@@ -480,6 +605,7 @@ const styles = StyleSheet.create({
   },
   brand: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.md, paddingHorizontal: space.xxl, paddingBottom: space.xxxl },
+  noFavorites: { alignItems: 'center', gap: space.md, paddingHorizontal: space.xxl, paddingTop: 96 },
   center: { textAlign: 'center' },
   cover: { width: CARD, height: CARD, borderRadius: radius.card },
   coverEmpty: { alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
