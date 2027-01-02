@@ -261,18 +261,33 @@ img, svg { display: block; }
 
 /* Maker */
 .maker { display: flex; align-items: flex-start; gap: 1.25rem; }
-.maker .avatar { width: 3.5rem; height: 3.5rem; border-radius: 50%; background: var(--sun); color: var(--on-sun); display: grid; place-items: center; font-weight: 700; font-size: 1.4rem; flex: none; }
+.maker .avatar { width: 3.5rem; height: 3.5rem; border-radius: 0.9rem; flex: none; }
+/* The developer's mark, as on the portfolio: dark tile on light pages, light tile on dark ones */
+.maker .mark { background: #14213d; }
+.maker .mark rect { fill: #f2f4f5; }
+.maker .mark rect:nth-child(2) { fill: #c77d00; }
+@media (prefers-color-scheme: dark) {
+  .maker .mark { background: #f2f4f5; }
+  .maker .mark rect:nth-child(odd) { fill: #14213d; }
+}
 .maker p { margin: 0; color: var(--muted); max-width: var(--measure); }
 .maker strong { color: var(--ink); }
-.maker .links-label { margin: 1rem 0 0.5rem; font-size: 0.9rem; font-weight: 600; color: var(--ink); }
-.social { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.6rem; }
-.social a {
-  display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.5rem 0.95rem; border-radius: 999px;
-  border: 1px solid var(--line); color: var(--ink); text-decoration: none; font-weight: 600; font-size: 0.95rem;
-}
-.social a:hover { border-color: var(--muted); }
-.social a:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
-.social svg { width: 1.1rem; height: 1.1rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+/* Social links: one panel of rows, each with its handle */
+.social { list-style: none; margin: 1.5rem 0 0; padding: 0; background: var(--raised); border: 1px solid var(--line); border-radius: 1rem; overflow: hidden; }
+.social li + li { border-top: 1px solid var(--line); }
+.social a { display: flex; align-items: center; gap: 0.85rem; padding: 0.85rem 1.1rem; color: var(--ink); text-decoration: none; font-weight: 600; font-size: 0.95rem; transition: background-color 0.15s; }
+.social a span { margin-left: auto; color: var(--muted); font-weight: 500; font-size: 0.9rem; }
+.social a::after { content: "\2197\FE0E"; color: var(--muted); }
+.social a:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.social a:hover::after { color: var(--ink); }
+.social a:focus-visible { outline: 2px solid var(--sun); outline-offset: -3px; }
+.social svg { flex: none; width: 1.15rem; height: 1.15rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Follow and Who made it are short, so they share one row */
+.section.people { padding-top: 0; }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3.5rem clamp(2rem, 6vw, 6rem); }
+@media (min-width: 821px) { .pair .maker > div > p:first-child { min-height: 2lh; } }
+@media (max-width: 820px) { .pair { grid-template-columns: minmax(0, 1fr); } }
 
 footer { border-top: 1px solid var(--line); padding: 2rem 0 3rem; color: var(--muted); font-size: 0.92rem; }
 footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.75rem 1.5rem; }
