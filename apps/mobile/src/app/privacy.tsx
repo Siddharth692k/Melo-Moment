@@ -4,7 +4,7 @@ import { Linking, StyleSheet } from 'react-native';
 import { Text } from '@/components/ui';
 import { Card } from '@/components/Card';
 import { Screen, ScreenScroll } from '@/components/Screen';
-import { PRIVACY, PRIVACY_UPDATED, PRIVACY_URL } from '@/lib/privacy';
+import { CONTACT_EMAIL, PRIVACY, PRIVACY_UPDATED, PRIVACY_URL } from '@/lib/privacy';
 import { useTheme } from '@/theme/theme';
 
 /** Settings › Privacy policy: the same text as the website, readable offline. */
@@ -30,6 +30,15 @@ export default function Privacy() {
             ))}
           </Card>
         ))}
+        <Text
+          variant="label"
+          color={colors.accentText}
+          accessibilityRole="link"
+          onPress={() => Linking.openURL(`mailto:${CONTACT_EMAIL}`).catch(() => {})}
+          style={{ paddingVertical: space.sm }}
+        >
+          Email us
+        </Text>
         <Text
           variant="label"
           color={colors.accentText}

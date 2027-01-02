@@ -41,7 +41,8 @@ export type IconName =
   | 'arrowDown'
   | 'search'
   | 'record'
-  | 'dots';
+  | 'dots'
+  | 'instagram';
 
 interface Props {
   name: IconName;
@@ -55,6 +56,13 @@ export function Icon({ name, size = 24, color }: Props) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" {...decorative}>
       {name === 'plus' && <Path d="M12 5v14M5 12h14" {...stroke} />}
+      {name === 'instagram' && (
+        <>
+          <Rect x={3.5} y={3.5} width={17} height={17} rx={5} {...stroke} />
+          <Circle cx={12} cy={12} r={4} {...stroke} />
+          <Path d="M17.2 6.8v.01" {...stroke} />
+        </>
+      )}
       {name === 'dots' && <Path d="M5.5 12v.01M12 12v.01M18.5 12v.01" {...stroke} strokeWidth={3} />}
       {name === 'back' && <Path d="M15 5l-7 7 7 7" {...stroke} />}
       {name === 'close' && <Path d="M6 6l12 12M18 6L6 18" {...stroke} />}

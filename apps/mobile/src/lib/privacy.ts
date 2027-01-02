@@ -1,8 +1,9 @@
 // The privacy policy, shown in Settings › Privacy policy. The website has the same text
 // (website/privacy.html): change both together, and the date.
 
-export const PRIVACY_UPDATED = '31 December 2026';
+export const PRIVACY_UPDATED = '2 January 2027';
 export const PRIVACY_URL = 'https://melo-moment.pages.dev/privacy';
+export const CONTACT_EMAIL = 'melomomenthq@gmail.com';
 
 export interface PrivacySection {
   title: string;
@@ -93,7 +94,7 @@ export const PRIVACY: PrivacySection[] = [
     title: 'Changes and questions',
     paragraphs: [
       'If this policy changes, the new version is published here and on the Melo Moment website with a new date.',
-      'Questions? Open an issue on the Melo Moment GitHub page: github.com/Siddharth692k/Melo-Moment.',
+      `Questions? Email ${CONTACT_EMAIL}, or open an issue on the Melo Moment GitHub page: github.com/Siddharth692k/Melo-Moment.`,
     ],
   },
 ];

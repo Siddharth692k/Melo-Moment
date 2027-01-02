@@ -3,7 +3,7 @@ import { SvgXml } from 'react-native-svg';
 import { APP_QR_SVG, APP_URL } from '@/lib/app-qr';
 import { openScreen } from '@/lib/open-screen';
 import { router } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 import { Card, RowLine, useRowBorder } from '@/components/Card';
 import { Pressable } from '@/components/Pressable';
 import { Icon, type IconName } from '@/components/Icon';
@@ -13,6 +13,8 @@ import { IS_SUPPORTED } from '@/lib/library';
 import { useLook } from '@/lib/look';
 import { APP_VERSION, behindText, CAN_UPDATE, useUpdate } from '@/lib/updates';
 import { useTheme } from '@/theme/theme';
+
+const INSTAGRAM_URL = 'https://www.instagram.com/melomomenthq/';
 
 interface Row {
   icon: IconName;
@@ -48,6 +50,8 @@ export default function Settings() {
       : []),
     { icon: 'play', title: 'How to use', detail: 'Guide and welcome tour', go: () => openScreen('/guide') },
     { icon: 'heart', title: 'Privacy policy', detail: 'What the app keeps, and where', go: () => openScreen('/privacy') },
+    // Leaves the app: opens in Instagram, or the browser if it isn't installed.
+    { icon: 'instagram', title: 'Instagram', detail: '@melomomenthq', go: () => void Linking.openURL(INSTAGRAM_URL).catch(() => {}) },
   ];
 
   const list = (rows: Row[]) => (

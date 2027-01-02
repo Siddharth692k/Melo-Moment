@@ -1,28 +1,38 @@
 {
-  "version": "0.11.0",
-  "versionCode": 21,
+  "version": "0.11.1",
+  "versionCode": 23,
   "date": "2027-01-02",
-  "url": "https://github.com/Siddharth692k/Melo-Moment/releases/download/v0.11.0/MeloMoment_02012027_v0.11.0.apk",
-  "size": 39906112,
-  "sha256": "156719ba07309b882f4037262dea57021cdce13ecfb82aefe69a54b2e796f361",
+  "url": "https://github.com/Siddharth692k/Melo-Moment/releases/download/v0.11.1/MeloMoment_02012027_v0.11.1.apk",
+  "size": 39907556,
+  "sha256": "76350db705f3cf08fd1623e38df65d6bf9e4003d1e85f2e15dbd17dbde14d9d9",
   "notes": [
-    "A new layout for the Glass style, with a floating bar at the bottom",
-    "In Glass, adding or editing a memory slides up in a panel",
-    "Livelier movement in Glass: pop-ups, panels, pages and photos",
-    "The + button opens a menu: photos, a short video and more"
+    "A warning that Google Photos' \"Storage saver\" removes a memory's sound, and how to keep it",
+    "Email us from Settings › Privacy policy",
+    "A link to Melo Moment on Instagram in Settings"
   ],
   "previous": {
-    "version": "0.10.1",
-    "versionCode": 22,
-    "url": "https://github.com/Siddharth692k/Melo-Moment/releases/download/v0.11.0/MeloMoment_back_to_v0.10.1.apk",
-    "size": 39919499,
-    "sha256": "2d180dc7265fb93c81990b533c1c6db42402ddfd0f6a1760048794ef441c572a",
+    "version": "0.11.0",
+    "versionCode": 24,
+    "url": "https://github.com/Siddharth692k/Melo-Moment/releases/download/v0.11.1/MeloMoment_back_to_v0.11.0.apk",
+    "size": 40001475,
+    "sha256": "1eba31aba6861f99bd81be2197679c10458c32602d1522e24c4df0b700ff49dc",
     "abis": [
       "arm64-v8a",
       "armeabi-v7a"
     ]
   },
   "earlier": [
+    {
+      "version": "0.11.0",
+      "versionCode": 21,
+      "date": "2027-01-02",
+      "notes": [
+        "A new layout for the Glass style, with a floating bar at the bottom",
+        "In Glass, adding or editing a memory slides up in a panel",
+        "Livelier movement in Glass: pop-ups, panels, pages and photos",
+        "The + button opens a menu: photos, a short video and more"
+      ]
+    },
     {
       "version": "0.10.1",
       "versionCode": 19,
