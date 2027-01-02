@@ -36,6 +36,5 @@ export function UpdateHost({ ready }: { ready: boolean }) {
     };
   }, [free]);
 
-  if (percent === null) return null;
   return <ProgressWindow title="Downloading Melo Moment" percent={percent} waiting="Starting…" onCancel={cancelUpdate} />;
 }

@@ -1,9 +1,10 @@
 import { setHand, useHand } from '@/lib/hand';
-import { radius, space } from '@melo/design';
+import { space } from '@melo/design';
 import * as DocumentPicker from 'expo-document-picker';
 import { onePicker } from '@/lib/one-picker';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { Card, PillChoice, RowLine, Switch, useNoteInset, usePillFits, useRowBorder } from '@/components/Card';
 import { Pressable } from '@/components/Pressable';
 import { showDialog } from '@/components/Dialog';
 import { toastDone, toastFailed } from '@/components/Toast';
@@ -37,18 +38,18 @@ const OPTIONS: { value: Appearance; label: string; detail: string }[] = [
 ];
 
 /** A titled group of rows (one card), with an optional short note under it. */
-export function Group({ title, note, children }: { title?: string; note?: string; children: React.ReactNode }) {
-  const { colors } = useTheme();
+export function Group({ title, note, flush, children }: { title?: string; note?: string; /** Classic: the title starts at the card's very edge. */ flush?: boolean; children: React.ReactNode }) {
+  const inset = useNoteInset();
   return (
     <View style={{ gap: space.sm }}>
       {title ? (
-        <Text variant="label" muted style={{ paddingHorizontal: space.xs }}>
+        <Text variant="label" muted style={{ paddingHorizontal: flush && inset === space.xs ? 0 : inset }}>
           {title}
         </Text>
       ) : null}
-      <View style={[styles.group, { backgroundColor: colors.surface, borderColor: colors.border }]}>{children}</View>
+      <Card>{children}</Card>
       {note ? (
-        <Text variant="caption" muted style={{ paddingHorizontal: space.xs }}>
+        <Text variant="caption" muted style={{ paddingHorizontal: inset }}>
           {note}
         </Text>
       ) : null}
@@ -59,6 +60,7 @@ export function Group({ title, note, children }: { title?: string; note?: string
 /** One choice in a radio group. */
 function Choice({ label, detail, selected, first, onPress, feedback }: { label: string; detail?: string; selected: boolean; first?: boolean; onPress(): void; feedback?: boolean }) {
   const { colors } = useTheme();
+  const border = useRowBorder();
   return (
     <Pressable
       feedback={feedback}
@@ -66,8 +68,9 @@ function Choice({ label, detail, selected, first, onPress, feedback }: { label: 
       accessibilityState={{ checked: selected }}
       accessibilityLabel={detail ? `${label}. ${detail}` : label}
       onPress={onPress}
-      style={({ pressed }) => [styles.option, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }, { opacity: pressed ? 0.7 : 1 }]}
+      style={({ pressed }) => [styles.option, !first && border, { opacity: pressed ? 0.7 : 1 }]}
     >
+      {!first && <RowLine />}
       <View style={{ flex: 1 }}>
         <Text variant="label">{label}</Text>
         {detail ? (
@@ -81,6 +84,34 @@ function Choice({ label, detail, selected, first, onPress, feedback }: { label: 
   );
 }
 
+/** One choice out of a few short ones: a list with a tick, or in Glass a pill when the words fit. */
+function Choices<T extends string>({ title, note, flush, options, value, onChange, feedback }: { title: string; note?: string; flush?: boolean; options: { value: T; label: string; detail?: string }[]; value: T; onChange(v: T): void; feedback?: boolean }) {
+  const inset = useNoteInset();
+  const fits = usePillFits(options.map((o) => o.label));
+  if (useLook() === 'glass' && fits) {
+    return (
+      <View style={{ gap: space.sm }}>
+        <Text variant="label" muted style={{ paddingHorizontal: inset }}>
+          {title}
+        </Text>
+        <PillChoice options={options} value={value} onChange={onChange} label={title} feedback={feedback} />
+        {note ? (
+          <Text variant="caption" muted style={{ paddingHorizontal: inset }}>
+            {note}
+          </Text>
+        ) : null}
+      </View>
+    );
+  }
+  return (
+    <Group title={title} note={note} flush={flush}>
+      {options.map((o, i) => (
+        <Choice key={o.value} first={i === 0} label={o.label} detail={o.detail} selected={value === o.value} feedback={feedback} onPress={() => onChange(o.value)} />
+      ))}
+    </Group>
+  );
+}
+
 const LOOKS: { value: Look; label: string; detail: string }[] = [
   { value: 'classic', label: 'Classic', detail: 'Solid buttons' },
   { value: 'glass', label: 'Glass', detail: 'See-through buttons, like curved glass' },
@@ -90,11 +121,7 @@ const LOOKS: { value: Look; label: string; detail: string }[] = [
 function LookSection() {
   const look = useLook();
   return (
-    <Group title="Style" note={GLASS_BENDS ? undefined : 'On this phone glass is simpler: bending what’s behind it needs Android 13.'}>
-      {LOOKS.map((o, i) => (
-        <Choice key={o.value} first={i === 0} label={o.label} detail={o.detail} selected={look === o.value} onPress={() => setLook(o.value)} />
-      ))}
-    </Group>
+    <Choices title="Style" note={GLASS_BENDS ? undefined : 'On this phone glass is simpler: bending what’s behind it needs Android 13.'} options={LOOKS} value={look} onChange={(v) => setLook(v)} />
   );
 }
 
@@ -103,11 +130,7 @@ export function AppearancePage() {
   const { appearance, setAppearance } = useTheme();
   return (
     <>
-      <Group title="Theme">
-        {OPTIONS.map((o, i) => (
-          <Choice key={o.value} first={i === 0} label={o.label} detail={o.detail} selected={appearance === o.value} onPress={() => setAppearance(o.value)} />
-        ))}
-      </Group>
+      <Choices title="Theme" options={OPTIONS} value={appearance} onChange={setAppearance} />
       <LookSection />
       <GalleryMarkSection />
       <RotationSection />
@@ -165,14 +188,7 @@ function GalleryMarkSection() {
 
 /** Settings › Appearance › Buttons for: which side the main buttons sit on. */
 function HandSection() {
-  const hand = useHand();
-  return (
-    <Group title="Buttons for">
-      {HANDS.map((o, i) => (
-        <Choice key={o.value} first={i === 0} label={o.label} detail={o.detail} selected={hand === o.value} onPress={() => setHand(o.value)} />
-      ))}
-    </Group>
-  );
+  return <Choices title="Buttons for" options={HANDS} value={useHand()} onChange={setHand} />;
 }
 
 const VIBRATION_LABELS: Record<FeedbackLevel, string> = { off: 'Off', low: 'Light', medium: 'Medium', high: 'Strong' };
@@ -195,16 +211,22 @@ export function SoundPage() {
   }
   return (
     <>
-      <Group title="Vibration" note="A small vibration when you tap, drag a slider or save.">
-        {FEEDBACK_LEVELS.map((l, i) => (
-          <Choice key={l} first={i === 0} label={VIBRATION_LABELS[l]} selected={levels.vibration === l} feedback={false} onPress={() => choose('vibration', l)} />
-        ))}
-      </Group>
-      <Group title="Click sounds" note="A click when you tap. It follows your phone’s system volume and stays quiet on silent, and it never interrupts a memory’s song.">
-        {FEEDBACK_LEVELS.map((l, i) => (
-          <Choice key={l} first={i === 0} label={CLICK_LABELS[l]} selected={levels.click === l} feedback={false} onPress={() => choose('click', l)} />
-        ))}
-      </Group>
+      <Choices
+        title="Vibration"
+        note="A small vibration when you tap, drag a slider or save."
+        options={FEEDBACK_LEVELS.map((l) => ({ value: l, label: VIBRATION_LABELS[l] }))}
+        value={levels.vibration}
+        feedback={false}
+        onChange={(l) => choose('vibration', l)}
+      />
+      <Choices
+        title="Click sounds"
+        note="A click when you tap. It follows your phone’s system volume and stays quiet on silent, and it never interrupts a memory’s song."
+        options={FEEDBACK_LEVELS.map((l) => ({ value: l, label: CLICK_LABELS[l] }))}
+        value={levels.click}
+        feedback={false}
+        onChange={(l) => choose('click', l)}
+      />
     </>
   );
 }
@@ -236,7 +258,8 @@ export function SecurityPage() {
 
 /** Settings › Storage: space used, clear cache. */
 export function StoragePage() {
-  const { colors } = useTheme();
+  const border = useRowBorder();
+  const inset = useNoteInset();
   const library = useLibrary();
   const [use, setUse] = useState<(StorageUse & { memories: number }) | null>(null);
   const [busy, setBusy] = useState<'clear' | null>(null);
@@ -284,7 +307,8 @@ export function StoragePage() {
     <>
       <Group title="Space used" note={`Memories are saved in ${backend.location}.`}>
         {rows.map((row, i) => (
-          <View key={row.label} style={[styles.option, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }]}>
+          <View key={row.label} style={[styles.option, i > 0 && border]}>
+            {i > 0 && <RowLine />}
             <Text variant="label" style={{ flex: 1 }}>
               {row.label}
             </Text>
@@ -294,7 +318,7 @@ export function StoragePage() {
       </Group>
       <View style={{ gap: space.sm }}>
         <PrimaryButton label="Clear cache" variant="secondary" busy={busy === 'clear'} onPress={onClearCache} />
-        <Text variant="caption" muted style={{ paddingHorizontal: space.xs }}>
+        <Text variant="caption" muted style={{ paddingHorizontal: inset }}>
           Never deletes your memories or recordings.
         </Text>
       </View>
@@ -304,6 +328,7 @@ export function StoragePage() {
 
 /** Settings › Backup: Google Drive and the backup file. */
 export function BackupPage() {
+  const inset = useNoteInset();
   const library = useLibrary();
   const [busy, setBusy] = useState<'backup' | 'restore' | null>(null);
   const [version, setVersion] = useState(0);
@@ -342,20 +367,20 @@ export function BackupPage() {
     <>
       <DriveSection />
       <View style={{ gap: space.sm }}>
-        <Text variant="label" muted style={{ paddingHorizontal: space.xs }}>
+        <Text variant="label" muted style={{ paddingHorizontal: inset }}>
           Backup file
         </Text>
-        <Text muted style={{ paddingHorizontal: space.xs }}>
+        <Text muted style={{ paddingHorizontal: inset }}>
           Everything in one file. Keep it anywhere, and open it with Melo Moment to restore.
         </Text>
-        <Text variant="caption" muted style={{ paddingHorizontal: space.xs }}>
+        <Text variant="caption" muted style={{ paddingHorizontal: inset }}>
           {summary
             ? `${summary.memories} ${summary.memories === 1 ? 'memory' : 'memories'}, ${summary.locks} ${summary.locks === 1 ? 'lock' : 'locks'}, ${summary.recordings} ${summary.recordings === 1 ? 'recording' : 'recordings'}, about ${formatBytes(summary.bytes)}`
             : 'Counting…'}
         </Text>
         <PrimaryButton label="Back up" icon="share" busy={busy === 'backup'} onPress={onBackup} />
         <PrimaryButton label="Restore a backup" variant="secondary" busy={busy === 'restore'} onPress={onRestore} />
-        <Text variant="caption" muted style={{ paddingHorizontal: space.xs }}>
+        <Text variant="caption" muted style={{ paddingHorizontal: inset }}>
           Keep the file private. Locked memories need their recovery code on a new phone.
         </Text>
       </View>
@@ -383,6 +408,8 @@ function confirmLockedBackup(): Promise<boolean> {
 
 /** Settings › Security: app lock (set, on/off, change, remove) and fingerprint unlock. */
 function SecuritySection() {
+  const glass = useLook() === 'glass';
+  const inset = useNoteInset();
   const { colors } = useTheme();
   const [status, setStatus] = useState<AppLockStatus | null>(null);
   const [setting, setSetting] = useState(false);
@@ -406,10 +433,10 @@ function SecuritySection() {
   const lock = status?.set ? status : null;
   return (
     <View style={{ gap: space.sm }}>
-      <Text variant="label" muted>
+      <Text variant="label" muted style={glass && { paddingHorizontal: inset }}>
         App lock and fingerprint
       </Text>
-      <View style={[styles.group, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+      <Card>
         {lock ? (
           <ToggleRow
             first
@@ -445,9 +472,9 @@ function SecuritySection() {
             onChange={toggleBio}
           />
         )}
-      </View>
+      </Card>
       {lock && (
-        <View style={{ flexDirection: 'row', gap: space.lg }}>
+        <View style={[{ flexDirection: 'row', gap: space.lg }, glass && { paddingHorizontal: inset }]}>
           <Text
             variant="label"
             color={colors.accentText}
@@ -468,7 +495,7 @@ function SecuritySection() {
           </Text>
         </View>
       )}
-      <Text variant="caption" muted style={{ paddingHorizontal: space.xs }}>
+      <Text variant="caption" muted style={{ paddingHorizontal: inset }}>
         The app lock asks when you open Melo Moment, and after 30 seconds away.
       </Text>
       <AppLockSetupSheet
@@ -502,51 +529,19 @@ const ROTATIONS: { value: Rotation; label: string; detail: string }[] = [
 
 /** Settings › Screen rotation. */
 function RotationSection() {
-  const { colors } = useTheme();
   const [rotation, setRotation] = useState<Rotation>(() => loadSettings().rotation);
   function choose(r: Rotation) {
     setRotation(r);
     saveSettings({ ...loadSettings(), rotation: r });
     applyRotation(r);
   }
-  return (
-    <View style={{ gap: space.sm }}>
-      <Text variant="label" muted>
-        Screen rotation
-      </Text>
-      <View accessibilityRole="radiogroup" style={[styles.group, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-        {ROTATIONS.map((o, i) => {
-          const selected = rotation === o.value;
-          return (
-            <Pressable
-              key={o.value}
-              accessibilityRole="radio"
-              accessibilityState={{ checked: selected }}
-              accessibilityLabel={`${o.label}. ${o.detail}`}
-              onPress={() => choose(o.value)}
-              style={({ pressed }) => [
-                styles.option,
-                i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-                { opacity: pressed ? 0.7 : 1 },
-              ]}
-            >
-              <View style={{ flex: 1 }}>
-                <Text variant="label">{o.label}</Text>
-                <Text variant="caption" muted>
-                  {o.detail}
-                </Text>
-              </View>
-              {selected && <Icon name="check" size={22} color={colors.accentText} />}
-            </Pressable>
-          );
-        })}
-      </View>
-    </View>
-  );
+  return <Choices title="Screen rotation" flush options={ROTATIONS} value={rotation} onChange={choose} />;
 }
 
 /** Settings › Google Drive: connect, back up now, automatic daily backup, restore, disconnect. */
 function DriveSection() {
+  const glass = useLook() === 'glass';
+  const inset = useNoteInset();
   const { colors } = useTheme();
   const drive = useDriveStatus();
   const [email, setEmail] = useState<string | null>(() => (isGoogleConnected() ? googleEmail() : null));
@@ -626,18 +621,18 @@ function DriveSection() {
 
   return (
     <View style={{ gap: space.sm }}>
-      <Text variant="label" muted>
+      <Text variant="label" muted style={glass && { paddingHorizontal: inset }}>
         Google Drive
       </Text>
       {!email ? (
         <>
-          <Text muted style={{ paddingHorizontal: space.xs }}>A copy of every memory in your own Google Drive.</Text>
+          <Text muted style={{ paddingHorizontal: inset }}>A copy of every memory in your own Google Drive.</Text>
           <PrimaryButton label="Connect Google Drive" icon="share" busy={connecting} onPress={connect} />
-          <Text variant="caption" muted style={{ paddingHorizontal: space.xs }}>Melo Moment sees only the files it adds.</Text>
+          <Text variant="caption" muted style={{ paddingHorizontal: inset }}>Melo Moment sees only the files it adds.</Text>
         </>
       ) : (
         <>
-          <View style={[styles.group, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <Card>
             <View style={styles.option}>
               <View style={{ flex: 1 }}>
                 <Text variant="label">{email}</Text>
@@ -664,7 +659,7 @@ function DriveSection() {
               disabled={!prefs.auto}
               onChange={(v) => savePrefs({ ...prefs, wifi: v })}
             />
-          </View>
+          </Card>
           <PrimaryButton
             label="Back up now"
             icon="share"
@@ -685,10 +680,10 @@ function DriveSection() {
             disabled={drive.running !== null}
             onPress={restore}
           />
-          <Text variant="label" color={colors.accentText} onPress={disconnect} accessibilityRole="button" style={{ paddingVertical: space.sm }}>
+          <Text variant="label" color={colors.accentText} onPress={disconnect} accessibilityRole="button" style={[{ paddingVertical: space.sm }, glass && { paddingHorizontal: inset }]}>
             Disconnect Google Drive
           </Text>
-          <Text variant="caption" muted style={{ paddingHorizontal: space.xs }}>Saved in a Melo Moment folder in your Drive.</Text>
+          <Text variant="caption" muted style={{ paddingHorizontal: inset }}>Saved in a Melo Moment folder in your Drive.</Text>
         </>
       )}
     </View>
@@ -712,7 +707,7 @@ export function ToggleRow({
   /** The first row of a group has no line above it. */
   first?: boolean;
 }) {
-  const { colors } = useTheme();
+  const border = useRowBorder();
   return (
     <Pressable
       accessibilityRole="switch"
@@ -722,27 +717,23 @@ export function ToggleRow({
       onPress={() => onChange(!value)}
       style={({ pressed }) => [
         styles.option,
-        !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+        !first && border,
         { opacity: disabled ? 0.45 : pressed ? 0.7 : 1 },
       ]}
     >
+      {!first && <RowLine />}
       <View style={{ flex: 1 }}>
         <Text variant="label">{label}</Text>
         <Text variant="caption" muted>
           {detail}
         </Text>
       </View>
-      <View style={[styles.track, { backgroundColor: value ? colors.primary : colors.border }]}>
-        <View style={[styles.knob, { alignSelf: value ? 'flex-end' : 'flex-start' }]} />
-      </View>
+      <Switch on={value} />
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  track: { width: 44, height: 26, borderRadius: 13, padding: 3, justifyContent: 'center' },
-  knob: { width: 20, height: 20, borderRadius: 10, backgroundColor: '#FFFFFF' },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.sm, paddingBottom: space.sm },
-  group: { borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
   option: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.md, minHeight: 60 },
 });

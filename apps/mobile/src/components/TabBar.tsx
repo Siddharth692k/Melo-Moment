@@ -1,6 +1,7 @@
 import { space } from '@melo/design';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import type { MenuAnchor } from './GlassMenu';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -105,7 +106,7 @@ export function useTabBar(count: number, at: number, onPick: (i: number) => void
 
 type Bar = ReturnType<typeof useTabBar>;
 
-export function TabBar<K extends string>({ bar, glass, tabs, onAdd }: { bar: Bar; glass: string; tabs: Tab<K>[]; onAdd(): void }) {
+export function TabBar<K extends string>({ bar, glass, tabs, onAdd }: { bar: Bar; glass: string; tabs: Tab<K>[]; onAdd(at: MenuAnchor): void }) {
   const { scheme, colors } = useTheme();
   const { tab, full, side, bottom, leftHand, x, lift, stretch, small, count, at, onPick } = bar;
 

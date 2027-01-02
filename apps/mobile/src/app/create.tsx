@@ -13,7 +13,7 @@ import { isUnlocked, listVault, lockForCollection, saveIntoLock } from '@/lib/va
  * and the plain copy is removed once the memory is saved.
  */
 export default function Create() {
-  const params = useLocalSearchParams<{ folder?: string; photo?: string; replace?: string; replaceName?: string }>();
+  const params = useLocalSearchParams<{ folder?: string; photo?: string; replace?: string; replaceName?: string; pick?: 'photos' | 'videos' }>();
   // Saving into a closed locked collection asks for its secret first.
   const [asking, setAsking] = useState<{ lockId: string; folder: string; resolve(): void; reject(e: Error): void } | null>(null);
 
@@ -24,6 +24,7 @@ export default function Create() {
   return (
     <>
       <MemoryEditor
+        pick={params.pick}
         initial={{
           photo: params.photo ? { uri: params.photo, width: 0, height: 0, name: params.replace ? 'Photo without sound' : 'Opened photo' } : null,
           song: null,

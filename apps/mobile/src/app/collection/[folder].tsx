@@ -10,6 +10,8 @@ import { showDialog } from '@/components/Dialog';
 import { toastDone, toastFailed, useToastLift } from '@/components/Toast';
 import { CollectionPicker } from '@/components/CollectionPicker';
 import { Icon } from '@/components/Icon';
+import { AddButton } from '@/components/AddButton';
+import { openAddMenu } from '@/components/add-menu';
 import { LockedTile } from '@/components/LockedTile';
 import { useMemoryMenu } from '@/components/MemoryMenu';
 import { MemoryTile } from '@/components/MemoryTile';
@@ -320,7 +322,7 @@ export default function CollectionScreen() {
             Add a memory to this collection, or move one here from its player screen.
           </Text>
           <View style={{ alignSelf: 'stretch', marginTop: space.md }}>
-            <PrimaryButton label="Add a memory" icon="plus" onPress={() => openScreen({ pathname: '/create', params: { folder } })} />
+            <AddButton folder={folder} />
           </View>
         </View>
       ) : (
@@ -425,7 +427,7 @@ export default function CollectionScreen() {
           kind={scheme}
           icon="plus"
           label={`Add a memory to ${folder}`}
-          onPress={() => openScreen({ pathname: '/create', params: { folder } })}
+          onPress={(at) => openAddMenu({ at, folder })}
           color={colors.text}
           size={64}
           iconSize={30}
@@ -436,7 +438,7 @@ export default function CollectionScreen() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Add a memory to ${folder}`}
-          onPress={() => openScreen({ pathname: '/create', params: { folder } })}
+          onPress={() => openAddMenu({ folder })}
           style={({ pressed }) => [styles.fab, fabSide(hand), { bottom: insets.bottom + space.xl, opacity: pressed ? 0.85 : 1 }]}
         >
           <View style={[styles.fabInner, { backgroundColor: colors.primary }]}>

@@ -2,7 +2,7 @@
 
 > **Deferred by the owner (21 Dec 2026), do later:** W3 (LinkedIn post), P1 (QR sharing between nearby phones), P2 (sync across platforms), L1–L3 (shared collections and links).
 
-Collected from user feedback, 17 December 2026. Latest release: **v0.10.1** (31 Dec 2026).
+Collected from user feedback, 17 December 2026. Latest release: **v0.11.0** (2 Jan 2027).
 
 Legend: **Free** = no running cost. **Paid** = needs a server, storage or accounts.
 
@@ -52,7 +52,7 @@ Legend: **Free** = no running cost. **Paid** = needs a server, storage or accoun
 | F22 | True black dark mode | **Built 31 Dec 2026, confirmed on the phone (v0.10.0):** dark tokens in `packages/design`. |
 | F23 | Go back to the version before | **Built 31 Dec 2026, confirmed on the phone (v0.10.0):** Settings › Updates. The last release is published again with a higher `versionCode` (`npm run build:apk <released APK>`), so every release raises `versionCode` by 2. One step back only. |
 | F24 | Phones with 32-bit Android | **Built 31 Dec 2026 (v0.10.0):** one APK with arm64 and 32-bit code. The 32-bit part started on a 64-bit phone; not yet tried on a real 32-bit phone (Galaxy A13). |
-| F25 | iOS layout for the Glass style | **In progress (from 2 Jan 2027).** Glass only; Classic stays as it is. Preview: `docs/mockups/ios-glass.html`. Stage 1, the bottom bar (`components/TabBar.tsx`: Memories, Collections, Favourites and +, with a lens that slides), stage 2, the memory screen with ⋯ and a clearer player, stage 3, menus that grow from their button or from a held picture (`components/GlassMenu.tsx`, opened with `showDialog(…, from)`), and stage 4, adding a memory in a panel over the page (`components/GlassSheet.tsx`), are built and confirmed on the phone. Next: 5 How to use, website screens and release. |
+| F25 | iOS layout for the Glass style | **Done (v0.11.0, 2 Jan 2027).** Glass only; Classic stays as it is. Preview: `docs/mockups/ios-glass.html`. Stage 1, the bottom bar (`components/TabBar.tsx`: Memories, Collections, Favourites and +, with a lens that slides), stage 2, the memory screen with ⋯ and a clearer player, stage 3, menus that grow from their button or from a held picture (`components/GlassMenu.tsx`, opened with `showDialog(…, from)`), and stage 4, adding a memory in a panel over the page (`components/GlassSheet.tsx`), are built and confirmed on the phone. Movement (Glass only): pop-ups grow from the tap (`components/PopUp.tsx`), bottom panels spring and pull down (`components/BottomSheet.tsx`), pages slide softly (`plugins/with-glass-slides.js`, and `PageView` in `app/index.tsx` for the bar's three pages), and a memory's photo flies from its tile and back (`components/PhotoFlight.tsx`). The + button opens a menu in both styles (`components/add-menu.ts`). Stage 5 is built: editing a memory in the same panel, How to use in each style's words (`lib/guide.ts`), the Settings pages (`components/Card.tsx`: soft cards, pills for short choices, wide switches, a large title that moves up into the header), and the website screens. |
 | D1 | Android developer verification | Global rollout starts January 2027, spreading over several months. Unregistered apps need Android's advanced flow. Free limited account: up to 20 devices. The owner has to register. |
 
 ## Website and outreach: now, free

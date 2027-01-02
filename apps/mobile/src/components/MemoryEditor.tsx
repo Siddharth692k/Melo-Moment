@@ -4,14 +4,15 @@ import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useNavigation, usePreventRemove } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
+import type { SharedValue } from 'react-native-reanimated';
 import { Pressable } from '@/components/Pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { showDialog } from './Dialog';
 import { ClipPicker, VoiceClipPicker } from './ClipPicker';
 import { CoverSheet, pickCoverPicture } from './CoverSheet';
 import { CollectionPicker } from './CollectionPicker';
-import { BottomSheet } from './BottomSheet';
+import { BottomSheet, SheetModal } from './BottomSheet';
 import { Bead } from './Glass';
 import { GlassSheet } from './GlassSheet';
 import { Icon } from './Icon';
@@ -173,6 +174,10 @@ interface EditorProps {
   editing?: boolean;
   /** Saves, then returns where to go next. */
   onSave(result: EditorResult): Promise<() => void>;
+  /** How far down the glass panel is, when one was already there while this loaded. */
+  sheetY?: SharedValue<number>;
+  /** What was chosen in the + menu: the gallery opens with only those, the first time. */
+  pick?: 'photos' | 'videos';
 }
 
 /** A comparable snapshot of the editor's choices, to know whether anything changed. */
@@ -186,9 +191,9 @@ function pickProblem(e: unknown): string {
   return /metadata from\s+video/i.test(message) ? 'One of the videos you chose is damaged or can’t be read. Choose again without it.' : message;
 }
 
-const openGallery = (room: number) =>
+const openGallery = (room: number, only?: 'photos' | 'videos') =>
   ImagePicker.launchImageLibraryAsync({
-    mediaTypes: MeloStore?.makeClip ? ['images', 'videos'] : ['images'],
+    mediaTypes: only === 'videos' ? ['videos'] : only === 'photos' || !MeloStore?.makeClip ? ['images'] : ['images', 'videos'],
     quality: 1,
     exif: false,
     allowsMultipleSelection: true,
@@ -199,7 +204,7 @@ const openGallery = (room: number) =>
   });
 
 /** The memory editor, used for new memories and for editing saved ones. */
-export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) {
+export function MemoryEditor({ initial, editing = false, onSave, sheetY, pick }: EditorProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const screen = useWindowDimensions();
@@ -248,8 +253,8 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
   // A new memory is made in steps: photos, then sound, then details. A photo opened from
   // another app is already chosen, so that starts at the sound.
   const guided = !editing;
-  // In the Glass style the steps are a panel over the page they were opened from.
-  const sheetLook = useLook() === 'glass' && guided;
+  // In the Glass style it is a panel over the page it was opened from.
+  const sheetLook = useLook() === 'glass';
   /** Pulled down, or tapped above: that leaves from any step, where Back goes one step back. */
   const wantsOut = useRef(false);
   const [step, setStep] = useState(() => (guided && initial.photo ? 1 : 0));
@@ -290,7 +295,8 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
     if (leaving && !sheetLook) navigation.dispatch(leaving);
   }, [leaving, navigation, sheetLook]);
   // In the steps, Back (button or gesture) goes to the previous step first.
-  usePreventRemove(dirty || ((sheetLook || (guided && step > 0)) && !saved && !leaving), ({ data }) => {
+  // A saved edit goes back to its memory, so there the glass panel slides away too.
+  usePreventRemove(dirty || (((sheetLook && (editing || !saved)) || (guided && step > 0 && !saved)) && !leaving), ({ data }) => {
     const out = wantsOut.current;
     wantsOut.current = false;
     if (guided && step > 0 && !out) {
@@ -330,12 +336,12 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
   useEffect(() => {
     if (!guided || visited.current.has(step)) return;
     visited.current.add(step);
-    if (step === 0 && photos.length === 0) void addPhotos();
+    if (step === 0 && photos.length === 0) void addPhotos(pick);
     if (step === 1 && !song && !voice) chooseSong();
   });
 
   /** Picks photos from the gallery and adds them after the ones already chosen. */
-  async function addPhotos() {
+  async function addPhotos(only?: 'photos' | 'videos') {
     setError(null);
     const room = MAX_PHOTOS - photos.length;
     if (room <= 0) {
@@ -345,7 +351,7 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
     if (picking) return;
     setPicking(true);
     try {
-      const result = await onePicker(() => openGallery(room));
+      const result = await onePicker(() => openGallery(room, only));
       if (!result || result.canceled || result.assets.length === 0) return;
       const picked: PickedPhoto[] = [];
       let videosLeft = MAX_VIDEOS - photos.filter((p) => p.video).length;
@@ -735,7 +741,7 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
             accessibilityRole="button"
             accessibilityLabel="Add photos or videos"
             accessibilityState={{ busy: picking }}
-            onPress={addPhotos}
+            onPress={() => void addPhotos()}
             style={[styles.thumb, styles.addThumb, { backgroundColor: colors.surface, borderColor: colors.border }]}
           >
             {picking ? <Loader kind="photo" color={colors.accentText} /> : <Icon name="plus" size={22} color={colors.accentText} />}
@@ -1011,6 +1017,13 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
     </>
   );
 
+  /** From the glass panel: pulled down, or tapped above it. */
+  const askToLeave = () => {
+    if (busy === 'save') return;
+    wantsOut.current = true;
+    router.back();
+  };
+
   if (guided) {
     const stepName = STEPS[step];
     const next =
@@ -1057,7 +1070,7 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
               accessibilityRole="button"
               accessibilityLabel="Choose photos or videos"
               accessibilityState={{ busy: picking }}
-              onPress={addPhotos}
+              onPress={() => void addPhotos()}
               style={[styles.stageInner, styles.stageEmpty, { backgroundColor: colors.surface, borderColor: colors.border }]}
             >
               {picking ? <Loader kind="photo" size={36} color={colors.accentText} /> : <Icon name="photo" size={36} color={colors.accentText} />}
@@ -1109,11 +1122,6 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
       </>
     );
     if (sheetLook) {
-      const askToLeave = () => {
-        if (busy === 'save') return;
-        wantsOut.current = true;
-        router.back();
-      };
       return (
         <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
           <GlassSheet head={head} leaving={leaving !== null} onAskToLeave={askToLeave} onGone={() => leaving && navigation.dispatch(leaving)}>
@@ -1132,22 +1140,27 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
     );
   }
 
-  return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.background }} behavior="padding">
-      <View style={[styles.header, { paddingTop: Platform.OS === 'ios' ? space.md : insets.top + space.sm }]}>
-        <IconButton bead icon="close" label="Close" onPress={() => router.back()} />
-        <Text variant="title">{editing ? 'Edit memory' : 'New memory'}</Text>
-        <View style={{ width: 48 }} />
-      </View>
-
+  const saveButton = (
+    <>
+      <PrimaryButton label={editing ? 'Save changes' : 'Save memory'} icon="check" onPress={save} busy={busy === 'save'} disabled={missing !== null || busy === 'audio' || waiting} />
+      {(waitHint || missing) && (
+        <Text variant="caption" muted style={{ textAlign: 'center' }}>
+          {waitHint ?? `Choose ${missing} to save.`}
+        </Text>
+      )}
+    </>
+  );
+  const page = (
+    <>
       <ScrollView
         ref={scrollRef}
-        contentContainerStyle={[styles.body, readable, { paddingBottom: insets.bottom + space.xxl }]}
+        style={sheetLook && styles.panel}
+        contentContainerStyle={[styles.body, readable, { paddingBottom: sheetLook ? space.lg : insets.bottom + space.xxl }]}
         keyboardShouldPersistTaps="handled"
       >
         {shown ? (
           <View style={{ gap: space.sm }}>
-            <View style={{ height: screen.height * 0.4 }}>
+            <View style={{ height: screen.height * (sheetLook ? 0.34 : 0.4) }}>
               <PhotoStrip uris={photos.map((p) => p.uri)} videos={videos} still={preparing !== null || choosing !== null || viewing} index={Math.min(current, photos.length - 1)} onIndex={setCurrent} onPress={() => setViewing(true)} radius={radius.photo} />
               {photos.length > 1 && (
                 <View pointerEvents="none" style={[styles.counter, { backgroundColor: '#0008' }]}>
@@ -1162,7 +1175,7 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
             {photoTools}
           </View>
         ) : (
-          <ChoiceRow icon="photo" title="Choose photos or videos" detail="From your gallery · one or more" accent={colors.accentText} onPress={addPhotos} />
+          <ChoiceRow icon="photo" title="Choose photos or videos" detail="From your gallery · one or more" accent={colors.accentText} onPress={() => void addPhotos()} />
         )}
 
         {soundSection}
@@ -1171,16 +1184,40 @@ export function MemoryEditor({ initial, editing = false, onSave }: EditorProps) 
 
         {errorText}
 
-        <PrimaryButton label={editing ? 'Save changes' : 'Save memory'} icon="check" onPress={save} busy={busy === 'save'} disabled={missing !== null || busy === 'audio' || waiting} />
-        {(waitHint || missing) && (
-          <Text variant="caption" muted style={{ textAlign: 'center' }}>
-            {waitHint ?? `Choose ${missing} to save.`}
-          </Text>
-        )}
+        {!sheetLook && saveButton}
       </ScrollView>
-
+      {/* The glass panel keeps Save in sight, like the steps of a new memory. */}
+      {sheetLook && <View style={[styles.footer, readable, { paddingBottom: space.lg }]}>{saveButton}</View>}
+    </>
+  );
+  if (sheetLook) {
+    return (
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+        <GlassSheet head={<EditorHead sheet />} y={sheetY} leaving={leaving !== null} onAskToLeave={askToLeave} onGone={() => leaving && navigation.dispatch(leaving)}>
+          {page}
+        </GlassSheet>
+        {sheets}
+      </KeyboardAvoidingView>
+    );
+  }
+  return (
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.background }} behavior="padding">
+      <EditorHead />
+      {page}
       {sheets}
     </KeyboardAvoidingView>
+  );
+}
+
+/** The top of the page that edits a saved memory; `sheet` in a glass panel. */
+export function EditorHead({ sheet, onClose = () => router.back() }: { sheet?: boolean; onClose?(): void }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={[styles.header, sheet ? { paddingTop: 0, paddingHorizontal: space.lg } : { paddingTop: Platform.OS === 'ios' ? space.md : insets.top + space.sm }]}>
+      <IconButton bead icon="close" label="Close" onPress={onClose} />
+      <Text variant="title">Edit memory</Text>
+      <View style={{ width: 48 }} />
+    </View>
   );
 }
 
@@ -1211,7 +1248,7 @@ function SavedRecordings({ visible, onClose, onPick }: { visible: boolean; onClo
   const { colors } = useTheme();
   const recordings = visible ? listRecordings() : [];
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <SheetModal visible={visible} onClose={onClose}>
       <BottomSheet onClose={onClose} style={styles.sheet}>
         <Text variant="title" style={{ paddingHorizontal: space.xl }}>
           Saved recordings
@@ -1236,7 +1273,7 @@ function SavedRecordings({ visible, onClose, onPick }: { visible: boolean; onClo
           ))}
         </ScrollView>
       </BottomSheet>
-    </Modal>
+    </SheetModal>
   );
 }
 

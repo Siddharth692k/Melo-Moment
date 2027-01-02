@@ -1,36 +1,44 @@
 import { radius, space } from '@melo/design';
-import { Modal, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useFullHeight } from '@/theme/layout';
 import { useTheme } from '@/theme/theme';
-import { GLASS_DIM, usePanel } from './Glass';
+import { usePanel } from './Glass';
+import { PopCard, PopDim, PopUp } from './PopUp';
 import { Pressable } from './Pressable';
 import { Text } from './ui';
 
 /** A window for something that takes a moment and can be cancelled: a video, an update. */
-export function ProgressWindow({ title, percent, waiting, onCancel }: { title: string; percent: number; /** Shown until there's a percentage. */ waiting: string; onCancel(): void }) {
+export function ProgressWindow({ title, percent, waiting, onCancel }: { title: string; /** null: closed. */ percent: number | null; /** Shown until there's a percentage. */ waiting: string; onCancel(): void }) {
+  return (
+    <PopUp open={percent !== null} onRequestClose={onCancel}>
+      {percent !== null && <Progress title={title} percent={percent} waiting={waiting} onCancel={onCancel} />}
+    </PopUp>
+  );
+}
+
+function Progress({ title, percent, waiting, onCancel }: { title: string; percent: number; waiting: string; onCancel(): void }) {
   const { colors } = useTheme();
   const full = useFullHeight();
   const panel = usePanel(colors.surfaceRaised, 32);
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={onCancel}>
-      <View style={[styles.backdrop, full, panel.glass && { backgroundColor: GLASS_DIM }]}>
-        <View style={[styles.card, panel.box]} accessibilityViewIsModal>
-          {panel.back}
-          <Text variant="title">{title}</Text>
-          <Text muted>{percent > 0 ? `${percent}%` : waiting}</Text>
-          <View
-            style={[styles.track, { backgroundColor: colors.border }]}
-            accessibilityRole="progressbar"
-            accessibilityValue={{ min: 0, max: 100, now: percent }}
-          >
-            <View style={[styles.fill, { width: `${Math.max(2, percent)}%`, backgroundColor: colors.primary }]} />
-          </View>
-          <Pressable accessibilityRole="button" onPress={onCancel} hitSlop={6} style={styles.cancel}>
-            <Text muted>Cancel</Text>
-          </Pressable>
+    <View style={[styles.backdrop, full, panel.glass && { backgroundColor: 'transparent' }]}>
+      <PopDim />
+      <PopCard style={[styles.card, panel.box]} accessibilityViewIsModal>
+        {panel.back}
+        <Text variant="title">{title}</Text>
+        <Text muted>{percent > 0 ? `${percent}%` : waiting}</Text>
+        <View
+          style={[styles.track, { backgroundColor: colors.border }]}
+          accessibilityRole="progressbar"
+          accessibilityValue={{ min: 0, max: 100, now: percent }}
+        >
+          <View style={[styles.fill, { width: `${Math.max(2, percent)}%`, backgroundColor: colors.primary }]} />
         </View>
-      </View>
-    </Modal>
+        <Pressable accessibilityRole="button" onPress={onCancel} hitSlop={6} style={styles.cancel}>
+          <Text muted>Cancel</Text>
+        </Pressable>
+      </PopCard>
+    </View>
   );
 }
 

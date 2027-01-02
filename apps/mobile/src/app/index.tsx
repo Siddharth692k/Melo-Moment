@@ -1,12 +1,12 @@
 import { fabSide, useHand } from '@/lib/hand';
-import { openScreen } from '@/lib/open-screen';
+import { openScreen, tryOpenScreen } from '@/lib/open-screen';
 import { onThisDay } from '@melo/core';
 import { radius, space } from '@melo/design';
 import { Image } from 'expo-image';
 
-import { useCallback, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { BackHandler, FlatList, Platform, ScrollView, StyleSheet, View, useWindowDimensions, type HostInstance } from 'react-native';
-import Animated from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useFocusEffect } from 'expo-router';
 import { Pressable } from '@/components/Pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -22,7 +22,7 @@ import { anchorOf, useLifted } from '@/components/GlassMenu';
 import { PAGE_BACKDROPS } from '@/components/GlassSheet';
 import { BAR_HEIGHT, TabBar, TabLens, useBarBottom, useTabBar, type Tab } from '@/components/TabBar';
 import { TopFade } from '@/components/Screen';
-import { IconButton, PrimaryButton, Text } from '@/components/ui';
+import { IconButton, Text } from '@/components/ui';
 import { createCollection, type Collection } from '@/lib/collections';
 import { recoverWithDialogs } from '@/lib/recover';
 import type { StoredFile } from '@/lib/backend';
@@ -30,6 +30,9 @@ import { markedText, markOlder, useMarkProgress } from '@/lib/mark-older';
 import { loadSettings, saveSettings } from '@/lib/settings';
 import { IS_SUPPORTED, copyToCache, needsMarkChange, type Memory } from '@/lib/library';
 import { CoverImage } from '@/components/CoverImage';
+import { AddButton } from '@/components/AddButton';
+import { openAddMenu } from '@/components/add-menu';
+import { useFlightTile } from '@/components/PhotoFlight';
 import { showDialog } from '@/components/Dialog';
 import { toastDone, toastFailed, useToastLift } from '@/components/Toast';
 import { favoriteMemories, refreshLibrary, stillLocked, useLibrary } from '@/lib/library-store';
@@ -88,8 +91,16 @@ export default function Home() {
   // ---- The bottom bar's pages (Glass) ----
   const [picked, setPage] = useState<Page>('memories');
   const page = glass ? picked : 'memories';
-  // A page is made when it's first opened, and then keeps its place in the list.
+  const at = TABS.findIndex((t) => t.key === page);
+  const [from, setFrom] = useState(0);
+  // A page is made once the app has settled, or when it's opened, and then keeps its place in the list.
   const [made, setMade] = useState<Page[]>(['memories']);
+  const ready = glass !== null && memories !== null;
+  useEffect(() => {
+    if (!ready) return;
+    const timer = setTimeout(() => setMade(TABS.map((t) => t.key)), 1200);
+    return () => clearTimeout(timer);
+  }, [ready]);
   const memoriesList = useRef<FlatList>(null);
   const collectionsList = useRef<FlatList>(null);
   const favouritesList = useRef<FlatList>(null);
@@ -100,9 +111,10 @@ export default function Home() {
       list.current?.scrollToOffset({ offset: 0, animated: true });
     }
     if (!made.includes(next)) setMade([...made, next]);
+    setFrom(at);
     setPage(next);
   };
-  const bar = useTabBar(TABS.length, TABS.findIndex((t) => t.key === page), openPage);
+  const bar = useTabBar(TABS.length, at, openPage);
   const scroll = glass ? { onScroll: bar.onScroll, scrollEventThrottle: 16 } : undefined;
   // Back goes to Memories first, and only from there out of the app.
   useFocusEffect(
@@ -158,7 +170,7 @@ export default function Home() {
             </Text>
           )}
           <View style={{ alignSelf: 'stretch', marginTop: space.lg }}>
-            <PrimaryButton label="Add a memory" icon="plus" onPress={() => openScreen('/create')} />
+            <AddButton />
           </View>
         </View>
       </View>
@@ -229,9 +241,9 @@ export default function Home() {
       {/* The lens looks through this one: the pages and the bar over them. */}
       <GlassBackdrop name={`${glass}-bar`} style={styles.fill}>
         <BehindGlass glass={glass} color={colors.background}>
-          <PageView shown={page === 'memories'}>{memoriesPage}</PageView>
+          <PageView i={0} at={at} from={from}>{memoriesPage}</PageView>
           {made.includes('collections') && (
-            <PageView shown={page === 'collections'}>
+            <PageView i={1} at={at} from={from}>
               <Animated.FlatList
                 ref={collectionsList}
                 {...scroll}
@@ -245,7 +257,7 @@ export default function Home() {
             </PageView>
           )}
           {made.includes('favourites') && (
-            <PageView shown={page === 'favourites'}>
+            <PageView i={2} at={at} from={from}>
               <Animated.FlatList
                 ref={favouritesList}
                 {...scroll}
@@ -272,7 +284,7 @@ export default function Home() {
         </BehindGlass>
         <TopFade />
         {settings}
-        <TabBar bar={bar} glass={glass} tabs={TABS} onAdd={() => openScreen('/create')} />
+        <TabBar bar={bar} glass={glass} tabs={TABS} onAdd={(at) => openAddMenu({ at, onNewCollection: () => setNaming(true) })} />
       </GlassBackdrop>
       <TabLens bar={bar} backdrop={`${glass}-bar`} />
     </>
@@ -282,7 +294,7 @@ export default function Home() {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Add a memory"
-        onPress={() => openScreen('/create')}
+        onPress={() => openAddMenu({ onNewCollection: () => setNaming(true) })}
         style={({ pressed }) => [styles.fab, fabSide(hand), { bottom: insets.bottom + space.xl, opacity: pressed ? 0.85 : 1 }]}
       >
         <View style={[styles.fabInner, { backgroundColor: colors.primary }]}>
@@ -555,9 +567,41 @@ function NewCollectionTile({ size, onPress }: { size: number; onPress(): void })
   );
 }
 
-/** One of the bottom bar's pages. Out of sight it keeps its place. */
-function PageView({ shown, children }: { shown: boolean; children: ReactNode }) {
-  return <View style={[StyleSheet.absoluteFill, !shown && { display: 'none' }]}>{children}</View>;
+const SLIDE = { duration: 420, easing: Easing.bezier(0.32, 0.72, 0, 1) };
+
+/**
+ * One of the bottom bar's pages. They lie on each other in the bar's order: a page further right
+ * slides in over the others, and the one under it moves aside a little and darkens, like the
+ * app's other pages. `i` is this page, `at` the open one, `from` the one before it.
+ */
+function PageView({ i, at, from, children }: { i: number; at: number; from: number; children: ReactNode }) {
+  const { colors } = useTheme();
+  const { width } = useWindowDimensions();
+  const place = Math.sign(i - at);
+  // 1: off to the right, 0: open, -1: under the open page.
+  const v = useSharedValue(Math.sign(i - (i === at ? from : at)));
+  useEffect(() => {
+    // A page that is only passed by isn't seen.
+    if (place !== 0 && Math.abs(v.get()) === 1) v.set(place);
+    else v.set(withTiming(place, SLIDE));
+  }, [place, v]);
+  const slide = useAnimatedStyle(() => {
+    const now = v.get();
+    return { opacity: Math.abs(now) === 1 ? 0 : 1, transform: [{ translateX: now * width * (now > 0 ? 1 : 0.3) }] };
+  });
+  const dim = useAnimatedStyle(() => ({ opacity: Math.max(0, -v.get()) * 0.18 }));
+  const open = place === 0;
+  return (
+    <Animated.View
+      pointerEvents={open ? 'auto' : 'none'}
+      accessibilityElementsHidden={!open}
+      importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}
+      style={[StyleSheet.absoluteFill, { backgroundColor: colors.background }, slide]}
+    >
+      {children}
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#000' }, dim]} />
+    </Animated.View>
+  );
 }
 
 /** Scrolls away with the page; Settings floats beside it. */
@@ -575,7 +619,6 @@ function PageTitle({ children }: { children: string }) {
 }
 
 function OnThisDay({ groups }: { groups: ReturnType<typeof onThisDay<Memory>> }) {
-  const { colors } = useTheme();
   const items = groups.flatMap((g) => g.memories.map((m) => ({ m, yearsAgo: g.yearsAgo })));
   return (
     <View style={{ gap: space.md }}>
@@ -584,21 +627,31 @@ function OnThisDay({ groups }: { groups: ReturnType<typeof onThisDay<Memory>> })
       </Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: GAP, paddingHorizontal: SIDE }}>
         {items.map(({ m, yearsAgo }) => (
-          <Pressable
-            key={m.id}
-            accessibilityRole="button"
-            accessibilityLabel={`${yearsAgo} ${yearsAgo === 1 ? 'year' : 'years'} ago. Play memory`}
-            onPress={() => openScreen({ pathname: '/memory/[id]', params: { id: m.id } })}
-            style={{ width: 220, gap: space.xs }}
-          >
-            <CoverImage memory={m} style={{ width: 220, height: 150, borderRadius: radius.card, backgroundColor: colors.border }} />
-            <Text variant="label" color={colors.accentText}>
-              {yearsAgo} {yearsAgo === 1 ? 'year' : 'years'} ago
-            </Text>
-          </Pressable>
+          <OnThisDayCard key={m.id} memory={m} yearsAgo={yearsAgo} />
         ))}
       </ScrollView>
     </View>
+  );
+}
+
+function OnThisDayCard({ memory, yearsAgo }: { memory: Memory; yearsAgo: number }) {
+  const { colors } = useTheme();
+  const picture = useRef<HostInstance>(null);
+  const flight = useFlightTile(memory, undefined, radius.card, picture);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${yearsAgo} ${yearsAgo === 1 ? 'year' : 'years'} ago. Play memory`}
+      onPress={() => flight.open(() => tryOpenScreen({ pathname: '/memory/[id]', params: { id: memory.id } }))}
+      style={{ width: 220, gap: space.xs }}
+    >
+      <View ref={picture} collapsable={false} style={flight.away && { opacity: 0 }}>
+        <CoverImage memory={memory} style={{ width: 220, height: 150, borderRadius: radius.card, backgroundColor: colors.border }} />
+      </View>
+      <Text variant="label" color={colors.accentText}>
+        {yearsAgo} {yearsAgo === 1 ? 'year' : 'years'} ago
+      </Text>
+    </Pressable>
   );
 }
 

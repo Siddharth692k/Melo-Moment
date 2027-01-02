@@ -2,7 +2,7 @@ import { radius, space } from '@melo/design';
 import * as DocumentPicker from 'expo-document-picker';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, FlatList, RefreshControl, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { AppState, RefreshControl, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Bead } from '@/components/Glass';
 import { showDialog } from '@/components/Dialog';
@@ -13,7 +13,7 @@ import { Pressable } from '@/components/Pressable';
 import { NewTag, SCAN_WIDTH, ScanButton } from '@/components/ScanButton';
 import { toastDone, toastFailed, useToastLift } from '@/components/Toast';
 import { PrimaryButton, Text } from '@/components/ui';
-import { Screen, usePageTop } from '@/components/Screen';
+import { BigTitle, Screen, ScreenList, usePageTop } from '@/components/Screen';
 import { formatBytes, formatMemoryDate } from '@/lib/format';
 import { useHand } from '@/lib/hand';
 import { importedText, importMemories } from '@/lib/import-memories';
@@ -24,6 +24,7 @@ import { onePicker } from '@/lib/one-picker';
 import { CAN_SEARCH_PHONE, hasPhoneAccess, openPhoneAccess, searchPhone, type Found, type FoundBackup, type FoundMemory } from '@/lib/phone-files';
 import { recoverOrphans, recoverWithDialogs } from '@/lib/recover';
 import { askRestore, restoreWithDialogs } from '@/lib/restore-dialogs';
+import { Card, RowLine, useRowBorder } from '@/components/Card';
 import { gridColumns, readable } from '@/theme/layout';
 import { useTheme } from '@/theme/theme';
 
@@ -248,7 +249,7 @@ export default function Import() {
   } else {
     const nothing = found.memories.length === 0;
     body = (
-      <FlatList
+      <ScreenList
         data={listed}
         refreshControl={<RefreshControl refreshing={false} onRefresh={() => void scan()} colors={[colors.primary]} progressBackgroundColor={colors.surface} />}
         key={columns}
@@ -256,17 +257,18 @@ export default function Import() {
         keyExtractor={(f) => f.memory.id}
         extraData={off}
         columnWrapperStyle={{ gap: GAP, paddingHorizontal: SIDE }}
-        contentContainerStyle={{ gap: space.lg, paddingTop: top + space.sm, paddingBottom: (showBar ? barHeight : insets.bottom) + space.xl }}
+        contentContainerStyle={{ gap: space.lg, paddingTop: top + (glass ? space.lg : space.sm), paddingBottom: (showBar ? barHeight : insets.bottom) + space.xl }}
         ListHeaderComponent={
           <View style={{ gap: space.xl, paddingHorizontal: SIDE }}>
+            <BigTitle>Import memories</BigTitle>
             {backups.length > 0 && (
               <View style={{ gap: space.sm }}>
                 <Text variant="title">{backups.length === 1 ? 'Backup' : 'Backups'}</Text>
-                <View style={[styles.group, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                <Card>
                   {(allBackups ? backups : backups.slice(0, FEW_BACKUPS)).map((b, i) => (
                     <BackupRow key={b.uri} backup={b} first={i === 0} disabled={!!busy} onRestore={() => void restore(b)} />
                   ))}
-                </View>
+                </Card>
                 {!allBackups && backups.length > FEW_BACKUPS && <Link label={`Show all ${backups.length}`} disabled={!!busy} onPress={() => setAllBackups(true)} />}
               </View>
             )}
@@ -317,7 +319,7 @@ export default function Import() {
   }
 
   return (
-    <Screen title="Import memories" onBack={() => router.back()} side={SCAN_WIDTH} right={access && found ? <ScanButton scanning={scanning} disabled={!!busy} label="Scan for new memories" onPress={() => void scan()} /> : undefined}>
+    <Screen title="Import memories" large={access && !!found} onBack={() => router.back()} side={SCAN_WIDTH} right={access && found ? <ScanButton scanning={scanning} disabled={!!busy} label="Scan for new memories" onPress={() => void scan()} /> : undefined}>
       {() => (
         <>
       <View style={{ flex: 1 }}>{body}</View>
@@ -394,15 +396,17 @@ function FoundTile({ found, size, on, isNew, disabled, onPress }: { found: Found
 function BackupRow({ backup, first, disabled, onRestore }: { backup: FoundBackup; first: boolean; disabled: boolean; onRestore(): void }) {
   const { colors } = useTheme();
   const hand = useHand();
+  const border = useRowBorder();
   const date = new Date(backup.modified).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
   return (
     <View
       style={[
         styles.backup,
         { flexDirection: hand === 'left' ? 'row-reverse' : 'row' },
-        !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+        !first && border,
       ]}
     >
+      {!first && <RowLine />}
       <View style={{ flex: 1 }}>
         <Text variant="label">{date}</Text>
         <Text variant="caption" muted numberOfLines={1}>
@@ -431,7 +435,6 @@ const styles = StyleSheet.create({
   centred: { textAlign: 'center' },
   link: { paddingVertical: space.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  group: { borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
   backup: { alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.md },
   restore: { minHeight: 44, justifyContent: 'center', paddingHorizontal: space.lg, borderRadius: radius.pill, borderWidth: 1 },
   isNew: { position: 'absolute', top: space.xs, left: space.xs },

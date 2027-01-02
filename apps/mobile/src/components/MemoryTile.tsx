@@ -3,13 +3,14 @@ import { useId, useRef } from 'react';
 import { StyleSheet, View, type HostInstance } from 'react-native';
 import { Pressable } from '@/components/Pressable';
 import { formatMemoryDate } from '@/lib/format';
-import { openScreen } from '@/lib/open-screen';
+import { tryOpenScreen } from '@/lib/open-screen';
 import { photoIds, type Memory } from '@/lib/library';
 import { memoryName } from '@/lib/sorting';
 import { useTheme } from '@/theme/theme';
 import { CoverImage } from './CoverImage';
 import { anchorOf, useLifted, type MenuFrom } from './GlassMenu';
 import { Icon } from './Icon';
+import { useFlightTile } from './PhotoFlight';
 import { SunMark } from './SunMark';
 import { Text } from './ui';
 
@@ -46,6 +47,7 @@ export function MemoryTile({
   const id = useId();
   const picture = useRef<HostInstance>(null);
   const lifted = useLifted(id);
+  const flight = useFlightTile(memory, list, radius.photo, picture);
   const hold = () =>
     anchorOf(picture.current, (at) =>
       onLongPress?.({
@@ -58,11 +60,11 @@ export function MemoryTile({
       accessibilityRole="button"
       accessibilityLabel={`${title}${dated ? `, ${date}` : ''}${photoCount > 1 ? `, ${photoCount} photos` : ''}${videoCount > 0 ? ', with video' : ''}${favorite ? ', favourite' : ''}. Play memory`}
       accessibilityHint={onLongPress ? 'Long press for more options' : undefined}
-      onPress={onPress ?? (() => openScreen({ pathname: '/memory/[id]', params: list ? { id: memory.id, list } : { id: memory.id } }))}
+      onPress={onPress ?? (() => flight.open(() => tryOpenScreen({ pathname: '/memory/[id]', params: list ? { id: memory.id, list } : { id: memory.id } })))}
       onLongPress={onLongPress && hold}
       style={({ pressed }) => [{ width: size, gap: space.xs, opacity: pressed ? 0.8 : 1 }]}
     >
-      <View ref={picture} collapsable={false} style={lifted && { opacity: 0 }}>
+      <View ref={picture} collapsable={false} style={(lifted || flight.away) && { opacity: 0 }}>
         <CoverImage memory={memory} style={{ width: size, height: size, borderRadius: radius.photo, backgroundColor: colors.border }} transition={150} />
         <View style={styles.badge}>
           <SunMark size={14} tight color="#FFFFFF" />

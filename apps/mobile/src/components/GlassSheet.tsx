@@ -3,7 +3,7 @@ import { useNavigationState } from 'expo-router/react-navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 import { READABLE_WIDTH } from '@/theme/layout';
@@ -15,6 +15,7 @@ import { Pressable } from './Pressable';
 export const PAGE_BACKDROPS: Record<string, string> = {
   index: 'page-index',
   'collection/[folder]': 'page-collection',
+  'memory/[id]': 'page-memory',
 };
 
 const RISE = { damping: 26, stiffness: 230, mass: 0.95 };
@@ -22,16 +23,18 @@ const RISE = { damping: 26, stiffness: 230, mass: 0.95 };
 /**
  * A page as a glass panel over the page before it (the Glass style). Its screen must be a
  * transparent one. Pull its top down, or tap above it, to ask to leave. To leave, set `leaving`:
- * the panel slides away and then calls `onGone`.
+ * the panel slides away and then calls `onGone`. Two panels that follow each other (loading, then
+ * the page itself) share `y`, how far down it is, so the second goes on where the first was.
  */
-export function GlassSheet({ head, leaving, onAskToLeave, onGone, children }: { head: ReactNode; leaving: boolean; onAskToLeave(): void; onGone(): void; children: ReactNode }) {
+export function GlassSheet({ head, leaving, onAskToLeave, onGone, y: shared, children }: { head: ReactNode; leaving: boolean; onAskToLeave(): void; onGone(): void; y?: SharedValue<number>; children: ReactNode }) {
   const { scheme, colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { width, height } = useSafeAreaFrame();
   // Which page is underneath doesn't change while this is open (it does while this is leaving).
   const below = useNavigationState((s) => s?.routes.at(-2)?.name);
   const [under] = useState(below);
-  const y = useSharedValue(height);
+  const own = useSharedValue(height);
+  const y = shared ?? own;
 
   useEffect(() => {
     if (!leaving) {
@@ -76,7 +79,7 @@ export function GlassSheet({ head, leaving, onAskToLeave, onGone, children }: { 
         accessibilityViewIsModal
         style={[{ flex: 1, marginTop: insets.top + space.xl, marginHorizontal: side, marginBottom: Math.max(insets.bottom, space.sm) }, move]}
       >
-        <Glass backdrop={(under && PAGE_BACKDROPS[under]) ?? ''} kind={scheme === 'dark' ? 'darkPanel' : 'lightPanel'} color={colors.background} corner={CORNER} style={StyleSheet.absoluteFill} />
+        <Glass backdrop={(under && PAGE_BACKDROPS[under]) ?? ''} kind={scheme === 'dark' ? 'darkPanel' : under === 'memory/[id]' ? 'lightOverDark' : 'lightPanel'} color={colors.background} corner={CORNER} style={StyleSheet.absoluteFill} />
         <GestureDetector gesture={pull}>
           <View collapsable={false}>
             <View style={[styles.grab, { backgroundColor: colors.textMuted }]} />

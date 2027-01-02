@@ -1,12 +1,12 @@
 import { space } from '@melo/design';
 import { useState } from 'react';
-import { Modal, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { Pressable } from '@/components/Pressable';
 import { createCollection } from '@/lib/collections';
 import { refreshLibrary, useLibrary } from '@/lib/library-store';
 import { useFullHeight } from '@/theme/layout';
 import { useTheme } from '@/theme/theme';
-import { BottomSheet } from './BottomSheet';
+import { BottomSheet, SheetModal } from './BottomSheet';
 import { Icon } from './Icon';
 import { NameDialog } from './NameDialog';
 import { toastFailed } from './Toast';
@@ -64,10 +64,9 @@ export function CollectionPicker({ visible, title, selected, onClose, onPick }: 
   };
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <SheetModal visible={visible} onClose={onClose}>
       <View style={[styles.window, full]}>
-        <BottomSheet onClose={onClose} style={styles.sheet}>
-          <View style={[styles.handle, { backgroundColor: colors.border }]} />
+        <BottomSheet onClose={onClose} style={styles.sheet} handle>
           <Text variant="title" style={{ paddingHorizontal: space.xl }}>
             {title}
           </Text>
@@ -106,13 +105,12 @@ export function CollectionPicker({ visible, title, selected, onClose, onPick }: 
         onCancel={() => setNaming(false)}
         onConfirm={create}
       />
-    </Modal>
+    </SheetModal>
   );
 }
 
 const styles = StyleSheet.create({
   window: { flex: 1 },
   sheet: { paddingTop: space.sm, gap: space.md },
-  handle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, marginBottom: space.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 60, paddingHorizontal: space.md },
 });

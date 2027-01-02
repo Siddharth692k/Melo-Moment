@@ -21,19 +21,21 @@ import { toastDone, toastFailed, useToastLift } from '@/components/Toast';
 import { CollectionPicker } from '@/components/CollectionPicker';
 import { Caption } from '@/components/Caption';
 import { Icon } from '@/components/Icon';
+import { noFlightBack, useArriving, useFlightBack } from '@/components/PhotoFlight';
 import { LockSetupSheet, UnlockSheet } from '@/components/LockSheets';
 import { Slider } from '@/components/Slider';
 import { SunMark } from '@/components/SunMark';
 import { ClipView } from '@/components/ClipView';
 import { ZoomableImage } from '@/components/ZoomableImage';
-import { BehindGlass, Glass, GlassButton, GlassGroup, useGlass } from '@/components/Glass';
+import { BehindGlass, Glass, GlassBackdrop, GlassButton, GlassGroup, useGlass } from '@/components/Glass';
+import { PAGE_BACKDROPS } from '@/components/GlassSheet';
 import { GlassMenu, anchorOf, type MenuAnchor, type MenuItem } from '@/components/GlassMenu';
 import { IconButton, PrimaryButton, Text } from '@/components/ui';
 import { formatDuration, formatMemoryDate } from '@/lib/format';
 import { openScreen } from '@/lib/open-screen';
 import { noteDeleted } from '@/lib/deleted';
 import { creditLine } from '@/lib/free-music';
-import { deleteMemory, extractClip, extractPhoto, extractTrack, moveMemory, photoIds, saveOpenedMemory, type Memory } from '@/lib/library';
+import { deleteMemory, extractClip, extractPhoto, extractTrack, moveMemory, photoIds, saveOpenedMemory, versionedSource, type Memory } from '@/lib/library';
 import { findMemory, forgetOpened, memoryIn, refreshLibrary, stillLocked, toggleFavorite, useLibrary } from '@/lib/library-store';
 import { deleteLockedItem, isUnlocked, lockForCollection, lockMemory, moveLockedItem, removeLock } from '@/lib/vault';
 import { useMixPlayer, type MixPlayer, type MixTrack } from '@/lib/mix-player';
@@ -169,12 +171,19 @@ export default function PlayerScreen() {
   }
 
   const glass = useGlass();
+  // Glass: the photo flies here from its tile, and back when this closes.
+  const arriving = useArriving(id);
+  const shownUri = slideUris[slide];
+  const shownKey = memory && slide === 0 ? firstPhotoKey(memory, shownUri) : undefined;
+  useFlightBack(memory && shownUri ? { memory, list, photo: shownKey ? versionedSource(shownUri, shownKey) : { uri: shownUri } } : null);
   const pages = [prevMemory, memory, nextMemory];
+  // Editing opens in a glass panel over this page. It is off until then, so swiping stays light.
+  const covered = !useIsFocused();
   return (
-    <View style={[styles.fill, { backgroundColor: '#000' }]}>
+    <GlassBackdrop name={PAGE_BACKDROPS['memory/[id]']!} active={glass !== null && covered} style={[styles.fill, { backgroundColor: '#000' }]}>
       <BehindGlass glass={glass} color="#000">
       {memory && (
-        <Animated.View style={[StyleSheet.absoluteFill, dragStyle]}>
+        <Animated.View style={[StyleSheet.absoluteFill, dragStyle, arriving && { opacity: 0 }]}>
           {pages.map((m, i) =>
             m && (i === 1 || calm || m.id === from) ? (
               <View
@@ -229,7 +238,7 @@ export default function PlayerScreen() {
       )}
       </BehindGlass>
       {calm && <Player key={id} id={id} glass={glass} chrome={chrome} setChrome={setChrome} slide={slide} slideUris={slideUris} panelFade={panelFade} landed={landed} onSound={setSound} />}
-    </View>
+    </GlassBackdrop>
   );
 }
 
@@ -558,6 +567,7 @@ function Player({
                 noteDeleted(locked.item.memoryId);
               } else await deleteMemory(memory!);
               await refreshLibrary();
+              noFlightBack();
               router.back();
               toastDone('Memory deleted');
             } catch (e) {
@@ -604,6 +614,18 @@ function Player({
       <Text variant="caption" color={soft} numberOfLines={1}>
         {`Music ${creditLine(music.artist, music.credit)}`}
       </Text>
+    </Pressable>
+  );
+
+  const glassPlay = (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={playing ? 'Pause' : 'Play'}
+      onPress={() => mix.player?.toggle()}
+      disabled={!mix.state.ready}
+      style={({ pressed }) => [styles.glassPlay, { backgroundColor: c.primary, opacity: !mix.state.ready ? 0.4 : pressed ? 0.85 : 1 }]}
+    >
+      <Icon name={playing ? 'pause' : 'play'} size={26} color={c.onPrimary} />
     </Pressable>
   );
 
@@ -725,8 +747,10 @@ function Player({
                   {formatDuration(durationMs)}
                 </Text>
               </View>
+              {/* Play is on the left for both hands, like Classic, and under the thumb for one hand. */}
               <View style={[styles.keys, hand === 'left' && { flexDirection: 'row-reverse' }]}>
-                <View style={styles.song}>
+                {hand === 'both' && glassPlay}
+                <View style={[styles.song, hand === 'both' && { marginLeft: space.sm }]}>
                   <Animated.View style={turnStyle}>
                     <SunMark size={24} tight />
                   </Animated.View>
@@ -743,15 +767,7 @@ function Player({
                 <IconButton icon={muted ? 'muted' : 'sound'} label={muted ? 'Unmute' : 'Mute'} size={44} color={c.text} onPress={() => setMuted((m) => !m)} />
                 {/* Hides the controls; tap the photo to bring them back. */}
                 <IconButton icon="expand" label="Full screen" size={44} color={c.text} onPress={() => setChrome(false)} />
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={playing ? 'Pause' : 'Play'}
-                  onPress={() => mix.player?.toggle()}
-                  disabled={!mix.state.ready}
-                  style={({ pressed }) => [styles.glassPlay, { backgroundColor: c.primary, opacity: !mix.state.ready ? 0.4 : pressed ? 0.85 : 1 }]}
-                >
-                  <Icon name={playing ? 'pause' : 'play'} size={26} color={c.onPrimary} />
-                </Pressable>
+                {hand !== 'both' && glassPlay}
               </View>
             </>
           ) : (
@@ -835,6 +851,7 @@ function Player({
           mix.player?.pause();
           await lockMemory(memory, lockId);
           // The memory is locked now; it's no longer viewable without the secret.
+          noFlightBack();
           router.back();
         }}
       />

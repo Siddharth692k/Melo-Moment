@@ -244,8 +244,10 @@ function buildTools() {
   return join(dir, newest);
 }
 
-const signerOf = (apk) =>
-  /SHA-256 digest: ([0-9a-f]{64})/.exec(spawnSync('java', ['-jar', join(buildTools(), 'lib', 'apksigner.jar'), 'verify', '--print-certs', apk], { encoding: 'utf8' }).stdout ?? '')?.[1];
+// A function, not a const: makeBack() above runs before this line is reached.
+function signerOf(apk) {
+  return /SHA-256 digest: ([0-9a-f]{64})/.exec(spawnSync('java', ['-jar', join(buildTools(), 'lib', 'apksigner.jar'), 'verify', '--print-certs', apk], { encoding: 'utf8' }).stdout ?? '')?.[1];
+}
 
 function checkBack() {
   if (!existsSync(backFrom)) fail(`Not found: ${backFrom}`);

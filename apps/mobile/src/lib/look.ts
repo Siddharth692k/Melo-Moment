@@ -1,5 +1,6 @@
-// The app's style (Settings › Appearance): Classic, or Glass for the buttons and controls that
-// float over photos. Both work with light and dark, and every button stays in the same place.
+// The app's style (Settings › Appearance): Classic, or Glass, which has see-through controls and
+// its own layout (a bar at the bottom, menus that grow from their button, adding in a panel).
+// Both work with light and dark.
 import { useSyncExternalStore } from 'react';
 import { loadSettings, saveSettings, type Look } from './settings';
 

@@ -3,7 +3,10 @@ import { router, useLocalSearchParams } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { MemoryEditor, type EditorInitial } from "@/components/MemoryEditor";
+import { useSafeAreaFrame } from "react-native-safe-area-context";
+import { useSharedValue } from "react-native-reanimated";
+import { GlassSheet } from "@/components/GlassSheet";
+import { EditorHead, MemoryEditor, type EditorInitial } from "@/components/MemoryEditor";
 import { Loading } from "@/components/Loading";
 import { IconButton, Text } from "@/components/ui";
 import {
@@ -31,6 +34,7 @@ import {
   stillLocked,
   useLibrary,
 } from "@/lib/library-store";
+import { useLook } from "@/lib/look";
 import { useTheme } from "@/theme/theme";
 
 /** Builds the editor's starting state from a saved memory (its tracks are copied out of the photo). */
@@ -118,6 +122,10 @@ function confirmLeavingLock(folder: string): Promise<boolean> {
 export default function EditMemory() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { colors, scheme } = useTheme();
+  // Glass: a panel over the memory, there from the start, so it doesn't rise twice.
+  const glass = useLook() === "glass";
+  const sheetY = useSharedValue(useSafeAreaFrame().height);
+  const [leaving, setLeaving] = useState(false);
   const library = useLibrary();
   const ready = library !== null;
   // A memory that locked again while editing isn't missing: the editor stays, and saving asks to unlock.
@@ -160,16 +168,17 @@ export default function EditMemory() {
     };
   }, [id, ready]);
 
-  if (!state || "error" in state) {
-    return (
+  // Closed while loading: it stays as it is until the panel is gone.
+  if (!state || "error" in state || leaving) {
+    const body = (
       <View
         style={[
           styles.fill,
           styles.center,
-          { backgroundColor: colors.background },
+          !glass && { backgroundColor: colors.background },
         ]}
       >
-        {state ? (
+        {state && "error" in state ? (
           <>
             <Text variant="title" style={{ textAlign: "center" }}>
               Couldn’t open this memory for editing
@@ -177,26 +186,46 @@ export default function EditMemory() {
             <Text muted style={{ textAlign: "center" }}>
               {state.error}
             </Text>
-            <IconButton
-              icon="back"
-              label="Back"
-              onPress={() => router.back()}
-            />
+            {!glass && (
+              <IconButton
+                icon="back"
+                label="Back"
+                onPress={() => router.back()}
+              />
+            )}
           </>
         ) : (
           <Loading kind="photo" text="Opening your memory…" />
         )}
       </View>
     );
+    if (!glass) return body;
+    const leave = () => setLeaving(true);
+    return (
+      <>
+        <StatusBar style="light" />
+        <GlassSheet
+          head={<EditorHead sheet onClose={leave} />}
+          y={sheetY}
+          leaving={leaving}
+          onAskToLeave={leave}
+          onGone={() => router.back()}
+        >
+          {body}
+        </GlassSheet>
+      </>
+    );
   }
 
   return (
     <>
-      {/* The player underneath uses white clock and battery icons; here they follow the theme. */}
-      <StatusBar style={scheme === "dark" ? "light" : "dark"} />
+      {/* The player underneath uses white clock and battery icons; here they follow the theme.
+          Above the glass panel you still see the player. */}
+      <StatusBar style={glass || scheme === "dark" ? "light" : "dark"} />
       <MemoryEditor
         editing
         initial={state.initial}
+        sheetY={sheetY}
         onSave={async (result) => {
           // Use the memory as it is now (it may have moved since the editor opened).
           let current = findMemory(id) ?? state.memory;

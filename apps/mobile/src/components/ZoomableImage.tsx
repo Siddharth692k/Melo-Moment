@@ -12,6 +12,7 @@ import {
 } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
+import { noteShape } from '@/lib/photo-shape';
 import { versionedSource } from '@/lib/library';
 
 const MAX_SCALE = 5;
@@ -259,6 +260,7 @@ export function ZoomableImage({
           style={StyleSheet.absoluteFill}
           contentFit="contain"
           transition={250}
+          onLoad={uri ? noteShape(uri) : undefined}
           accessibilityLabel={accessibilityLabel}
           accessibilityHint="Pinch or double-tap to zoom"
         />

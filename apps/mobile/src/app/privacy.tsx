@@ -1,27 +1,25 @@
-import { radius, space } from '@melo/design';
+import { space } from '@melo/design';
 import { router } from 'expo-router';
-import { Linking, ScrollView, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Linking, StyleSheet } from 'react-native';
 import { Text } from '@/components/ui';
-import { Screen } from '@/components/Screen';
+import { Card } from '@/components/Card';
+import { Screen, ScreenScroll } from '@/components/Screen';
 import { PRIVACY, PRIVACY_UPDATED, PRIVACY_URL } from '@/lib/privacy';
-import { readable } from '@/theme/layout';
 import { useTheme } from '@/theme/theme';
 
 /** Settings › Privacy policy: the same text as the website, readable offline. */
 export default function Privacy() {
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
 
   return (
-    <Screen title="Privacy policy" onBack={() => router.back()}>
+    <Screen title="Privacy policy" large onBack={() => router.back()}>
       {(top) => (
-      <ScrollView contentContainerStyle={[readable, { padding: space.lg, paddingTop: top + space.lg, gap: space.lg, paddingBottom: insets.bottom + space.xxl }]}>
+      <ScreenScroll title="Privacy policy" top={top} gap={space.lg}>
         <Text variant="caption" muted>
           Last updated {PRIVACY_UPDATED}
         </Text>
         {PRIVACY.map((section) => (
-          <View key={section.title} style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <Card key={section.title} style={styles.card}>
             <Text variant="title" accessibilityRole="header">
               {section.title}
             </Text>
@@ -30,7 +28,7 @@ export default function Privacy() {
                 {p}
               </Text>
             ))}
-          </View>
+          </Card>
         ))}
         <Text
           variant="label"
@@ -41,12 +39,12 @@ export default function Privacy() {
         >
           Read it on the web
         </Text>
-      </ScrollView>
+      </ScreenScroll>
       )}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth, padding: space.lg, gap: space.sm },
+  card: { padding: space.lg, gap: space.sm },
 });

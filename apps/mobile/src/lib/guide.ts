@@ -2,6 +2,10 @@
 // Plain, short English: each step is one idea.
 
 import type { IconName } from '@/components/Icon';
+import type { Look } from './settings';
+
+/** One line, or two when the button is somewhere else in the Glass style. */
+type Line = string | { classic?: string; glass: string };
 
 export interface GuideStep {
   /** null = the Melo Moment mark (first step). */
@@ -10,7 +14,12 @@ export interface GuideStep {
   /** Short text for the tour. */
   summary: string;
   /** The steps in the full manual. */
-  how: string[];
+  how: Line[];
+}
+
+/** The lines of a step for the style in use. */
+export function linesFor(step: GuideStep, look: Look): string[] {
+  return step.how.flatMap((l) => (typeof l === 'string' ? l : (l[look] ?? [])));
 }
 
 export const GUIDE: GuideStep[] = [
@@ -28,9 +37,9 @@ export const GUIDE: GuideStep[] = [
   {
     icon: 'plus',
     title: 'Make a memory',
-    summary: 'Tap +, pick one or more photos, then add a song from your phone or record your voice.',
+    summary: 'Tap +, choose Photos or Short video, then add a song from your phone or record your voice.',
     how: [
-      'Tap the + button on the home screen.',
+      { classic: 'Tap the + button on the home screen and choose Photos or Short video. You can also make a new collection or import memories there.', glass: 'Tap + beside the bar at the bottom and choose Photos or Short video. A panel slides up with three steps: photos, sound and details. You can also make a new collection or import memories there.' },
       'Choose photos. Pick several to make a slideshow, and move them earlier or later.',
       'Short videos work too, up to 15 seconds each and 4 in a memory. For a longer video, drag along the strip to choose the part you like, then tap Use this part.',
       'A video brings its own sound. When you add a song, that sound goes off; tap Add the video’s sound to hear both.',
@@ -39,6 +48,7 @@ export const GUIDE: GuideStep[] = [
       'If you just saved a song or recording to your phone, it appears at the top of the list, marked New, when you come back. You can also tap Scan.',
       'Or add a voice note: record one now, or choose one you saved before. With a song, your voice plays on top.',
       'Add a title and a story if you like, choose a collection, and tap Save.',
+      { glass: 'The arrow at the top goes back one step. To leave without saving, pull the panel down.' },
     ],
   },
   {
@@ -51,7 +61,11 @@ export const GUIDE: GuideStep[] = [
       'A short video moves while the sound plays, and starts again when it ends. A small camera on a memory’s picture shows it has a video.',
       'Pinch or double-tap to zoom. Tap the photo to hide or show the controls.',
       'Drag or tap the bar under the song to jump to any point.',
-      'Tap the heart to add it to Favourites, or the pencil to change it.',
+      {
+        classic: 'Tap the heart to add it to Favourites, or the pencil to change it.',
+        glass: 'Tap the heart to add it to Favourites. Tap the three dots to edit, move, lock or delete it.',
+      },
+      { glass: 'Use the bar at the bottom to go between Memories, Collections and Favourites: tap a page, or slide along the bar.' },
       'On the home screen, press and hold a memory for more: change its title or cover, share it or move it.',
     ],
   },
@@ -61,7 +75,11 @@ export const GUIDE: GuideStep[] = [
     summary: 'Group memories into collections. Each one is a real folder on your phone.',
     how: [
       'Tap New collection on the home screen and give it a name.',
-      'Open a memory and tap the folder button to move it into a collection.',
+      {
+        classic: 'Open a memory and tap the folder button to move it into a collection.',
+        glass: 'Open a memory, tap the three dots, then Move to a collection.',
+      },
+      { glass: 'To rename, lock or delete a collection, open it and tap the three dots.' },
       'Collections are folders in Pictures › Melo Moment, so your file manager shows the same order.',
     ],
   },
@@ -70,7 +88,10 @@ export const GUIDE: GuideStep[] = [
     title: 'Lock private memories',
     summary: 'Lock a memory or a whole collection with a PIN, pattern or password. Keep the recovery code safe.',
     how: [
-      'Open a memory or a collection and tap the lock button.',
+      {
+        classic: 'Open a memory or a collection and tap the lock button.',
+        glass: 'Open a memory or a collection, tap the three dots, then choose to lock it.',
+      },
       'Choose a PIN, pattern or password, then write down the recovery code. It is the only way in if you forget.',
       'Locked memories disappear from your gallery and are encrypted on this phone.',
       'They lock again when you leave the app, or after a few idle minutes (change this in Settings).',

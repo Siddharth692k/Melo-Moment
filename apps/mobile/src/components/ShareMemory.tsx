@@ -82,6 +82,5 @@ async function shareVideo(m: Memory) {
 /** Render once, near the root of the app: the "Making the video" window. */
 export function VideoProgressHost() {
   const p = useSyncExternalStore(subscribe, snapshot, snapshot);
-  if (p === null) return null;
   return <ProgressWindow title="Making the video" percent={p} waiting="Getting the photos and sound ready…" onCancel={cancelVideo} />;
 }

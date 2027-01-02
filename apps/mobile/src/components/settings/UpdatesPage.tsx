@@ -1,7 +1,8 @@
-import { radius, space } from '@melo/design';
+import { space } from '@melo/design';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
+import { Card, useNoteInset } from '@/components/Card';
 import { Pressable } from '@/components/Pressable';
 import { PrimaryButton, Text } from '@/components/ui';
 import { APP_URL } from '@/lib/app-qr';
@@ -28,10 +29,10 @@ export function UpdatesPage() {
   const [daily, setDaily] = useState(() => loadSettings().updateCheck);
   const versions = release ? missed(release) : [];
 
-  const card = [styles.card, { backgroundColor: colors.surface, borderColor: colors.border }];
+  const inset = useNoteInset();
   return (
     <>
-      <View style={card}>
+      <Card style={styles.card}>
         <Text variant="title">{release ? behindText(release) : wentBack ? `You went back to ${APP_VERSION}` : lastCheck ? 'You’re up to date' : `Melo Moment ${APP_VERSION}`}</Text>
         <Text muted>{release ? `You have ${APP_VERSION}. The newest is ${release.version}.` : wentBack ? 'The next version is offered here as soon as it’s out.' : lastCheck ? `Melo Moment ${APP_VERSION} is the newest version.` : 'The version on this phone.'}</Text>
         {lastCheck > 0 && (
@@ -39,12 +40,12 @@ export function UpdatesPage() {
             {`Last checked ${formatDay(new Date(lastCheck))}`}
           </Text>
         )}
-      </View>
+      </Card>
 
       <View style={{ gap: space.sm }}>
         {release && <PrimaryButton label={`Update to ${release.version}`} loader="update" busy={downloading} onPress={() => void startUpdate(release)} />}
         {release && (
-          <Text variant="caption" muted style={{ paddingHorizontal: space.xs }}>
+          <Text variant="caption" muted style={{ paddingHorizontal: inset }}>
             {updateNote(release)}
           </Text>
         )}
@@ -53,10 +54,10 @@ export function UpdatesPage() {
 
       {versions.length > 0 && (
         <View style={{ gap: space.sm }}>
-          <Text variant="label" muted style={{ paddingHorizontal: space.xs }}>
+          <Text variant="label" muted style={{ paddingHorizontal: inset }}>
             What you’ll get
           </Text>
-          <View style={[card, { gap: space.lg }]}>
+          <Card style={[styles.card, { gap: space.lg }]}>
             {(all ? versions : versions.slice(0, FEW)).map((v) => (
               <View key={v.versionCode} style={{ gap: space.xs }}>
                 <View style={styles.head}>
@@ -80,7 +81,7 @@ export function UpdatesPage() {
                 <Text variant="label" color={colors.accentText}>{`Show all ${versions.length} versions`}</Text>
               </Pressable>
             )}
-          </View>
+          </Card>
         </View>
       )}
 
@@ -96,7 +97,7 @@ export function UpdatesPage() {
           }}
         />
       </Group>
-      <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(`${APP_URL}updates`).catch(() => {})} hitSlop={8} style={{ paddingHorizontal: space.xs }}>
+      <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(`${APP_URL}updates`).catch(() => {})} hitSlop={8} style={{ paddingHorizontal: inset }}>
         <Text variant="label" color={colors.accentText}>
           What’s new in every version, on the website
         </Text>
@@ -104,11 +105,11 @@ export function UpdatesPage() {
 
       {back && (
         <View style={{ gap: space.sm }}>
-          <Text variant="label" muted style={{ paddingHorizontal: space.xs }}>
+          <Text variant="label" muted style={{ paddingHorizontal: inset }}>
             Trouble with this version?
           </Text>
           <PrimaryButton label={`Go back to ${back.version}`} variant="secondary" loader="update" busy={downloading} onPress={() => askGoBack(back, () => router.push('/settings/backup'))} />
-          <Text variant="caption" muted style={{ paddingHorizontal: space.xs }}>
+          <Text variant="caption" muted style={{ paddingHorizontal: inset }}>
             {updateNote(back)}
           </Text>
         </View>
@@ -118,7 +119,7 @@ export function UpdatesPage() {
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth, padding: space.lg, gap: space.xs },
+  card: { padding: space.lg, gap: space.xs },
   head: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
   note: { flexDirection: 'row', gap: space.sm },
 });

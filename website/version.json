@@ -1,26 +1,37 @@
 {
-  "version": "0.10.1",
-  "versionCode": 19,
-  "date": "2026-12-31",
-  "url": "https://github.com/Siddharth692k/Melo-Moment/releases/download/v0.10.1/MeloMoment_31122026_v0.10.1.apk",
-  "size": 39821876,
-  "sha256": "bba02af571a29f24183038a9508d988ec892e8d6a878e3cae9eea924155a449c",
+  "version": "0.11.0",
+  "versionCode": 21,
+  "date": "2027-01-02",
+  "url": "https://github.com/Siddharth692k/Melo-Moment/releases/download/v0.11.0/MeloMoment_02012027_v0.11.0.apk",
+  "size": 39906112,
+  "sha256": "156719ba07309b882f4037262dea57021cdce13ecfb82aefe69a54b2e796f361",
   "notes": [
-    "Clear red Delete buttons and warnings in dark mode",
-    "Clear violet for voice recording in dark mode"
+    "A new layout for the Glass style, with a floating bar at the bottom",
+    "In Glass, adding or editing a memory slides up in a panel",
+    "Livelier movement in Glass: pop-ups, panels, pages and photos",
+    "The + button opens a menu: photos, a short video and more"
   ],
   "previous": {
-    "version": "0.10.0",
-    "versionCode": 20,
-    "url": "https://github.com/Siddharth692k/Melo-Moment/releases/download/v0.10.1/MeloMoment_back_to_v0.10.0.apk",
+    "version": "0.10.1",
+    "versionCode": 22,
+    "url": "https://github.com/Siddharth692k/Melo-Moment/releases/download/v0.11.0/MeloMoment_back_to_v0.10.1.apk",
     "size": 39919499,
-    "sha256": "13c17c84c2f1ea2270a891c0206fe476f0e6d1517f560cf93b536431c62f45dd",
+    "sha256": "2d180dc7265fb93c81990b533c1c6db42402ddfd0f6a1760048794ef441c572a",
     "abis": [
       "arm64-v8a",
       "armeabi-v7a"
     ]
   },
   "earlier": [
+    {
+      "version": "0.10.1",
+      "versionCode": 19,
+      "date": "2026-12-31",
+      "notes": [
+        "Clear red Delete buttons and warnings in dark mode",
+        "Clear violet for voice recording in dark mode"
+      ]
+    },
     {
       "version": "0.10.0",
       "versionCode": 17,

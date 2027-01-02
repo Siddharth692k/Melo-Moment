@@ -1,4 +1,5 @@
 import { Pressable as RNPressable, type GestureResponderEvent, type PressableProps } from 'react-native';
+import { noteTouch } from '@/lib/last-touch';
 import { longPress, ownClickSounds, tap } from '@/lib/feedback';
 
 /**
@@ -21,6 +22,7 @@ export function Pressable({
       onPress={
         onPress &&
         ((e: GestureResponderEvent) => {
+          noteTouch(e);
           if (feedback) tap();
           onPress(e);
         })
@@ -28,6 +30,7 @@ export function Pressable({
       onLongPress={
         onLongPress &&
         ((e: GestureResponderEvent) => {
+          noteTouch(e);
           if (feedback) longPress();
           onLongPress(e);
         })

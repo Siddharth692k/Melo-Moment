@@ -1,10 +1,10 @@
 import { space } from '@melo/design';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
-import { Modal, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { onePicker } from '@/lib/one-picker';
 import { useTheme } from '@/theme/theme';
-import { BottomSheet } from './BottomSheet';
+import { BottomSheet, SheetModal } from './BottomSheet';
 import { Pressable } from './Pressable';
 import { ChoiceRow, Text } from './ui';
 
@@ -64,7 +64,7 @@ export function CoverSheet({
     </Pressable>
   );
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <SheetModal visible={visible} onClose={onClose}>
       <BottomSheet onClose={onClose} style={styles.sheet}>
         <View style={{ paddingHorizontal: space.xl, gap: space.xs }}>
           <Text variant="title">Cover</Text>
@@ -82,7 +82,7 @@ export function CoverSheet({
           <ChoiceRow icon="photo" title="Choose another picture" detail="Used only as the cover" accent={colors.accentText} onPress={onOther} />
         </View>
       </BottomSheet>
-    </Modal>
+    </SheetModal>
   );
 }
 

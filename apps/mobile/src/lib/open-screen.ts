@@ -6,8 +6,14 @@ const AGAIN_MS = 600;
 let last = 0;
 
 export function openScreen(href: Href): void {
+  tryOpenScreen(href);
+}
+
+/** Says whether it opened. */
+export function tryOpenScreen(href: Href): boolean {
   const now = Date.now();
-  if (now - last < AGAIN_MS) return;
+  if (now - last < AGAIN_MS) return false;
   last = now;
   router.push(href);
+  return true;
 }

@@ -1,7 +1,7 @@
 import { fonts, radius, space, type as typeScale } from '@melo/design';
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Modal, ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import { BottomSheet } from './BottomSheet';
+import { KeyboardAvoidingView, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { BottomSheet, SheetModal } from './BottomSheet';
 import { Bead } from './Glass';
 import { Icon } from './Icon';
 import { Loading } from './Loading';
@@ -30,9 +30,9 @@ export function LocationSheet({
   onSave(name: string): void;
 }) {
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <SheetModal visible={visible} onClose={onClose}>
       {visible && <SheetBody initial={initial} onClose={onClose} onSave={onSave} />}
-    </Modal>
+    </SheetModal>
   );
 }
 
@@ -101,8 +101,7 @@ function SheetBody({ initial, onClose, onSave }: { initial: string; onClose(): v
 
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-      <BottomSheet onClose={onClose} style={styles.sheet}>
-        <View style={[styles.handle, { backgroundColor: colors.border }]} />
+      <BottomSheet onClose={onClose} style={styles.sheet} handle>
         <Text variant="title">Location</Text>
 
         <TextInput
@@ -218,7 +217,6 @@ function SheetBody({ initial, onClose, onSave }: { initial: string; onClose(): v
 
 const styles = StyleSheet.create({
   sheet: { paddingTop: space.sm, paddingHorizontal: space.xl, gap: space.md },
-  handle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, marginBottom: space.sm },
   input: { borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: space.lg, paddingVertical: space.md },
   locate: { flexDirection: 'row', alignItems: 'center', gap: space.sm, borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.card, paddingHorizontal: space.lg, minHeight: 52 },
   chip: { paddingHorizontal: space.md, paddingVertical: space.sm, borderRadius: 999, borderWidth: StyleSheet.hairlineWidth },

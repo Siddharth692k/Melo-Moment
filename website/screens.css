@@ -21,3 +21,4 @@
 .app .gl.gq { --rim: rgba(255, 255, 255, .3); --low: rgba(255, 255, 255, .12); background: rgba(24, 22, 27, .86); }
 .app .bd { --rim: rgba(255, 255, 255, .6); --low: rgba(255, 255, 255, .25); box-shadow: 0 .3cqw 1cqw rgba(0, 0, 0, .13); }
 .app .bd.gd { --rim: rgba(255, 255, 255, .32); --low: rgba(255, 255, 255, .16); }
+.app .gv { background: rgba(0, 0, 0, .24); -webkit-backdrop-filter: blur(2.7cqw) saturate(1.1); backdrop-filter: blur(2.7cqw) saturate(1.1); }

@@ -1,9 +1,10 @@
 import { fonts, radius, space, type as typeScale } from '@melo/design';
-import { useState } from 'react';
-import { KeyboardAvoidingView, Modal, StyleSheet, TextInput, View } from 'react-native';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { KeyboardAvoidingView, StyleSheet, TextInput, View } from 'react-native';
 import { Pressable } from '@/components/Pressable';
 import { useTheme } from '@/theme/theme';
-import { Bead, GLASS_DIM, usePanel } from './Glass';
+import { Bead, usePanel } from './Glass';
+import { PopCard, PopDim, PopUp } from './PopUp';
 import { Text } from './ui';
 
 interface Props {
@@ -20,9 +21,9 @@ interface Props {
 export function NameDialog(props: Props) {
   // Remount the inner form each time the dialog opens, so it starts from `initial`.
   return (
-    <Modal visible={props.visible} transparent animationType="fade" onRequestClose={props.onCancel}>
+    <PopUp open={props.visible} onRequestClose={props.onCancel}>
       {props.visible && <NameForm {...props} />}
-    </Modal>
+    </PopUp>
   );
 }
 
@@ -30,21 +31,28 @@ function NameForm({ title, confirmLabel, initial = '', placeholder, onCancel, on
   const { colors } = useTheme();
   const panel = usePanel(colors.surfaceRaised, 32);
   const [name, setName] = useState(initial);
+  const input = useRef<ComponentRef<typeof TextInput>>(null);
+  // Focused while its window is still opening, Android shows no keyboard.
+  useEffect(() => {
+    const timer = setTimeout(() => input.current?.focus(), 280);
+    return () => clearTimeout(timer);
+  }, []);
   const valid = name.trim().length > 0;
   const submit = () => valid && onConfirm(name.trim());
 
   return (
-    <KeyboardAvoidingView behavior="padding" style={[styles.backdrop, panel.glass && { backgroundColor: GLASS_DIM }]}>
+    <KeyboardAvoidingView behavior="padding" style={[styles.backdrop, panel.glass && { backgroundColor: 'transparent' }]}>
+      <PopDim />
       <Pressable feedback={false} style={StyleSheet.absoluteFill} onPress={onCancel} accessibilityLabel="Cancel" />
-      <View style={[styles.card, panel.box]} accessibilityViewIsModal>
+      <PopCard style={[styles.card, panel.box]} accessibilityViewIsModal>
         {panel.back}
         <Text variant="title">{title}</Text>
         <TextInput
+          ref={input}
           value={name}
           onChangeText={setName}
           placeholder={placeholder}
           placeholderTextColor={colors.textMuted}
-          autoFocus
           maxLength={64}
           returnKeyType="done"
           onSubmitEditing={submit}
@@ -72,7 +80,7 @@ function NameForm({ title, confirmLabel, initial = '', placeholder, onCancel, on
             <Text muted>Cancel</Text>
           </Pressable>
         </View>
-      </View>
+      </PopCard>
     </KeyboardAvoidingView>
   );
 }

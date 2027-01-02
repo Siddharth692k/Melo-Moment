@@ -2,7 +2,7 @@
   "expo": {
     "name": "Melo Moment",
     "slug": "melo-moment",
-    "version": "0.10.1",
+    "version": "0.11.0",
     "orientation": "default",
     "icon": "./assets/brand/app-icon.png",
     "scheme": "melomoment",
@@ -29,7 +29,7 @@
         "monochromeImage": "./assets/brand/android-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "versionCode": 19,
+      "versionCode": 21,
       "intentFilters": [
         {
           "action": "VIEW",
@@ -112,6 +112,7 @@
         }
       ],
       "./plugins/with-release-signing",
+      "./plugins/with-glass-slides",
       [
         "expo-build-properties",
         {

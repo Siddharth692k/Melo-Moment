@@ -1,6 +1,6 @@
 import { requireNativeView, requireOptionalNativeModule } from 'expo';
-import { useEffect, useId, useSyncExternalStore, type ReactNode } from 'react';
-import { Platform, StyleSheet, View, type StyleProp, type ViewProps, type ViewStyle } from 'react-native';
+import { useEffect, useId, useSyncExternalStore, type ReactNode, useRef } from 'react';
+import { Platform, StyleSheet, View, type StyleProp, type ViewProps, type HostInstance, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { useLook } from '@/lib/look';
 import { useTheme } from '@/theme/theme';
@@ -35,6 +35,8 @@ export type GlassKind =
   /** Menus and pop-ups: more blur and body, because there is text on them. */
   | 'lightPanel'
   | 'darkPanel'
+  /** A light panel over a memory: its black edges would make the small grey text hard to read. */
+  | 'lightOverDark'
   /** The player over a photo: clearer than a pop-up, dark enough for white text on a white photo. */
   | 'player'
   /** Coloured glass that floats, for the one main button: + beside the bottom bar. */
@@ -53,6 +55,7 @@ const LOOKS: Record<GlassKind, Look> = {
   dark: { blur: 5, bevel: 22, bend: 30, split: 0.07, saturation: 1.5, tint: '#17151A', tintAmount: 0.66, base: '#000000', rim: 0.34, shadow: 0.34 },
   media: { blur: 3, bevel: 22, bend: 32, split: 0.09, saturation: 1.25, tint: '#0C090F', tintAmount: 0.46, base: '#000000', rim: 0.42, shadow: 0.24 },
   lightPanel: { blur: 14, bevel: 24, bend: 34, split: 0.05, saturation: 1.5, tint: '#FFFFFF', tintAmount: 0.84, base: '#F6F4F8', rim: 0.8, shadow: 0.24 },
+  lightOverDark: { blur: 14, bevel: 24, bend: 34, split: 0.05, saturation: 1.5, tint: '#FFFFFF', tintAmount: 0.92, base: '#F6F4F8', rim: 0.8, shadow: 0.24 },
   darkPanel: { blur: 14, bevel: 24, bend: 34, split: 0.05, saturation: 1.3, tint: '#18161B', tintAmount: 0.86, base: '#000000', rim: 0.34, shadow: 0.42 },
   player: { blur: 14, bevel: 24, bend: 34, split: 0.05, saturation: 1.4, tint: '#120D17', tintAmount: 0.7, base: '#000000', rim: 0.38, shadow: 0.34 },
   veil: { blur: 11, bevel: 1, bend: 0, split: 0, saturation: 1.1, tint: '#000000', tintAmount: 0.24, base: '#000000', rim: 0, shadow: 0 },
@@ -153,7 +156,8 @@ export function GlassButton({
   kind: GlassKind;
   icon: IconName;
   label: string;
-  onPress(): void;
+  /** `at` is where the button is, for a menu that grows out of it. */
+  onPress(at: { x: number; y: number; width: number; height: number }): void;
   color: string;
   /** The glass's own colour, with the kind 'accent'. */
   fill?: string;
@@ -162,14 +166,16 @@ export function GlassButton({
   style?: StyleProp<ViewStyle>;
 }) {
   const swell = useSwell(size > 56 ? 0.1 : 0.14);
+  const box = useRef<HostInstance>(null);
   return (
     <Animated.View style={[{ width: size, height: size }, style, swell.style]}>
+      <View ref={box} collapsable={false} pointerEvents="none" style={StyleSheet.absoluteFill} />
       <Glass backdrop={glass} kind={kind} color={fill} glows style={StyleSheet.absoluteFill}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={label}
           hitSlop={8}
-          onPress={onPress}
+          onPress={() => box.current?.measureInWindow((x, y, width, height) => onPress({ x, y, width, height }))}
           onPressIn={swell.onPressIn}
           onPressOut={swell.onPressOut}
           style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}

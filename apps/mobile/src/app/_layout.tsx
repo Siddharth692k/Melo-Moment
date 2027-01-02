@@ -5,12 +5,14 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider, router } from 'expo-rout
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { AppState, View } from 'react-native';
+import { AppState, Platform, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AnimatedSplash } from '@/components/AnimatedSplash';
 import { DialogHost } from '@/components/Dialog';
 import { GlassApp } from '@/components/Glass';
+import { FlightHost } from '@/components/PhotoFlight';
 import { useLook } from '@/lib/look';
 import { ToastHost } from '@/components/Toast';
 import { VideoProgressHost } from '@/components/ShareMemory';
@@ -91,6 +93,7 @@ export default function RootLayout() {
 function App() {
   const { scheme, colors } = useTheme();
   const look = useLook();
+  const still = useReducedMotion();
   const [splashDone, setSplashDone] = useState(false);
   const navTheme = scheme === 'dark' ? DarkTheme : DefaultTheme;
 
@@ -111,13 +114,17 @@ function App() {
       {/* Any touch in the app counts as activity for auto-lock. */}
       <View style={{ flex: 1 }} onLayout={() => SplashScreen.hide()} onTouchStart={noteActivity}>
         <GlassApp>
+        {/* Glass: the page behind darkens as it moves aside, over this black. */}
+        <View style={[{ flex: 1 }, look === 'glass' && { backgroundColor: '#000' }]}>
         <Stack
           screenOptions={{
             headerShown: false,
             contentStyle: { backgroundColor: colors.background },
             // iPhone-style: a new screen slides in from the right, and going back
             // (the back gesture from either edge) slides it away to the right.
-            animation: 'ios_from_right',
+            // Glass has a longer, softer slide from the right of its own, under the name of one the
+            // app doesn't use otherwise (plugins/with-glass-slides.js).
+            animation: look !== 'glass' ? 'ios_from_right' : still ? 'fade' : Platform.OS === 'android' ? 'ios_from_left' : 'default',
           }}
         >
           <Stack.Screen name="index" />
@@ -126,7 +133,10 @@ function App() {
             name="create"
             options={look === 'glass' ? { presentation: 'transparentModal', animation: 'fade', contentStyle: { backgroundColor: 'transparent' } } : { presentation: 'modal' }}
           />
-          <Stack.Screen name="edit/[id]" options={{ presentation: 'modal' }} />
+          <Stack.Screen
+            name="edit/[id]"
+            options={look === 'glass' ? { presentation: 'transparentModal', animation: 'fade', contentStyle: { backgroundColor: 'transparent' } } : { presentation: 'modal' }}
+          />
           <Stack.Screen name="memory/[id]" options={{ animation: 'fade', contentStyle: { backgroundColor: '#000' } }} />
           <Stack.Screen name="collection/[folder]" />
           <Stack.Screen name="favorites" />
@@ -138,7 +148,9 @@ function App() {
           <Stack.Screen name="guide" />
           <Stack.Screen name="privacy" />
         </Stack>
+        </View>
         </GlassApp>
+        <FlightHost />
         <ToastHost />
         <VideoProgressHost />
         <UpdateHost ready={splashDone} />

@@ -1,17 +1,17 @@
-import { radius, space } from '@melo/design';
+import { space } from '@melo/design';
 import { SvgXml } from 'react-native-svg';
 import { APP_QR_SVG, APP_URL } from '@/lib/app-qr';
 import { openScreen } from '@/lib/open-screen';
 import { router } from 'expo-router';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Card, RowLine, useRowBorder } from '@/components/Card';
 import { Pressable } from '@/components/Pressable';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, type IconName } from '@/components/Icon';
 import { Text } from '@/components/ui';
-import { Screen } from '@/components/Screen';
+import { Screen, ScreenScroll } from '@/components/Screen';
 import { IS_SUPPORTED } from '@/lib/library';
+import { useLook } from '@/lib/look';
 import { APP_VERSION, behindText, CAN_UPDATE, useUpdate } from '@/lib/updates';
-import { readable } from '@/theme/layout';
 import { useTheme } from '@/theme/theme';
 
 interface Row {
@@ -24,7 +24,8 @@ interface Row {
 /** Settings: a short list, one line per section (like WhatsApp); each opens its own page. */
 export default function Settings() {
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
+  const glass = useLook() === 'glass';
+  const border = useRowBorder();
   const update = useUpdate();
   const section = (s: 'appearance' | 'sound' | 'slideshow' | 'security' | 'backup' | 'storage' | 'updates') => () => openScreen({ pathname: '/settings/[section]', params: { section: s } });
 
@@ -50,18 +51,25 @@ export default function Settings() {
   ];
 
   const list = (rows: Row[]) => (
-    <View style={[styles.group, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+    <Card>
       {rows.map((r, i) => (
         <Pressable
           key={r.title}
           accessibilityRole="button"
           accessibilityLabel={`${r.title}. ${r.detail}`}
           onPress={r.go}
-          style={({ pressed }) => [styles.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }, { opacity: pressed ? 0.7 : 1 }]}
+          style={({ pressed }) => [styles.row, i > 0 && border, { opacity: pressed ? 0.7 : 1 }]}
         >
-          <View style={[styles.icon, { backgroundColor: colors.background }]}>
-            <Icon name={r.icon} size={20} color={colors.accentText} />
-          </View>
+          {i > 0 && <RowLine from={space.lg + 24 + space.lg} />}
+          {glass ? (
+            <View style={styles.plainIcon}>
+              <Icon name={r.icon} size={24} color={colors.accentText} />
+            </View>
+          ) : (
+            <View style={[styles.icon, { backgroundColor: colors.background }]}>
+              <Icon name={r.icon} size={20} color={colors.accentText} />
+            </View>
+          )}
           <View style={{ flex: 1 }}>
             <Text variant="label">{r.title}</Text>
             <Text variant="caption" muted numberOfLines={1}>
@@ -71,17 +79,17 @@ export default function Settings() {
           <Icon name="chevron" size={20} color={colors.textMuted} />
         </Pressable>
       ))}
-    </View>
+    </Card>
   );
 
   return (
-    <Screen title="Settings" onBack={() => router.back()}>
+    <Screen title="Settings" large onBack={() => router.back()}>
       {(top) => (
-      <ScrollView contentContainerStyle={[readable, { padding: space.lg, paddingTop: top + space.lg, gap: space.xl, paddingBottom: insets.bottom + space.xxl }]}>
+      <ScreenScroll title="Settings" top={top}>
         {list(main)}
         {list(help)}
         {/* Show it to a friend: scanning opens the website, where the download is. */}
-        <View style={[styles.qr, { backgroundColor: colors.surface, borderColor: colors.border }]} accessible accessibilityLabel={`QR code for ${APP_URL}. A friend can scan it to get Melo Moment`}>
+        <Card style={styles.qr} accessible accessibilityLabel={`QR code for ${APP_URL}. A friend can scan it to get Melo Moment`}>
           <View style={styles.qrCode}>
             <SvgXml xml={APP_QR_SVG} width={132} height={132} />
           </View>
@@ -89,20 +97,20 @@ export default function Settings() {
           <Text variant="caption" muted style={{ textAlign: 'center' }}>
             A friend can scan this with their phone’s camera to get the app.
           </Text>
-        </View>
+        </Card>
         <Text variant="caption" muted style={{ textAlign: 'center' }}>
           Melo Moment {APP_VERSION}
         </Text>
-      </ScrollView>
+      </ScreenScroll>
       )}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  group: { borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, minHeight: 68 },
-  qr: { alignItems: 'center', gap: space.sm, padding: space.lg, borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth },
-  qrCode: { backgroundColor: '#FFFFFF', padding: space.sm, borderRadius: radius.card },
+  qr: { alignItems: 'center', gap: space.sm, padding: space.lg },
+  qrCode: { backgroundColor: '#FFFFFF', padding: space.sm, borderRadius: 16 },
+  plainIcon: { width: 24 + space.xs, alignItems: 'flex-start' },
   icon: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
 });
