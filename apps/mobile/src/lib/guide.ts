@@ -124,6 +124,7 @@ export const GUIDE: GuideStep[] = [
       'Locked memories restored after reinstalling or on a new phone open with their recovery code, so keep those codes.',
       'Security: an app lock (PIN, pattern or password) to open Melo Moment, and fingerprint unlock.',
       'Google Drive backup: keep a copy of every memory in your own Drive, and restore it on a new phone.',
+      'Google Photos’ “Storage saver” removes a memory’s sound. Use Google Drive backup or a backup file to keep it.',
       'Storage: see how much space the app uses, and clear the cache.',
       'A short message at the bottom says when something worked or didn’t. Tap its cross, or swipe it left, right or down, to close it sooner.',
       'Slideshow: how many seconds each photo shows when you play a collection with its own song. Short videos play to their end first.',

@@ -686,6 +686,9 @@ function DriveSection() {
           <Text variant="caption" muted style={{ paddingHorizontal: inset }}>Saved in a Melo Moment folder in your Drive.</Text>
         </>
       )}
+      <Text variant="caption" muted style={{ paddingHorizontal: inset }}>
+        Google Photos’ “Storage saver” removes a memory’s sound. Back up here or to a backup file to keep it.
+      </Text>
     </View>
   );
 }
