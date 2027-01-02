@@ -57,7 +57,7 @@ export default function Favorites() {
           keyExtractor={(m) => m.id}
           columnWrapperStyle={{ gap: GAP, paddingHorizontal: SIDE }}
           contentContainerStyle={{ gap: space.xl, paddingTop: glass ? glassTop : space.md, paddingBottom: insets.bottom + space.xxl }}
-          renderItem={({ item }) => <MemoryTile list="fav" memory={item} size={tile} favorite onLongPress={() => memoryMenu.open(item)} />}
+          renderItem={({ item }) => <MemoryTile list="fav" memory={item} size={tile} favorite onLongPress={(from) => memoryMenu.open(item, from)} />}
         />
       )}
       </BehindGlass>

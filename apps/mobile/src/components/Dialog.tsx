@@ -4,7 +4,10 @@ import { Modal, StyleSheet, View } from 'react-native';
 import { Pressable } from '@/components/Pressable';
 import { useFullHeight } from '@/theme/layout';
 import { useTheme } from '@/theme/theme';
+import { useLook } from '@/lib/look';
 import { Bead, GLASS_DIM, usePanel } from './Glass';
+import { GlassMenu, type MenuFrom } from './GlassMenu';
+import type { IconName } from './Icon';
 import { Text } from './ui';
 
 // The app's own popup, in the app's colours and type, replacing the system Alert.
@@ -15,12 +18,16 @@ export interface DialogButton {
   text: string;
   style?: 'default' | 'cancel' | 'destructive';
   onPress?: () => void | Promise<void>;
+  /** Only shown in the Glass style's menus (`from`), as is `detail`, a line that explains the choice. */
+  icon?: IconName;
+  detail?: string;
 }
 
 interface DialogRequest {
   title: string;
   message?: string;
   buttons: DialogButton[];
+  from?: MenuFrom;
 }
 
 let current: DialogRequest | null = null;
@@ -28,8 +35,9 @@ const queue: DialogRequest[] = [];
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 
-export function showDialog(title: string, message?: string, buttons?: DialogButton[]): void {
-  const req = { title, message, buttons: buttons?.length ? buttons : [{ text: 'OK' }] };
+/** With `from`, a list of choices grows out of that button or picture in the Glass style. */
+export function showDialog(title: string, message?: string, buttons?: DialogButton[], from?: MenuFrom): void {
+  const req = { title, message, buttons: buttons?.length ? buttons : [{ text: 'OK' }], from };
   if (current) queue.push(req);
   else current = req;
   emit();
@@ -54,10 +62,32 @@ export function DialogHost() {
   const { colors } = useTheme();
   const full = useFullHeight();
   const panel = usePanel(colors.surfaceRaised, CORNER);
+  const look = useLook();
   if (!req) return null;
 
   const cancel = req.buttons.find((b) => b.style === 'cancel');
   const actions = req.buttons.filter((b) => b !== cancel);
+  if (req.from && look === 'glass') {
+    return (
+      <GlassMenu
+        from={req.from}
+        label={req.title}
+        note={actions.some((b) => b.detail) ? undefined : req.message}
+        items={actions.map((b) => {
+          const on = b.text.startsWith('✓ ');
+          return {
+            label: on ? b.text.slice(2) : b.text,
+            icon: on ? 'check' : b.icon,
+            detail: b.detail,
+            selected: on || undefined,
+            destructive: b.style === 'destructive',
+            onPress: () => void b.onPress?.(),
+          };
+        })}
+        onClose={close}
+      />
+    );
+  }
   const press = (b: DialogButton) => {
     close();
     b.onPress?.();

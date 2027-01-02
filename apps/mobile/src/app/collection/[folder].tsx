@@ -3,7 +3,7 @@ import { openScreen } from '@/lib/open-screen';
 import { space } from '@melo/design';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { FlatList, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { FlatList, StyleSheet, View, useWindowDimensions, type HostInstance } from 'react-native';
 import { Pressable } from '@/components/Pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { showDialog } from '@/components/Dialog';
@@ -25,6 +25,7 @@ import { refreshLibrary, stillLocked, useLibrary, type LockedEntry } from '@/lib
 import { lockMemory, removeLock } from '@/lib/vault';
 import { gridColumns } from '@/theme/layout';
 import { BehindGlass, GlassButton, useGlass } from '@/components/Glass';
+import { anchorOf, type MenuFrom } from '@/components/GlassMenu';
 import { GlassHeader, useGlassHeaderSpace } from '@/components/Screen';
 import { useTheme } from '@/theme/theme';
 import { ArrangeSheet, SortButton } from '@/components/SortControls';
@@ -55,6 +56,7 @@ export default function CollectionScreen() {
   const tile = (width - SIDE * 2 - GAP * (columns - 1)) / columns;
   const [renaming, setRenaming] = useState(action === 'rename');
   const [moving, setMoving] = useState<Memory | null>(null);
+  const more = useRef<HostInstance>(null);
 
   const collection = library?.collections.find((c) => c.folder === folder);
   const lockId = collection?.lockId;
@@ -182,10 +184,11 @@ export default function CollectionScreen() {
     );
   }
 
-  function options(m: Memory) {
-    memoryMenu.open(m, [
+  function options(m: Memory, from: MenuFrom) {
+    memoryMenu.open(m, from, [
       {
         text: 'Use as cover',
+        icon: 'photo',
         onPress: async () => {
           setCollectionCover(folder, m.id);
           await refreshLibrary();
@@ -235,23 +238,43 @@ export default function CollectionScreen() {
     );
   }
 
+  const startRename = () =>
+    lockedHere.length + ownLocked.length > 0
+      ? showDialog(
+          'This collection has locked memories',
+          'Remove their locks first (open each one, then Remove lock), or move them to another collection. Then you can rename it.',
+        )
+      : setRenaming(true);
+  // Glass: one ⋯ instead of three buttons.
+  const openMore = () =>
+    anchorOf(more.current, (at) =>
+      showDialog(
+        collection?.name ?? folder,
+        undefined,
+        [
+          { text: 'Rename collection', icon: 'edit', onPress: startRename },
+          { text: 'Lock collection', icon: 'lock', onPress: () => setLocking(true) },
+          { text: 'Delete collection', icon: 'trash', style: 'destructive', onPress: confirmDelete },
+          { text: 'Cancel', style: 'cancel' },
+        ],
+        { at },
+      ),
+    );
+
   const actions = lockId ? (
           // Asks for the secret itself, so it's offered whether or not the collection is open.
           <IconButton icon="unlock" label="Remove lock" onPress={confirmRemoveLock} />
+        ) : glass ? (
+          <View ref={more} collapsable={false}>
+            <IconButton icon="dots" label="More" onPress={openMore} />
+          </View>
         ) : (
           <>
             <IconButton icon="lock" label="Lock collection" onPress={() => setLocking(true)} />
             <IconButton
               icon="edit"
               label="Rename collection"
-              onPress={() =>
-                lockedHere.length + ownLocked.length > 0
-                  ? showDialog(
-                      'This collection has locked memories',
-                      'Remove their locks first (open each one, then Remove lock), or move them to another collection. Then you can rename it.',
-                    )
-                  : setRenaming(true)
-              }
+              onPress={startRename}
             />
             <IconButton icon="trash" label="Delete collection" onPress={confirmDelete} />
           </>
@@ -361,7 +384,7 @@ export default function CollectionScreen() {
                 size={tile}
                 favorite={library?.favorites.includes(item.memory.id)}
                 // Locked memories are managed from their player screen.
-                onLongPress={() => options(item.memory!)}
+                onLongPress={(from) => options(item.memory!, from)}
               />
             ) : (
               <LockedTile size={tile} onPress={() => setUnlockingItem(item.locked!)} />

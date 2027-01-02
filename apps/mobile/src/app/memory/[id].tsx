@@ -284,6 +284,7 @@ function Player({
   // The Glass style's ⋯ menu, while it's open.
   const [menu, setMenu] = useState<MenuAnchor | null>(null);
   const actions = useRef<HostInstance>(null);
+  const shareButton = useRef<HostInstance>(null);
   const [moving, setMoving] = useState(false);
   const [locking, setLocking] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -478,7 +479,7 @@ function Player({
   }
 
   function share() {
-    const go = () => shareWithChoice(memory!);
+    const go = () => (shareButton.current ? anchorOf(shareButton.current, (at) => shareWithChoice(memory!, { at })) : shareWithChoice(memory!));
     if (locked) {
       showDialog(
         'Share a locked memory?',
@@ -652,7 +653,9 @@ function Player({
                   onPress={() => toggleFavorite(memory.id)}
                   color={favorite ? c.primary : '#fff'}
                 />
-                <IconButton icon="share" label="Share or save to Drive" onPress={share} color="#fff" />
+                <View ref={shareButton} collapsable={false}>
+                  <IconButton icon="share" label="Share or save to Drive" onPress={share} color="#fff" />
+                </View>
                 <IconButton icon="dots" label="More" onPress={() => anchorOf(actions.current, setMenu)} color="#fff" />
               </GlassGroup>
             </View>
@@ -732,7 +735,11 @@ function Player({
                   </Text>
                 </View>
                 {/* Not in the library yet, so there are no buttons at the top: it can still be shared. */}
-                {memory.opened && <IconButton icon="share" label="Share or save to Drive" size={44} color={c.text} onPress={share} />}
+                {memory.opened && (
+                  <View ref={shareButton} collapsable={false}>
+                    <IconButton icon="share" label="Share or save to Drive" size={44} color={c.text} onPress={share} />
+                  </View>
+                )}
                 <IconButton icon={muted ? 'muted' : 'sound'} label={muted ? 'Unmute' : 'Mute'} size={44} color={c.text} onPress={() => setMuted((m) => !m)} />
                 {/* Hides the controls; tap the photo to bring them back. */}
                 <IconButton icon="expand" label="Full screen" size={44} color={c.text} onPress={() => setChrome(false)} />
@@ -811,7 +818,7 @@ function Player({
           )}
         </Animated.View>
       )}
-      {menu && <GlassMenu at={menu} items={more} onClose={() => setMenu(null)} />}
+      {menu && <GlassMenu from={{ at: menu }} items={more} onClose={() => setMenu(null)} />}
       <CollectionPicker
         visible={moving}
         title="Move to"

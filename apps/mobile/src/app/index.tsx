@@ -4,8 +4,8 @@ import { onThisDay } from '@melo/core';
 import { radius, space } from '@melo/design';
 import { Image } from 'expo-image';
 
-import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
-import { BackHandler, FlatList, Platform, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useCallback, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { BackHandler, FlatList, Platform, ScrollView, StyleSheet, View, useWindowDimensions, type HostInstance } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useFocusEffect } from 'expo-router';
 import { Pressable } from '@/components/Pressable';
@@ -18,6 +18,7 @@ import { UnlockSheet } from '@/components/LockSheets';
 import { NameDialog } from '@/components/NameDialog';
 import { SunMark } from '@/components/SunMark';
 import { BehindGlass, GlassBackdrop, GlassButton, useGlass } from '@/components/Glass';
+import { anchorOf, useLifted } from '@/components/GlassMenu';
 import { BAR_HEIGHT, TabBar, TabLens, useBarBottom, useTabBar, type Tab } from '@/components/TabBar';
 import { TopFade } from '@/components/Screen';
 import { IconButton, PrimaryButton, Text } from '@/components/ui';
@@ -212,7 +213,7 @@ export default function Home() {
       }
       renderItem={({ item }) =>
         item.memory ? (
-          <MemoryTile list="all" memory={item.memory} size={tile} favorite={favIds.has(item.memory.id)} onLongPress={() => memoryMenu.open(item.memory!)} />
+          <MemoryTile list="all" memory={item.memory} size={tile} favorite={favIds.has(item.memory.id)} onLongPress={(from) => memoryMenu.open(item.memory!, from)} />
         ) : (
           <LockedTile size={tile} onPress={() => setUnlocking({ lockId: item.lockId!, memoryId: item.memoryId! })} />
         )
@@ -261,7 +262,7 @@ export default function Home() {
                     </Text>
                   </View>
                 }
-                renderItem={({ item }) => <MemoryTile list="fav" memory={item} size={tile} favorite onLongPress={() => memoryMenu.open(item)} />}
+                renderItem={({ item }) => <MemoryTile list="fav" memory={item} size={tile} favorite onLongPress={(from) => memoryMenu.open(item, from)} />}
               />
             </PageView>
           )}
@@ -496,26 +497,30 @@ function Collections({ collections, favorites, onNew }: { collections: Collectio
 /** A collection's cover with its name. Press and hold for more. */
 function CollectionTile({ collection: c, size }: { collection: Collection; size: number }) {
   const { colors } = useTheme();
+  const id = useId();
+  const held = useRef<HostInstance>(null);
+  const lifted = useLifted(id);
+  // At this size, here and lifted off the page.
+  const picture = (s: number) =>
+    c.cover && !c.lockId ? (
+      <CoverImage memory={c.cover} style={[styles.cover, { width: s, height: s }, { backgroundColor: colors.border }]} />
+    ) : (
+      <View style={[styles.cover, { width: s, height: s }, styles.coverEmpty, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        <Icon name={c.lockId ? 'lock' : 'folder'} size={32} color={c.lockId ? colors.accentText : colors.textMuted} />
+      </View>
+    );
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${c.name}, ${c.count} ${c.count === 1 ? 'memory' : 'memories'}`}
       onPress={() => openScreen({ pathname: '/collection/[folder]', params: { folder: c.folder } })}
-      onLongPress={() => openCollectionMenu(c)}
+      onLongPress={() => anchorOf(held.current, (at) => openCollectionMenu(c, { at, lift: { id, corner: radius.card, picture } }))}
       accessibilityHint="Long press for more options"
       style={({ pressed }) => [{ width: size, gap: space.xs, opacity: pressed ? 0.8 : 1 }]}
     >
-      {c.lockId ? (
-        <View style={[styles.cover, { width: size, height: size }, styles.coverEmpty, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          <Icon name="lock" size={32} color={colors.accentText} />
-        </View>
-      ) : c.cover ? (
-        <CoverImage memory={c.cover} style={[styles.cover, { width: size, height: size }, { backgroundColor: colors.border }]} />
-      ) : (
-        <View style={[styles.cover, { width: size, height: size }, styles.coverEmpty, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          <Icon name="folder" size={32} color={colors.textMuted} />
-        </View>
-      )}
+      <View ref={held} collapsable={false} style={lifted && { opacity: 0 }}>
+        {picture(size)}
+      </View>
       <Text variant="label" numberOfLines={1}>
         {c.name}
       </Text>

@@ -1,5 +1,6 @@
 import { radius, space } from '@melo/design';
-import { StyleSheet, View } from 'react-native';
+import { useId, useRef } from 'react';
+import { StyleSheet, View, type HostInstance } from 'react-native';
 import { Pressable } from '@/components/Pressable';
 import { formatMemoryDate } from '@/lib/format';
 import { openScreen } from '@/lib/open-screen';
@@ -7,6 +8,7 @@ import { photoIds, type Memory } from '@/lib/library';
 import { memoryName } from '@/lib/sorting';
 import { useTheme } from '@/theme/theme';
 import { CoverImage } from './CoverImage';
+import { anchorOf, useLifted, type MenuFrom } from './GlassMenu';
 import { Icon } from './Icon';
 import { SunMark } from './SunMark';
 import { Text } from './ui';
@@ -31,7 +33,8 @@ export function MemoryTile({
   onPress?(): void;
   size: number;
   favorite?: boolean;
-  onLongPress?(): void;
+  /** `from` is the picture, for a menu that lifts it. */
+  onLongPress?(from: MenuFrom): void;
 }) {
   const { colors } = useTheme();
   const date = formatMemoryDate(memory);
@@ -40,16 +43,26 @@ export function MemoryTile({
   const videoCount = memory.manifest.clips?.length ?? 0;
   // Without a title or story the date is the title; it isn't repeated below.
   const dated = title !== date;
+  const id = useId();
+  const picture = useRef<HostInstance>(null);
+  const lifted = useLifted(id);
+  const hold = () =>
+    anchorOf(picture.current, (at) =>
+      onLongPress?.({
+        at,
+        lift: { id, corner: radius.photo, picture: (s) => <CoverImage memory={memory} style={{ width: s, height: s, backgroundColor: colors.border }} /> },
+      }),
+    );
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${title}${dated ? `, ${date}` : ''}${photoCount > 1 ? `, ${photoCount} photos` : ''}${videoCount > 0 ? ', with video' : ''}${favorite ? ', favourite' : ''}. Play memory`}
       accessibilityHint={onLongPress ? 'Long press for more options' : undefined}
       onPress={onPress ?? (() => openScreen({ pathname: '/memory/[id]', params: list ? { id: memory.id, list } : { id: memory.id } }))}
-      onLongPress={onLongPress}
+      onLongPress={onLongPress && hold}
       style={({ pressed }) => [{ width: size, gap: space.xs, opacity: pressed ? 0.8 : 1 }]}
     >
-      <View>
+      <View ref={picture} collapsable={false} style={lifted && { opacity: 0 }}>
         <CoverImage memory={memory} style={{ width: size, height: size, borderRadius: radius.photo, backgroundColor: colors.border }} transition={150} />
         <View style={styles.badge}>
           <SunMark size={14} tight color="#FFFFFF" />

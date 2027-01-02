@@ -10,6 +10,7 @@ import { CollectionPicker } from './CollectionPicker';
 import { CoverSheet, pickCoverPicture } from './CoverSheet';
 import { NameDialog } from './NameDialog';
 import { showDialog, type DialogButton } from './Dialog';
+import type { MenuFrom } from './GlassMenu';
 import { toastDone, toastFailed } from './Toast';
 import { memoryTitle } from './MemoryTile';
 import type { Collection } from '@/lib/collections';
@@ -27,26 +28,29 @@ export function useMemoryMenu() {
   /** The memory whose cover is being chosen, with its photos copied out to show them. */
   const [covering, setCovering] = useState<({ memory: Memory } & Awaited<ReturnType<typeof extractForEditing>>) | null>(null);
 
-  function open(m: Memory, extra: DialogButton[] = []) {
+  /** `from` is the picture that was held. */
+  function open(m: Memory, from?: MenuFrom, extra: DialogButton[] = []) {
     const favorite = library?.favorites.includes(m.id) ?? false;
     const buttons: DialogButton[] = [
-      { text: 'Open', onPress: () => openScreen({ pathname: '/memory/[id]', params: { id: m.id } }) },
-      { text: favorite ? 'Remove from favourites' : 'Add to favourites', onPress: () => toggleFavorite(m.id) },
+      { text: 'Open', icon: 'expand', onPress: () => openScreen({ pathname: '/memory/[id]', params: { id: m.id } }) },
+      { text: favorite ? 'Remove from favourites' : 'Add to favourites', icon: favorite ? 'heartFilled' : 'heart', onPress: () => toggleFavorite(m.id) },
     ];
     if (!m.lock && !m.opened) {
       buttons.push(
         ...extra,
-        { text: m.manifest.title ? 'Edit title' : 'Add title', onPress: () => setRenaming(m) },
-        { text: 'Change cover', onPress: () => void openCover(m) },
+        { text: m.manifest.title ? 'Edit title' : 'Add title', icon: 'edit', onPress: () => setRenaming(m) },
+        { text: 'Change cover', icon: 'photo', onPress: () => void openCover(m) },
         {
           text: 'Share',
+          icon: 'share',
           onPress: () => {
             shareWithChoice(m);
           },
         },
-        { text: 'Move to…', onPress: () => setMoving(m) },
+        { text: 'Move to…', icon: 'folder', onPress: () => setMoving(m) },
         {
           text: 'Delete',
+          icon: 'trash',
           style: 'destructive',
           onPress: () =>
             showDialog('Delete this memory?', 'The photo and its sound are removed from your phone. This can’t be undone.', [
@@ -69,7 +73,7 @@ export function useMemoryMenu() {
       );
     }
     buttons.push({ text: 'Cancel', style: 'cancel' });
-    showDialog(memoryTitle(m), m.lock ? 'Open it to share, move or delete it; that asks for its PIN.' : undefined, buttons);
+    showDialog(memoryTitle(m), m.lock ? 'Open it to share, move or delete it; that asks for its PIN.' : undefined, buttons, from);
   }
 
   async function move(to: string) {
@@ -160,13 +164,13 @@ export function useMemoryMenu() {
 }
 
 /** The collection long-press menu (Rename and Delete run on the collection screen). */
-export function openCollectionMenu(c: Collection) {
+export function openCollectionMenu(c: Collection, from?: MenuFrom) {
   const go = (action?: 'rename' | 'delete') =>
     openScreen({ pathname: '/collection/[folder]', params: action ? { folder: c.folder, action } : { folder: c.folder } });
-  const buttons: DialogButton[] = [{ text: 'Open', onPress: () => go() }];
+  const buttons: DialogButton[] = [{ text: 'Open', icon: 'expand', onPress: () => go() }];
   if (!c.lockId) {
-    buttons.push({ text: 'Rename', onPress: () => go('rename') }, { text: 'Delete', style: 'destructive', onPress: () => go('delete') });
+    buttons.push({ text: 'Rename', icon: 'edit', onPress: () => go('rename') }, { text: 'Delete', icon: 'trash', style: 'destructive', onPress: () => go('delete') });
   }
   buttons.push({ text: 'Cancel', style: 'cancel' });
-  showDialog(c.name, c.lockId ? 'This collection is locked. Open it to remove the lock first.' : undefined, buttons);
+  showDialog(c.name, c.lockId ? 'This collection is locked. Open it to remove the lock first.' : undefined, buttons, from);
 }

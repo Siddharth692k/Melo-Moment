@@ -1,9 +1,10 @@
 import { radius, space } from '@melo/design';
-import { useState } from 'react';
-import { FlatList, Modal, StyleSheet, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { FlatList, Modal, StyleSheet, View, type HostInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { showDialog, type DialogButton } from './Dialog';
 import { Bead, GlassWindow } from './Glass';
+import { anchorOf } from './GlassMenu';
 import { Icon } from './Icon';
 import { memoryTitle } from './MemoryTile';
 import { Pressable } from './Pressable';
@@ -21,6 +22,8 @@ export function SortButton({ value, onChange, onArrange }: { value: SortKey; onC
   const { colors } = useTheme();
   const current = SORTS.find((s) => s.key === value) ?? SORTS[0];
 
+  const button = useRef<HostInstance>(null);
+
   function open() {
     const choices = SORTS.filter((s) => s.key !== 'custom' || onArrange);
     const buttons: DialogButton[] = choices.map((s) => ({
@@ -29,10 +32,11 @@ export function SortButton({ value, onChange, onArrange }: { value: SortKey; onC
     }));
     if (onArrange) buttons.push({ text: 'Arrange by hand…', onPress: onArrange });
     buttons.push({ text: 'Cancel', style: 'cancel' });
-    showDialog('Sort memories', undefined, buttons);
+    anchorOf(button.current, (at) => showDialog('Sort memories', undefined, buttons, { at }));
   }
 
   return (
+    <View ref={button} collapsable={false}>
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`Sort: ${current.label}. Tap to change`}
@@ -48,6 +52,7 @@ export function SortButton({ value, onChange, onArrange }: { value: SortKey; onC
         <Icon name="chevron" size={14} color={colors.textMuted} />
       </View>
     </Pressable>
+    </View>
   );
 }
 

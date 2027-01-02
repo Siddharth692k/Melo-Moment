@@ -1,6 +1,7 @@
 import * as Sharing from 'expo-sharing';
 import { useSyncExternalStore } from 'react';
 import { showDialog } from './Dialog';
+import type { MenuFrom } from './GlassMenu';
 import { toastFailed } from './Toast';
 import { ProgressWindow } from './ProgressWindow';
 import { success } from '@/lib/feedback';
@@ -28,14 +29,14 @@ const snapshot = () => progress;
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-/** Asks how to share, then shares. Locked memories must be unlocked before this. */
-export function shareWithChoice(m: Memory): void {
+/** Asks how to share, then shares. Locked memories must be unlocked before this. `from` is the share button. */
+export function shareWithChoice(m: Memory, from?: MenuFrom): void {
   if (!VIDEO_SUPPORTED) return sharePhoto(m);
   showDialog('Share as', 'A video plays right in the chat, status or Instagram. A Melo photo is the memory itself: song, voice, title, story and place included. It opens in Melo Moment.', [
-    { text: 'Video (MP4)', onPress: () => void shareVideo(m) },
-    { text: 'Melo photo', onPress: () => sharePhoto(m) },
+    { text: 'Video (MP4)', icon: 'video', detail: 'Plays right in the chat, status or Instagram.', onPress: () => void shareVideo(m) },
+    { text: 'Melo photo', icon: 'photo', detail: 'The memory itself, song and voice inside. Opens in Melo Moment.', onPress: () => sharePhoto(m) },
     { text: 'Cancel', style: 'cancel' },
-  ]);
+  ], from);
 }
 
 function sharePhoto(m: Memory) {
