@@ -1,8 +1,8 @@
 import { motion, radius, space } from '@melo/design';
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Linking, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Linking, StyleSheet, View, useWindowDimensions, type HostInstance } from 'react-native';
 import { Pressable } from '@/components/Pressable';
 import Animated, {
   Easing,
@@ -27,6 +27,7 @@ import { SunMark } from '@/components/SunMark';
 import { ClipView } from '@/components/ClipView';
 import { ZoomableImage } from '@/components/ZoomableImage';
 import { BehindGlass, Glass, GlassButton, GlassGroup, useGlass } from '@/components/Glass';
+import { GlassMenu, anchorOf, type MenuAnchor, type MenuItem } from '@/components/GlassMenu';
 import { IconButton, PrimaryButton, Text } from '@/components/ui';
 import { formatDuration, formatMemoryDate } from '@/lib/format';
 import { openScreen } from '@/lib/open-screen';
@@ -280,6 +281,9 @@ function Player({
     uris: Record<string, string>;
   } | null>(null);
   const [audioError, setAudioError] = useState(false);
+  // The Glass style's ⋯ menu, while it's open.
+  const [menu, setMenu] = useState<MenuAnchor | null>(null);
+  const actions = useRef<HostInstance>(null);
   const [moving, setMoving] = useState(false);
   const [locking, setLocking] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -320,7 +324,7 @@ function Player({
   }, [memory, sources, contentKey]);
   const mix = useMixPlayer(tracks, sources ? `${contentKey}|${Object.values(sources.uris).join('|')}` : '');
   // A sheet over the photo: the video stands still behind it (the sound goes on).
-  const covered = moving || locking || guard !== null || confirming !== null;
+  const covered = menu !== null || moving || locking || guard !== null || confirming !== null;
   useEffect(() => {
     onSound(covered ? null : mix.player);
     return () => onSound(null);
@@ -566,8 +570,41 @@ function Player({
     ]);
   }
 
-  // In glass the buttons share one piece, so none has its own disc.
-  const disc = glass ? undefined : '#0006';
+  function edit() {
+    mix.player?.pause();
+    openScreen({ pathname: '/edit/[id]', params: { id: memory!.id } });
+  }
+
+  function lock() {
+    mix.player?.pause();
+    setLocking(true);
+  }
+
+  const more: MenuItem[] = [
+    { icon: 'edit', label: 'Edit memory', onPress: edit },
+    { icon: 'folder', label: 'Move to a collection', onPress: () => setMoving(true) },
+    ...(!locked ? [{ icon: 'lock', label: 'Lock this memory', onPress: lock } as const] : []),
+    ...(ownLock ? [{ icon: 'unlock', label: 'Remove lock', onPress: confirmRemoveLock } as const] : []),
+    { icon: 'trash', label: 'Delete memory', onPress: confirmDelete, destructive: true },
+  ];
+
+  const disc = '#0006';
+  // The glass player lets more of the photo through, so its quieter text is lighter.
+  const soft = glass ? '#E4DEE8' : c.textMuted;
+  const credit = music?.credit && (
+    // Free music: the artist and licence, as the licence asks. Tap for the track's page.
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel={`Music ${creditLine(music.artist, music.credit)}. Opens the song's page.`}
+      disabled={!music.credit.sourceUrl}
+      onPress={() => music.credit?.sourceUrl && void Linking.openURL(music.credit.sourceUrl)}
+      hitSlop={8}
+    >
+      <Text variant="caption" color={soft} numberOfLines={1}>
+        {`Music ${creditLine(music.artist, music.credit)}`}
+      </Text>
+    </Pressable>
+  );
 
   return (
     // Fades in as each memory's controls arrive; touches pass through to the photo.
@@ -589,8 +626,8 @@ function Player({
             <IconButton icon="back" label="Back" onPress={() => router.back()} color="#fff" background="#0006" />
           )}
           {/* Opened from another app: only Back until it's saved to the library. */}
-          {!memory.opened && (
-            <TopActions glass={glass}>
+          {!memory.opened && !glass && (
+            <View style={{ flexDirection: 'row', gap: space.sm }}>
               <IconButton
                 icon={favorite ? 'heartFilled' : 'heart'}
                 label={favorite ? 'Remove from favourites' : 'Add to favourites'}
@@ -598,56 +635,27 @@ function Player({
                 color={favorite ? c.primary : '#fff'}
                 background={disc}
               />
-              {locked ? (
-                <>
-                  <IconButton
-                    icon="edit"
-                    label="Edit memory"
-                    onPress={() => {
-                      mix.player?.pause();
-                      openScreen({ pathname: '/edit/[id]', params: { id: memory.id } });
-                    }}
-                    color="#fff"
-                    background={disc}
-                  />
-                  <IconButton icon="folder" label="Move to a collection" onPress={() => setMoving(true)} color="#fff" background={disc} />
-                  {ownLock && (
-                    <IconButton icon="unlock" label="Remove lock" onPress={confirmRemoveLock} color="#fff" background={disc} />
-                  )}
-                </>
-              ) : (
-                <>
-                  <IconButton
-                    icon="edit"
-                    label="Edit memory"
-                    onPress={() => {
-                      mix.player?.pause();
-                      openScreen({ pathname: '/edit/[id]', params: { id: memory.id } });
-                    }}
-                    color="#fff"
-                    background={disc}
-                  />
-                  <IconButton
-                    icon="folder"
-                    label="Move to a collection"
-                    onPress={() => setMoving(true)}
-                    color="#fff"
-                    background={disc}
-                  />
-                  <IconButton
-                    icon="lock"
-                    label="Lock this memory"
-                    onPress={() => {
-                      mix.player?.pause();
-                      setLocking(true);
-                    }}
-                    color="#fff"
-                    background={disc}
-                  />
-                </>
-              )}
+              <IconButton icon="edit" label="Edit memory" onPress={edit} color="#fff" background={disc} />
+              <IconButton icon="folder" label="Move to a collection" onPress={() => setMoving(true)} color="#fff" background={disc} />
+              {!locked && <IconButton icon="lock" label="Lock this memory" onPress={lock} color="#fff" background={disc} />}
+              {ownLock && <IconButton icon="unlock" label="Remove lock" onPress={confirmRemoveLock} color="#fff" background={disc} />}
               <IconButton icon="trash" label="Delete memory" onPress={confirmDelete} color="#fff" background={disc} />
-            </TopActions>
+            </View>
+          )}
+          {/* Glass: the three you use most, and the rest behind ⋯. */}
+          {!memory.opened && glass && (
+            <View ref={actions} collapsable={false}>
+              <GlassGroup glass={glass} kind="media">
+                <IconButton
+                  icon={favorite ? 'heartFilled' : 'heart'}
+                  label={favorite ? 'Remove from favourites' : 'Add to favourites'}
+                  onPress={() => toggleFavorite(memory.id)}
+                  color={favorite ? c.primary : '#fff'}
+                />
+                <IconButton icon="share" label="Share or save to Drive" onPress={share} color="#fff" />
+                <IconButton icon="dots" label="More" onPress={() => anchorOf(actions.current, setMenu)} color="#fff" />
+              </GlassGroup>
+            </View>
           )}
         </View>
       )}
@@ -659,28 +667,28 @@ function Player({
             panelFade,
             styles.panel,
             glass
-              ? { left: side + space.sm, right: side + space.sm, bottom: floatGap, paddingBottom: space.lg }
+              ? { left: side + space.md, right: side + space.md, bottom: floatGap, paddingBottom: space.md }
               : { left: side, right: side, backgroundColor: c.background + 'EE', paddingBottom: insets.bottom + space.lg },
           ]}
         >
-          {glass && <Glass backdrop={glass} kind="darkPanel" corner={32} style={StyleSheet.absoluteFill} />}
+          {glass && <Glass backdrop={glass} kind="player" corner={36} style={StyleSheet.absoluteFill} />}
           {memory.manifest.title ? (
             <Text variant="title" color={c.text} numberOfLines={2}>
               {memory.manifest.title}
             </Text>
           ) : null}
           {memory.caption ? (
-            <Caption key={memory.id} text={memory.caption} color={c.text} linkColor={c.primary} small={!!memory.manifest.title} />
+            <Caption key={memory.id} text={memory.caption} color={c.text} linkColor={glass ? '#FFC2A8' : c.primary} small={!!memory.manifest.title} />
           ) : null}
           {memory.manifest.location ? (
             <View style={styles.place} accessibilityLabel={`Location: ${memory.manifest.location.name}`}>
-              <Icon name="pin" size={14} color={c.textMuted} />
-              <Text variant="caption" color={c.textMuted} numberOfLines={1} style={{ flexShrink: 1 }}>
+              <Icon name="pin" size={14} color={soft} />
+              <Text variant="caption" color={soft} numberOfLines={1} style={{ flexShrink: 1 }}>
                 {memory.manifest.location.name}
               </Text>
             </View>
           ) : null}
-          <Text variant="caption" color={c.textMuted}>
+          <Text variant="caption" color={soft}>
             {formatMemoryDate(memory)}
             {memory.folder ? ` · ${memory.folder}` : ''}
             {memory.opened ? ' · opened from another app' : ''}
@@ -689,74 +697,113 @@ function Player({
             <PrimaryButton label="Save to my library" icon="check" onPress={saveOpened} busy={saving} />
           )}
 
-          <View style={[styles.row, hand === 'right' && { flexDirection: 'row-reverse' }]}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={playing ? 'Pause' : 'Play'}
-              onPress={() => mix.player?.toggle()}
-              disabled={!mix.state.ready}
-              style={({ pressed }) => [styles.play, { opacity: !mix.state.ready ? 0.4 : pressed ? 0.85 : 1 }]}
-            >
-              <View style={[styles.playInner, { backgroundColor: c.primary }]}>
-                <Icon name={playing ? 'pause' : 'play'} size={28} color={c.onPrimary} />
-              </View>
-            </Pressable>
-
-            <View style={{ flex: 1, gap: space.xs }}>
-              <View style={styles.trackLine}>
-                <Animated.View style={turnStyle}>
-                  <SunMark size={18} tight />
-                </Animated.View>
-                <Text variant="label" color={c.text} numberOfLines={1} style={{ flex: 1 }}>
-                  {trackLabel}
+          {glass ? (
+            <>
+              {credit}
+              <View style={styles.seek}>
+                <Text variant="caption" color={soft} style={styles.time}>
+                  {formatDuration(position)}
                 </Text>
-                <IconButton
-                  icon={muted ? 'muted' : 'sound'}
-                  label={muted ? 'Unmute' : 'Mute'}
-                  size={40}
-                  color={c.text}
-                  onPress={() => setMuted((m) => !m)}
-                />
-                <IconButton icon="share" label="Share or save to Drive" size={40} color={c.text} onPress={share} />
-                {/* Hides the controls; tap the photo to bring them back. */}
-                <IconButton
-                  icon="expand"
-                  label="Full screen"
-                  size={40}
-                  color={c.text}
-                  onPress={() => setChrome(false)}
-                />
+                <View style={{ flex: 1 }}>
+                  <Slider
+                    pill
+                    min={0}
+                    max={durationMs}
+                    step={100}
+                    value={position}
+                    onChange={(ms) => mix.player?.seek(ms)}
+                    color="#fff"
+                    railColor="#FFFFFF47"
+                    label="Position"
+                    format={formatDuration}
+                  />
+                </View>
+                <Text variant="caption" color={soft} style={[styles.time, { textAlign: 'right' }]}>
+                  {formatDuration(durationMs)}
+                </Text>
               </View>
-              {music?.credit && (
-                // Free music: the artist and licence, as the licence asks. Tap for the track's page.
-                <Pressable
-                  accessibilityRole="link"
-                  accessibilityLabel={`Music ${creditLine(music.artist, music.credit)}. Opens the song's page.`}
-                  disabled={!music.credit.sourceUrl}
-                  onPress={() => music.credit?.sourceUrl && void Linking.openURL(music.credit.sourceUrl)}
-                  hitSlop={8}
-                >
-                  <Text variant="caption" color={c.textMuted} numberOfLines={1}>
-                    {`Music ${creditLine(music.artist, music.credit)}`}
+              <View style={[styles.keys, hand === 'left' && { flexDirection: 'row-reverse' }]}>
+                <View style={styles.song}>
+                  <Animated.View style={turnStyle}>
+                    <SunMark size={24} tight />
+                  </Animated.View>
+                  <Text variant="label" color={c.text} numberOfLines={1} style={{ flexShrink: 1 }}>
+                    {trackLabel}
                   </Text>
+                </View>
+                {/* Not in the library yet, so there are no buttons at the top: it can still be shared. */}
+                {memory.opened && <IconButton icon="share" label="Share or save to Drive" size={44} color={c.text} onPress={share} />}
+                <IconButton icon={muted ? 'muted' : 'sound'} label={muted ? 'Unmute' : 'Mute'} size={44} color={c.text} onPress={() => setMuted((m) => !m)} />
+                {/* Hides the controls; tap the photo to bring them back. */}
+                <IconButton icon="expand" label="Full screen" size={44} color={c.text} onPress={() => setChrome(false)} />
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={playing ? 'Pause' : 'Play'}
+                  onPress={() => mix.player?.toggle()}
+                  disabled={!mix.state.ready}
+                  style={({ pressed }) => [styles.glassPlay, { backgroundColor: c.primary, opacity: !mix.state.ready ? 0.4 : pressed ? 0.85 : 1 }]}
+                >
+                  <Icon name={playing ? 'pause' : 'play'} size={26} color={c.onPrimary} />
                 </Pressable>
-              )}
-              <Slider
-                min={0}
-                max={durationMs}
-                step={100}
-                value={position}
-                onChange={(ms) => mix.player?.seek(ms)}
-                color={c.primary}
-                railColor={c.border}
-                label="Position"
-                format={formatDuration}
-              />
-              <Text variant="caption" color={c.textMuted}>
-                {atStart ? formatDuration(durationMs) : `${formatDuration(position)} / ${formatDuration(durationMs)}`}
-              </Text>
+              </View>
+            </>
+          ) : (
+            <View style={[styles.row, hand === 'right' && { flexDirection: 'row-reverse' }]}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={playing ? 'Pause' : 'Play'}
+                onPress={() => mix.player?.toggle()}
+                disabled={!mix.state.ready}
+                style={({ pressed }) => [styles.play, { opacity: !mix.state.ready ? 0.4 : pressed ? 0.85 : 1 }]}
+              >
+                <View style={[styles.playInner, { backgroundColor: c.primary }]}>
+                  <Icon name={playing ? 'pause' : 'play'} size={28} color={c.onPrimary} />
+                </View>
+              </Pressable>
+
+              <View style={{ flex: 1, gap: space.xs }}>
+                <View style={styles.trackLine}>
+                  <Animated.View style={turnStyle}>
+                    <SunMark size={18} tight />
+                  </Animated.View>
+                  <Text variant="label" color={c.text} numberOfLines={1} style={{ flex: 1 }}>
+                    {trackLabel}
+                  </Text>
+                  <IconButton
+                    icon={muted ? 'muted' : 'sound'}
+                    label={muted ? 'Unmute' : 'Mute'}
+                    size={40}
+                    color={c.text}
+                    onPress={() => setMuted((m) => !m)}
+                  />
+                  <IconButton icon="share" label="Share or save to Drive" size={40} color={c.text} onPress={share} />
+                  {/* Hides the controls; tap the photo to bring them back. */}
+                  <IconButton
+                    icon="expand"
+                    label="Full screen"
+                    size={40}
+                    color={c.text}
+                    onPress={() => setChrome(false)}
+                  />
+                </View>
+                {credit}
+                <Slider
+                  min={0}
+                  max={durationMs}
+                  step={100}
+                  value={position}
+                  onChange={(ms) => mix.player?.seek(ms)}
+                  color={c.primary}
+                  railColor={c.border}
+                  label="Position"
+                  format={formatDuration}
+                />
+                <Text variant="caption" color={c.textMuted}>
+                  {atStart ? formatDuration(durationMs) : `${formatDuration(position)} / ${formatDuration(durationMs)}`}
+                </Text>
+              </View>
             </View>
-          </View>
+          )}
           {(audioError || mix.state.error) && (
             <Text variant="caption" color={c.alert}>
               The audio in this photo couldn’t be read.
@@ -764,6 +811,7 @@ function Player({
           )}
         </Animated.View>
       )}
+      {menu && <GlassMenu at={menu} items={more} onClose={() => setMenu(null)} />}
       <CollectionPicker
         visible={moving}
         title="Move to"
@@ -805,18 +853,6 @@ function Player({
   );
 }
 
-/** The buttons at the top right: separate, or on one piece of glass. */
-function TopActions({ glass, children }: { glass: string | null; children: ReactNode }) {
-  if (glass) {
-    return (
-      <GlassGroup glass={glass} kind="media">
-        {children}
-      </GlassGroup>
-    );
-  }
-  return <View style={{ flexDirection: 'row', gap: space.sm }}>{children}</View>;
-}
-
 const styles = StyleSheet.create({
   place: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   dots: { position: 'absolute', left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', gap: 5 },
@@ -856,5 +892,10 @@ const styles = StyleSheet.create({
   },
   play: { width: 64, height: 64, borderRadius: 32, overflow: 'hidden' },
   playInner: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  seek: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  time: { minWidth: 34, fontVariant: ['tabular-nums'] },
+  keys: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  song: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  glassPlay: { width: 56, height: 56, borderRadius: 28, marginHorizontal: 4, alignItems: 'center', justifyContent: 'center' },
   trackLine: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
 });

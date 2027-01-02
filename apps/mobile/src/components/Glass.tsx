@@ -35,6 +35,8 @@ export type GlassKind =
   /** Menus and pop-ups: more blur and body, because there is text on them. */
   | 'lightPanel'
   | 'darkPanel'
+  /** The player over a photo: clearer than a pop-up, dark enough for white text on a white photo. */
+  | 'player'
   /** Coloured glass that floats, for the one main button: + beside the bottom bar. */
   | 'accent'
   /** The lens that lifts off the bar under a finger: no blur at all. */
@@ -50,6 +52,7 @@ const LOOKS: Record<GlassKind, Look> = {
   media: { blur: 3, bevel: 22, bend: 32, split: 0.09, saturation: 1.25, tint: '#0C090F', tintAmount: 0.46, base: '#000000', rim: 0.42, shadow: 0.24 },
   lightPanel: { blur: 14, bevel: 24, bend: 34, split: 0.05, saturation: 1.5, tint: '#FFFFFF', tintAmount: 0.84, base: '#F6F4F8', rim: 0.8, shadow: 0.24 },
   darkPanel: { blur: 14, bevel: 24, bend: 34, split: 0.05, saturation: 1.3, tint: '#18161B', tintAmount: 0.86, base: '#000000', rim: 0.34, shadow: 0.42 },
+  player: { blur: 14, bevel: 24, bend: 34, split: 0.05, saturation: 1.4, tint: '#120D17', tintAmount: 0.7, base: '#000000', rim: 0.38, shadow: 0.34 },
   bead: { blur: 0, bevel: 14, bend: 0, split: 0, saturation: 1, tintAmount: 0, rim: 0.5, shadow: 0.13 },
   chip: { blur: 0, bevel: 12, bend: 0, split: 0, saturation: 1, tintAmount: 0, rim: 0.5, shadow: 0.03 },
   accent: { blur: 5, bevel: 22, bend: 30, split: 0.05, saturation: 1.3, tintAmount: 0.9, rim: 0.5, shadow: 0.2 },

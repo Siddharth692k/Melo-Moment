@@ -20,6 +20,8 @@ const DOT = 16;
 /** The slider dot size: the track runs from half a dot in from each side. */
 export const SLIDER_DOT = DOT;
 const RAIL = 3;
+/** The wide knob of the Glass style. */
+const PILL = 28;
 const TOUCH = 48;
 const BUBBLE_W = 64;
 
@@ -41,10 +43,10 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 const snap = (v: number, step: number, min: number) => min + Math.round((v - min) / step) * step;
 
 /** Track geometry: x inside the track ↔ value. */
-function useTrack(min: number, max: number, step: number) {
+function useTrack(min: number, max: number, step: number, dot = DOT) {
   const [width, setWidth] = useState(0);
-  const usable = Math.max(1, width - DOT);
-  const toValue = (x: number) => clamp(snap(min + ((x - DOT / 2) / usable) * (max - min), step, min), min, max);
+  const usable = Math.max(1, width - dot);
+  const toValue = (x: number) => clamp(snap(min + ((x - dot / 2) / usable) * (max - min), step, min), min, max);
   const toX = (v: number) => (max > min ? ((v - min) / (max - min)) * usable : 0);
   const onLayout = (e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width);
   return { toValue, toX, onLayout, width };
@@ -53,9 +55,9 @@ function useTrack(min: number, max: number, step: number) {
 const railStyle = { left: DOT / 2, right: DOT / 2 };
 
 /** The value bubble shown above a dot while dragging. */
-function Bubble({ x, width, text }: { x: number; width: number; text: string }) {
+function Bubble({ x, width, text, dot = DOT }: { x: number; width: number; text: string; dot?: number }) {
   const { colors } = useTheme();
-  const left = clamp(x + DOT / 2 - BUBBLE_W / 2, 0, Math.max(0, width - BUBBLE_W));
+  const left = clamp(x + dot / 2 - BUBBLE_W / 2, 0, Math.max(0, width - BUBBLE_W));
   return (
     <View pointerEvents="none" style={[styles.bubble, { left, backgroundColor: colors.text }]}>
       <Text style={[styles.bubbleText, { color: colors.background }]}>{text}</Text>
@@ -75,9 +77,10 @@ export function Slider({
   format,
   railColor,
   onSliding,
-}: Common & { value: number; onChange(v: number): void; /** Every new value while dragging, for live previews. */ onSliding?(v: number): void }) {
+  pill,
+}: Common & { /** The Glass style's: a thicker line with a wide white knob. */ pill?: boolean; value: number; onChange(v: number): void; /** Every new value while dragging, for live previews. */ onSliding?(v: number): void }) {
   const { colors } = useTheme();
-  const t = useTrack(min, max, step);
+  const t = useTrack(min, max, step, pill ? PILL : DOT);
   // While dragging, the dot follows the finger instead of `value`.
   const [dragging, setDragging] = useState<number | null>(null);
   const last = useRef(0);
@@ -126,10 +129,20 @@ export function Slider({
         accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
         onAccessibilityAction={onAction}
       >
-        <View style={[styles.rail, railStyle, { backgroundColor: railColor ?? colors.border }]} />
-        <View style={[styles.rail, railStyle, { right: undefined, width: x, backgroundColor: color }]} />
-        <View style={[styles.dot, { left: x, backgroundColor: color }, dragging !== null && styles.dotActive]} />
-        {dragging !== null && <Bubble x={x} width={t.width} text={format(dragging)} />}
+        {pill ? (
+          <>
+            <View style={[styles.pillRail, { right: 0, backgroundColor: railColor ?? colors.border }]} />
+            <View style={[styles.pillRail, { width: x + PILL / 2, backgroundColor: color }]} />
+            <View style={[styles.pill, { left: x, backgroundColor: color }, dragging !== null && styles.dotActive]} />
+          </>
+        ) : (
+          <>
+            <View style={[styles.rail, railStyle, { backgroundColor: railColor ?? colors.border }]} />
+            <View style={[styles.rail, railStyle, { right: undefined, width: x, backgroundColor: color }]} />
+            <View style={[styles.dot, { left: x, backgroundColor: color }, dragging !== null && styles.dotActive]} />
+          </>
+        )}
+        {dragging !== null && <Bubble x={x} width={t.width} text={format(dragging)} dot={pill ? PILL : DOT} />}
       </View>
     </GestureDetector>
   );
@@ -242,6 +255,8 @@ const styles = StyleSheet.create({
   track: { height: TOUCH, justifyContent: 'center' },
   rail: { position: 'absolute', height: RAIL, borderRadius: RAIL / 2 },
   dot: { position: 'absolute', width: DOT, height: DOT, borderRadius: DOT / 2, top: (TOUCH - DOT) / 2 },
+  pillRail: { position: 'absolute', left: 0, height: 6, borderRadius: 3 },
+  pill: { position: 'absolute', width: PILL, height: 19, borderRadius: 10, top: (TOUCH - 19) / 2 },
   // A little bigger under the finger, so you can see which dot you hold.
   dotActive: { transform: [{ scale: 1.35 }] },
   bubble: {
